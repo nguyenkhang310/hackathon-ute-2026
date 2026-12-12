@@ -3,18 +3,35 @@ import { useSlide } from './context'
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
 
-export function Phone({ children, className = '', style, island = true }: { children: ReactNode; className?: string; style?: Vars; island?: boolean }) {
+/**
+ * iPhone 15 Pro style frame. The Dynamic Island sits in its own status-bar
+ * strip, so the recorded app (393×793 content) is never covered.
+ */
+export function Phone({ children, className = '', style, dark = false }: { children: ReactNode; className?: string; style?: Vars; dark?: boolean }) {
   return (
-    <div className={`sp-phone ${className}`} style={style}>
-      <div className="sp-phone__body">
-        <span className="sp-phone__btn sp-phone__btn--a" />
-        <span className="sp-phone__btn sp-phone__btn--b" />
-        <span className="sp-phone__btn sp-phone__btn--c" />
-        <span className="sp-phone__btn sp-phone__btn--p" />
-        <div className="sp-phone__bezel">
-          <div className="sp-phone__screen">
-            {island && <span className="sp-phone__island" />}
-            {children}
+    <div className={`ip ${dark ? 'ip--dark' : ''} ${className}`} style={style}>
+      <div className="ip__frame">
+        <span className="ip__btn ip__btn--action" />
+        <span className="ip__btn ip__btn--up" />
+        <span className="ip__btn ip__btn--down" />
+        <span className="ip__btn ip__btn--power" />
+        <div className="ip__bezel">
+          <div className="ip__screen">
+            <div className="ip__status">
+              <b>9:41</b>
+              <span className="ip__island" />
+              <span className="ip__icons">
+                <i className="ip__signal">
+                  <s />
+                  <s />
+                  <s />
+                  <s />
+                </i>
+                <i className="ip__wifi" />
+                <i className="ip__battery" />
+              </span>
+            </div>
+            <div className="ip__content">{children}</div>
           </div>
         </div>
       </div>

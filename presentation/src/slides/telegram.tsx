@@ -2,30 +2,16 @@ import { useEffect, useRef } from 'react'
 import { useSlide } from '../engine/context'
 import { useDemo } from '../engine/demo'
 
-const USER_TEXT = 'Bạn rủ qua Campuchia việc nhẹ lương cao, đóng 500k phí giữ suất.'
+/** Job test case T4 (backend/architecture-integration/long/job-scam-manual-test-cases.md). */
+const USER_TEXT = "Ngân hàng TMCP Đầu tư và Phát triển Việt Nam (BIDV) tuyển giao dịch viên tại Hà Nội. Mô tả công việc: tiếp nhận hồ sơ khách hàng, hướng dẫn giao dịch tại quầy và tổng hợp báo cáo cuối ngày. Lương 11–14 triệu đồng/tháng. Ứng viên nộp CV và phải chuyển 350.000 đồng lệ phí thi tuyển trước khi được xếp lịch phỏng vấn; khoản này sẽ hoàn lại sau khi nhận việc. Số tổng đài công khai của BIDV để tự đối chiếu: 1900 9247."
 
 /**
- * Exact reply produced on 13/12/2026 by backend/app/bots/telegram.py:
- * _infer_module_hint() → POST /api/v1/analyze (local API, module_hint=job_scam,
- * risk SUSPICIOUS) → format_result(). Only the Telegram chrome is a mock-up.
+ * Exact reply produced by backend/app/bots/telegram.py for USER_TEXT:
+ * _infer_module_hint() -> POST /api/v1/analyze on the local API -> format_result().
+ * Regenerate with presentation/recording/telegram_reply.py. Only the Telegram
+ * chrome is a mock-up.
  */
-const BOT_REPLY = `🟠 CÓ DẤU HIỆU ĐÁNG NGỜ
-Mình khuyên bạn nên hết sức cảnh giác — chưa nên nhận lời, đi theo hay đóng bất kỳ khoản tiền nào trước khi tự kiểm chứng thật kỹ nhé.
-
-💬 Nhận định về tình huống của bạn
-• Đòi phí, tiền cọc hoặc tiền đồng phục/hồ sơ trước khi nhận việc: Điều 11 khoản 2 Bộ luật Lao động quy định người lao động không phải trả chi phí tuyển dụng. Điều 17 khoản 2 cấm yêu cầu bảo đảm bằng tiền hoặc tài sản để thực hiện hợp đồng lao động.
-• Mời đi làm nước ngoài "việc nhẹ lương cao": Cơ quan chức năng cảnh báo bẫy "việc nhẹ, lương cao" đưa người sang nước ngoài rồi cưỡng bức lao động; chỉ doanh nghiệp có giấy phép mới được đưa người lao động (đủ 18 tuổi) đi làm việc ở nước ngoài.
-• Hứa thu nhập dễ dàng: Lời hứa kiếm tiền nhanh, dễ dàng thường đi kèm các kịch bản lừa; riêng dấu hiệu này chưa chứng minh lừa đảo.
-
-👉 Lời khuyên dành cho bạn
-• Không chuyển bất kỳ khoản phí, tiền cọc hay tiền đồng phục nào để được nhận việc.
-• Tra doanh nghiệp được cấp phép trên dolab.moha.gov.vn; không xuất cảnh theo lời mời qua mạng.
-• Đối chiếu mức thu nhập với công việc thực tế trước khi tin.
-
-📌 Lưu ý nhỏ
-Mới kiểm tra được một phần thông tin.
-• Chưa xác minh giao dịch; ảnh hoặc lời tự nhận không chứng minh tiền đã vào tài khoản.
-Mình tư vấn dựa trên nội dung bạn chia sẻ, chưa xác minh được danh tính ngoài đời của người rủ hay nhà tuyển dụng — ngay cả khi là người quen, bạn vẫn nên tự tra cứu giấy phép chính thức trước khi quyết định nhé.`
+const BOT_REPLY = "🟠 CÓ DẤU HIỆU ĐÁNG NGỜ\nMình khuyên bạn nên hết sức cảnh giác — chưa nên nhận lời, đi theo hay đóng bất kỳ khoản tiền nào trước khi tự kiểm chứng thật kỹ nhé.\n\n💬 Nhận định về tình huống của bạn\n• Đòi phí, tiền cọc hoặc tiền đồng phục/hồ sơ trước khi nhận việc: Điều 11 khoản 2 Bộ luật Lao động quy định người lao động không phải trả chi phí tuyển dụng. Điều 17 khoản 2 cấm yêu cầu bảo đảm bằng tiền hoặc tài sản để thực hiện hợp đồng lao động.\n• Không có địa chỉ làm việc: Không có địa chỉ văn phòng thì không thể kiểm tra trực tiếp nhà tuyển dụng.\n\n👉 Lời khuyên dành cho bạn\n• Không chuyển bất kỳ khoản phí, tiền cọc hay tiền đồng phục nào để được nhận việc.\n• Yêu cầu địa chỉ văn phòng và phỏng vấn trực tiếp.\n• Không chuyển tiền, không gửi OTP/mật khẩu; lưu lại bằng chứng và báo cơ quan Công an nếu đã bị yêu cầu chuyển tiền.\n\n📌 Lưu ý nhỏ\nMới kiểm tra được một phần thông tin.\n• Tham chiếu kênh chính thức; VietnamWorks là kênh bên thứ ba BIDV có nêu nhưng không đưa vào danh mục.\n• Chưa tra cứu trạng thái đăng ký pháp lý doanh nghiệp.\nMình tư vấn dựa trên nội dung bạn chia sẻ, chưa xác minh được danh tính ngoài đời của người rủ hay nhà tuyển dụng — ngay cả khi là người quen, bạn vẫn nên tự tra cứu giấy phép chính thức trước khi quyết định nhé."
 
 const LINES = BOT_REPLY.split('\n')
 
@@ -56,7 +42,7 @@ export function TelegramChat({ cue }: { cue: number }) {
         <p className="tg__day">Hôm nay</p>
         <div className={`tg__msg tg__msg--me ${sent ? 'is-on' : ''}`}>
           {USER_TEXT}
-          <i>20:41 ✓✓</i>
+          <i>20:41</i>
         </div>
         {typing && (
           <div className="tg__msg tg__typing is-on">

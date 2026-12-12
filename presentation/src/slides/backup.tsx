@@ -1,70 +1,62 @@
+import { User, Wrench } from 'lucide-react'
 import { Frame, Title, at, delay } from '../engine/Frame'
 
-/* ---------------- B1 · Use case + full sequence ---------------- */
+/* ---------------- B1 · Use case + sequence ---------------- */
 const UC = [
-  'Kiểm tra tin nhắn & ảnh chụp / biên lai',
-  'Kiểm tra URL & giải mã ảnh QR',
-  'Xem quan hệ tên miền trên ScamGraph (URL vừa nhập)',
-  'Đánh giá tin / link tuyển dụng công khai',
-  'Kiểm tra file ghi âm WAV/MP3',
-  'Xem mức nguy cơ, trích dẫn & hướng xử lý',
-  'Đồng ý (opt-in) trước khi gửi ảnh/âm thanh tới AI',
+  'Kiểm tra tin nhắn, ảnh chụp, biên lai',
+  'Kiểm tra link và ảnh mã QR',
+  'Đánh giá tin tuyển dụng',
+  'Kiểm tra file ghi âm',
+  'Xem mức nguy cơ, bằng chứng, cách xử lý',
+  'Đồng ý trước khi gửi ảnh, âm thanh tới AI',
 ]
 const SEQ = [
-  'Người dùng gửi tin rủ CTV kèm MST & link đăng nhập lạ',
-  'Client → POST /api/v1/analyze (module_hint=job_scam)',
-  'API → Preprocessing: extract_entities() + mask_text()',
-  'PreparedInput: URL giữ trong RAM, SĐT/STK đã che',
-  'API → Scam Assistant: analyze_shared()',
-  'Assistant → Gemini [Call 1/3]: JSON trích dẫn',
-  'Kiểm khớp chuỗi con & phủ định → Result 1',
-  'API → Job Scam: job_result()',
-  'Job → Gemini [Call 2/3] + rule_reviews',
-  'Job → VietQR: tra MST (timeout 4–5 s)',
-  'Result 2: Scorecard 0–100, lương, căn cứ pháp lý',
-  'API → Phishing: analyze_phishing() · không fetch URL',
-  'Phishing → Safe Browsing v5: chỉ root domain',
-  'Result 3: Rules + RF 64 cây + TI',
-  'Max-risk fusion (MULTI) + public_text()',
-  'DB: BEGIN → INSERT case, signal, module_execution → COMMIT',
-  'Lỗi DB → rollback, hạ SAFE xuống UNKNOWN',
-  'HTTP 200 AnalysisResponse → hiển thị cảnh báo & bước hành động',
+  'Người dùng gửi tin tuyển dụng kèm link lạ',
+  'API nhận yêu cầu, che SĐT, số tài khoản',
+  'Trợ lý tin nhắn gọi AI lượt 1, kiểm trích dẫn',
+  'Module tuyển dụng gọi AI lượt 2, tra mã số thuế',
+  'Module link chạy luật + model, không mở link',
+  'Safe Browsing chỉ nhận tên miền gốc',
+  'Lấy mức rủi ro cao nhất của các module',
+  'Lưu dữ liệu đã che trong 1 giao dịch',
+  'Lỗi lưu: không hiện “an toàn”',
+  'Trả kết quả, lý do, bước xử lý',
 ]
 
 export function BackupUseCase() {
   return (
     <Frame className="bk">
       <div style={at(96, 150, 1700)}>
-        <Title kicker="Phụ lục B1" size={50}>
-          Use Case &amp; <em>Sequence 18 bước</em>
+        <Title kicker="Phụ lục B1" size={52}>
+          Use case &amp; <em>trình tự xử lý</em>
         </Title>
       </div>
-      <div className="bk__uc" style={at(96, 280, 800, 690)}>
-        <div className="bk__actor dk-in" style={{ ...at(0, 150), ...delay(2) }}>
-          <span>👤</span>
-          <b>Người dùng phổ thông</b>
-          <small>Phụ huynh · sinh viên · không cần tài khoản</small>
+      <div className="bk__uc" style={at(96, 290, 820, 660)}>
+        <div className="bk__actor dk-in" style={{ ...at(0, 140), ...delay(2) }}>
+          <User size={54} strokeWidth={1.8} />
+          <b>Người dùng</b>
+          <small>không cần tài khoản</small>
         </div>
         <div className="bk__actor dk-in" style={{ ...at(0, 470), ...delay(2.5) }}>
-          <span>🛠️</span>
+          <Wrench size={50} strokeWidth={1.8} />
           <b>Người vận hành</b>
-          <small>Dashboard metadata · CLI chỉ đọc</small>
+          <small>xem báo cáo chỉ đọc</small>
         </div>
         <div className="bk__system">
-          <p>Hệ thống ShipCODE SENTINAL</p>
+          <p>Hệ thống SENTINAL</p>
           {UC.map((u, i) => (
             <span key={u} className="dk-in" style={delay(3 + i * 0.3)}>
               {u}
             </span>
           ))}
-          <span className="is-op dk-in" style={delay(6)}>
-            Xem báo cáo metadata & benchmark chỉ đọc
+          <span className="is-op dk-in" style={delay(5.5)}>
+            Xem báo cáo dữ liệu đã che
           </span>
         </div>
       </div>
-      <ol className="bk__seq" style={at(940, 280, 884, 700)}>
+      <ol className="bk__seq" style={at(980, 290, 844, 660)}>
         {SEQ.map((s, i) => (
-          <li key={s} className="dk-in" style={delay(2 + i * 0.15)}>
+          <li key={s} className="dk-in" style={delay(2 + i * 0.2)}>
             <b>{i + 1}</b>
             {s}
           </li>
@@ -82,34 +74,40 @@ const MASK = [
   ['OTP', 'Mã OTP là 482913', 'Mã OTP là ******'],
   ['Mật khẩu', 'mật khẩu: Abc@12345', 'mật khẩu: ***'],
   ['Email', 'nguyenvana@gmail.com', 'n***@gmail.com'],
-  ['Token URL', '…/login?token=abcd1234', '…/login?token=***'],
+  ['Token trong link', '/login?token=abcd1234', '/login?token=***'],
 ]
+const TABLES = [
+  ['analysis_case', ['id (khóa chính)', 'loại đầu vào, trạng thái, mức rủi ro', 'risk_score luôn rỗng (CHECK)', 'thực thể đã che (jsonb)']],
+  ['signal', ['case_id (khóa ngoại)', 'module, mã dấu hiệu, mức độ', 'cờ “hard” chỉ do luật đặt (CHECK)', 'bằng chứng đã che, tối đa 320 ký tự']],
+  ['module_execution', ['case_id (khóa ngoại)', 'mỗi module 1 dòng mỗi lần kiểm tra', 'trạng thái và mã lỗi an toàn']],
+] as const
 
 export function BackupData() {
   return (
     <Frame className="bk">
       <div style={at(96, 150, 1700)}>
-        <Title kicker="Phụ lục B2" size={50}>
-          Schema PostgreSQL &amp; <em>che dữ liệu nhạy cảm</em>
+        <Title kicker="Phụ lục B2" size={52}>
+          Cơ sở dữ liệu &amp; <em>che dữ liệu cá nhân</em>
         </Title>
       </div>
       <div className="bk__erd" style={at(96, 290, 820)}>
-        {[
-          ['analysis_case', ['id uuid PK', 'created_at timestamptz · INDEX', 'input_type CHECK text|url|image|qr|audio|job', 'status CHECK ANALYZED|NEED_REVIEW|PARTIAL|ERROR', 'category CHECK 6 giá trị', 'risk_level CHECK SAFE|SUSPICIOUS|DANGEROUS|UNKNOWN', 'risk_score CHECK IS NULL', 'analysis_mode CHECK REAL|RULES_ONLY|MOCK', 'entities_masked jsonb object']],
-          ['signal', ['id PK · case_id FK ON DELETE CASCADE', 'module CHECK 4 module · code', 'severity CHECK low…critical', 'hard CHECK NOT hard OR (rule AND high/critical)', 'source CHECK rule|model|reputation', 'evidence_masked ≤ 320 · contributors jsonb array']],
-          ['module_execution', ['id PK · case_id FK · UNIQUE(case_id, module)', 'status CHECK SUCCEEDED|PARTIAL|FAILED|NOT_SUPPORTED', 'safe_error_code NULL hoặc 11 mã an toàn']],
-        ].map(([t, rows], i) => (
-          <div key={t as string} className="bk__table dk-in" style={delay(2 + i)}>
+        {TABLES.map(([t, rows], i) => (
+          <div key={t} className="bk__table dk-in" style={delay(2 + i)}>
             <b>{t}</b>
-            {(rows as string[]).map((r) => (
-              <span key={r}>{r}</span>
-            ))}
+            <ul className="dash">
+              {rows.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
           </div>
         ))}
+        <p className="bk__small dk-in" style={delay(5)}>
+          Một lần kiểm tra có nhiều dấu hiệu và nhiều module (quan hệ 1 - n)
+        </p>
       </div>
       <div style={at(980, 290, 844)}>
         <p className="bk__h dk-in" style={delay(3)}>
-          mask_text() — output thật trên chuỗi tổng hợp
+          Kết quả che thật của mask_text() trên dữ liệu tổng hợp
         </p>
         <table className="bk__mask dk-in" style={delay(3.5)}>
           <tbody>
@@ -117,7 +115,6 @@ export function BackupData() {
               <tr key={k}>
                 <th>{k}</th>
                 <td>{a}</td>
-                <td>→</td>
                 <td>
                   <code>{b}</code>
                 </td>
@@ -128,15 +125,15 @@ export function BackupData() {
         <div className="bk__fuzz dk-in" style={delay(5)}>
           <div>
             <b>30.000</b>
-            <small>chuỗi fuzz kiểm lộ PII / crash</small>
+            <small>chuỗi thử ngẫu nhiên</small>
           </div>
           <div>
             <b>5.000</b>
-            <small>file hỏng: magic-bytes, pixel-bomb</small>
+            <small>file hỏng, file độc</small>
           </div>
           <div>
             <b>537</b>
-            <small>test bảo mật/fuzz</small>
+            <small>test bảo mật</small>
           </div>
         </div>
       </div>
@@ -149,13 +146,13 @@ export function BackupMetrics() {
   return (
     <Frame className="bk">
       <div style={at(96, 150, 1700)}>
-        <Title kicker="Phụ lục B3" size={50}>
-          Số liệu chi tiết <em>Phishing &amp; DeepVoice</em>
+        <Title kicker="Phụ lục B3" size={52}>
+          Số liệu chi tiết
         </Title>
       </div>
       <div style={at(96, 285, 830)}>
         <p className="bk__h dk-in" style={delay(2)}>
-          Phishing · UCI PhiUSIIL · 33.957 URL test · 29.770 domain chưa gặp
+          Phishing: 33.957 link test, 29.770 tên miền chưa từng gặp
         </p>
         <table className="bk__tbl dk-in" style={delay(2.5)}>
           <thead>
@@ -164,23 +161,23 @@ export function BackupMetrics() {
               <th>Precision</th>
               <th>Recall</th>
               <th>F1</th>
-              <th>p95 CPU</th>
+              <th>Thời gian</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>Quy tắc</td>
+              <td>Chỉ dùng luật</td>
               <td>100%</td>
               <td>0,78%</td>
               <td>1,55%</td>
-              <td>0,098 ms</td>
+              <td>0,1 ms</td>
             </tr>
             <tr>
               <td>Logistic Regression</td>
               <td>81,53%</td>
               <td>62,55%</td>
               <td>70,79%</td>
-              <td>—</td>
+              <td>-</td>
             </tr>
             <tr className="is-hi">
               <td>Random Forest 64 cây</td>
@@ -189,39 +186,31 @@ export function BackupMetrics() {
               <td>74,17%</td>
               <td>2,31 ms</td>
             </tr>
-            <tr>
-              <td>RF hoặc quy tắc</td>
-              <td>81,65%</td>
-              <td>67,95%</td>
-              <td>74,17%</td>
-              <td>2,29 ms</td>
-            </tr>
           </tbody>
         </table>
         <p className="bk__small dk-in" style={delay(3)}>
-          Trạng thái EXPLORATORY_REUSED_TEST_SPLIT; tách theo tên miền. Mô hình v1 F1 ~99,48% đã bị loại do học vẹt dấu vết thu thập (www/scheme/path).
+          Bản đầu đạt F1 99,48% nhưng học vẹt dấu vết dữ liệu nên đã bị loại.
         </p>
       </div>
       <div style={at(994, 285, 830)}>
         <p className="bk__h dk-in" style={delay(3)}>
-          DeepVoice · Ishiki pilot · 600 bonafide + 600 spoof (raw)
+          Giọng nói: 600 giọng thật + 600 giọng giả
         </p>
         <table className="bk__tbl dk-in" style={delay(3.5)}>
           <thead>
             <tr>
               <th>Chỉ số</th>
-              <th>Pretrained</th>
-              <th>+ head H100</th>
+              <th>Trước</th>
+              <th>Sau</th>
             </tr>
           </thead>
           <tbody>
             {[
               ['Precision', '75,21%', '85,48%'],
-              ['Recall spoof', '60,17%', '85,33%'],
+              ['Recall', '60,17%', '85,33%'],
               ['F1', '66,85%', '85,40%'],
               ['ROC-AUC', '0,8119', '0,9319'],
-              ['EER (chẩn đoán)', '27,83%', '14,67%'],
-              ['FPR', '19,83%', '14,50%'],
+              ['Báo nhầm (FPR)', '19,83%', '14,50%'],
             ].map(([a, b, c]) => (
               <tr key={a} className={a === 'F1' ? 'is-hi' : ''}>
                 <td>{a}</td>
@@ -233,24 +222,21 @@ export function BackupMetrics() {
         </table>
         <div className="bk__attack dk-in" style={delay(4.5)}>
           <span>
-            Voice Conversion <b>278/280 · 99,29%</b>
+            Chuyển đổi giọng <b>99,29%</b>
           </span>
           <span>
-            Adversarial <b>213/280 · 76,07%</b>
+            Tấn công đối kháng <b>76,07%</b>
           </span>
           <span>
-            Replay <b>21/40 · 52,50%</b>
+            Phát lại <b>52,50%</b>
           </span>
           <span className="is-bad">
-            Telephone: F1 <b>40,16%</b> · VC recall <b>54,64%</b>
+            Qua cuộc gọi <b>54,64%</b>
           </span>
           <span className="is-bad">
-            MP3 64k: FPR <b>55,00%</b>
+            MP3 báo nhầm <b>55%</b>
           </span>
         </div>
-        <p className="bk__small dk-in" style={delay(5)}>
-          Split 5.600 / 800 / 400 / 1.200; ngưỡng chọn trên calibration/raw; chưa chạm final test.
-        </p>
       </div>
     </Frame>
   )

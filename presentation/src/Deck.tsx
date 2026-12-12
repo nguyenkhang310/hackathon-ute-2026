@@ -163,20 +163,35 @@ export function Deck() {
     return () => removeEventListener('keydown', onKey)
   }, [index, go])
 
+  const overBar = useRef(false)
   useEffect(() => {
     let t = 0
+    const hideSoon = (ms: number) => {
+      clearTimeout(t)
+      t = window.setTimeout(() => {
+        if (!overBar.current) setIdle(true)
+      }, ms)
+    }
     const wake = () => {
       setIdle(false)
-      clearTimeout(t)
-      t = window.setTimeout(() => setIdle(true), 2600)
+      hideSoon(1800)
     }
-    wake()
+    const leave = (e: MouseEvent) => {
+      if (!e.relatedTarget) {
+        overBar.current = false
+        clearTimeout(t)
+        setIdle(true)
+      }
+    }
+    hideSoon(1800)
     addEventListener('mousemove', wake)
     addEventListener('mousedown', wake)
+    document.addEventListener('mouseout', leave)
     return () => {
       clearTimeout(t)
       removeEventListener('mousemove', wake)
       removeEventListener('mousedown', wake)
+      document.removeEventListener('mouseout', leave)
     }
   }, [])
 
@@ -202,7 +217,13 @@ export function Deck() {
 
       {notes && <Notes index={index} />}
 
-      <nav className="dk-ui" aria-label="Điều khiển trình chiếu">
+      <nav
+        className="dk-ui"
+        aria-label="Điều khiển trình chiếu"
+        onMouseEnter={() => (overBar.current = true)}
+        onMouseLeave={() => (overBar.current = false)}
+        onMouseUp={(e) => (e.target as HTMLElement).closest('button')?.blur()}
+      >
         <button type="button" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Slide trước">
           ←
         </button>
@@ -213,17 +234,14 @@ export function Deck() {
           →
         </button>
         <span className="dk-ui__sep" />
-        <button type="button" onClick={() => setOverview(true)}>
+        <button type="button" onClick={() => setOverview((v) => !v)}>
           Tất cả slide
         </button>
         <button type="button" className={notes ? 'is-on' : ''} onClick={() => setNotes((v) => !v)}>
           Ghi chú người nói
         </button>
         <button type="button" onClick={() => openPresenter(index)}>
-          Chế độ người nói
-        </button>
-        <button type="button" onClick={() => dispatchEvent(new Event(PAUSE_EVENT))} title="Phím K">
-          Dừng/Phát demo
+          Người nói
         </button>
         <button type="button" onClick={toggleFullscreen}>
           Toàn màn hình

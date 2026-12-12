@@ -1,6 +1,6 @@
 # ShipCODE SENTINAL — slide thuyết trình dạng web
 
-Deck 13 slide chính + 3 slide phụ lục Q&A, nội dung theo `docs/PRESENTATION_OUTLINE.md`.
+Deck 15 slide chính + 3 slide phụ lục Q&A, nội dung theo `docs/PRESENTATION_OUTLINE.md`.
 Khung 1920×1080 tự co giãn theo màn hình; video demo gắn trong slide, tự phát khi sang slide.
 
 ## Chạy và build
@@ -22,6 +22,7 @@ Không cần backend khi trình chiếu: mọi video/ảnh nằm trong `public/`
 | Bấm vào laptop/điện thoại | Phóng to phẳng video để đọc rõ; bấm lại hoặc Esc để thu |
 | Bấm một mục 01/02/03 | Nhảy tới đoạn demo đó |
 | K | Dừng / phát demo của slide hiện tại |
+| Thanh điều khiển | Tự ẩn sau 1,8 giây không rê chuột hoặc khi chuột rời cửa sổ |
 | G | Lưới tất cả slide |
 | N | Ghi chú người nói (lời thuyết trình lấy từ outline) |
 | P | Mở cửa sổ chế độ người nói (slide hiện tại, slide kế, ghi chú, đồng hồ theo kế hoạch 10 phút); hai cửa sổ đồng bộ |
@@ -39,16 +40,21 @@ Hoặc từ thư mục này: `npx vercel` (preview) rồi `npx vercel --prod`.
 ## Video demo được làm thế nào
 
 - Quay ngày 13/12/2026 bằng Playwright MCP trên hệ thống chạy thật ở máy local
-  (FastAPI `:8000`, web `:5173`, `AI_PROVIDER=gemini`), thao tác theo `docs/DEMO_GUIDE.md`.
-  Script trong `recording/`: `head.js` (con trỏ giả, hiệu ứng click, cuộn mượt, mốc thời gian)
-  + `body-*.js` cho từng clip, ghép bằng `build.sh`; `encode.py` cắt/encode H.264.
-- **Chỉ cắt thời gian chờ, không tăng tốc.** Clip có đoạn cắt hiện nhãn
-  “⏩ Đã cắt N giây chờ …” đúng lúc nối (OCR/Gemini 10,2 s; Job 3,5/5 s; Ishiki 4,1 s; mobile 12,6 s).
-  Không dùng video để nói về độ trễ.
-- Extension MV3 chạy trong Chromium của Playwright với ID khác máy demo; header `Origin`
-  được proxy về origin web đã cấu hình để backend chấp nhận. Popup, logic và phản hồi backend là thật.
-- Slide 05: nội dung trả lời Telegram là output thật của `_infer_module_hint()` + `format_result()`
-  gọi API local (`recording/telegram_reply.py`); khung chat Telegram là mô phỏng, không quay app Telegram.
-- Slide 06: clip điện thoại là web responsive 390×844, chưa phải Expo Go trên máy thật.
-- Dữ liệu đầu vào đều tổng hợp: URL `.invalid`, `receipt-synthetic.png`, câu OTP/tuyển dụng tự viết,
-  `voice_conversion_01.wav` (VSASV, chỉ hiển thị giao diện, video không có tiếng).
+  (FastAPI `:8000`, web `:5173`, app Expo bản web `:8081`), theo `docs/DEMO_GUIDE.md`
+  và `backend/architecture-integration/long/job-scam-manual-test-cases.md` (tin T1, T4, T5).
+  Script trong `recording/`: `head.js` + `body-*.js`, ghép bằng `build.sh`; `encode.py` cắt/encode H.264.
+- Chỉ cắt thời gian chờ phản hồi, không tăng tốc. Không dùng video để nói về độ trễ.
+- Clip giọng nói có tiếng (bản ghi TTS tổng hợp `bao_tai_nan.wav`). Trình duyệt chặn tự phát có tiếng
+  khi mở trang lần đầu: khi đó video phát không tiếng và có nút "Bật tiếng"; chuyển slide bằng phím thì có tiếng.
+- **Gemini:** key free tier của `gemini-3-flash-preview` chỉ có 20 lượt/ngày và đã hết khi quay. Hai clip
+  "Tin nhắn đòi OTP" và "Ảnh chụp đoạn chat" được quay với một backend tạm cổng 8010 chạy cùng source,
+  chỉ đổi `GEMINI_MODEL=gemini-3.5-flash` qua biến môi trường (`.env` không đổi); `route8010.js` chuyển
+  request của trang web sang backend đó. Trước khi demo trực tiếp phải kiểm tra lại hạn mức key.
+- Extension MV3 chạy trong Chromium của Playwright với ID khác máy demo; header `Origin` được đổi qua proxy
+  để backend chấp nhận. Popup, logic và phản hồi backend là thật.
+- App điện thoại: bản web của chính app Expo (`frontend/app`) trong khung iPhone 15 Pro 393×852;
+  chưa quay trên iPhone thật bằng Expo Go.
+- Telegram: nội dung trả lời là output thật của `format_result()` gọi API (`recording/telegram_reply.py`);
+  khung chat Telegram là mô phỏng.
+- Dữ liệu đầu vào đều tổng hợp: URL `.invalid`, ảnh chat và biên lai tự tạo, tin tuyển dụng giả lập T1/T4/T5,
+  giọng TTS.
