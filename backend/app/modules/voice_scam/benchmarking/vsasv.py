@@ -31,8 +31,13 @@ def credential() -> str | None:
     return None
 
 
-def snapshot(client: httpx.Client) -> tuple[dict[str, Any], dict[str, Any] | None]:
-    response = client.get(API, params={"blobs": "true"})
+def snapshot(
+    client: httpx.Client, *, revision: str | None = None
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    if revision is not None and not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("Invalid requested dataset revision")
+    endpoint = API if revision is None else f"{API}/revision/{revision}"
+    response = client.get(endpoint, params={"blobs": "true"})
     codes = {401: "AUTH_REQUIRED", 403: "ACCESS_NOT_GRANTED", 429: "RATE_LIMITED"}
     if response.status_code != 200:
         return {
@@ -41,9 +46,11 @@ def snapshot(client: httpx.Client) -> tuple[dict[str, Any], dict[str, Any] | Non
             "dataset": REPO,
         }, None
     payload = response.json()
-    revision = payload.get("sha", "")
-    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+    actual_revision = payload.get("sha", "")
+    if not isinstance(actual_revision, str) or not re.fullmatch(r"[0-9a-f]{40}", actual_revision):
         raise ValueError("Invalid dataset revision")
+    if revision is not None and actual_revision != revision:
+        raise ValueError("Dataset metadata differs from requested revision")
     files = []
     for item in payload.get("siblings", []):
         name = item.get("rfilename", "")
@@ -52,7 +59,7 @@ def snapshot(client: httpx.Client) -> tuple[dict[str, Any], dict[str, Any] | Non
     return {
         "status": "METADATA_ONLY",
         "dataset": REPO,
-        "revision": revision,
+        "revision": actual_revision,
         "gated": payload.get("gated"),
         "files": files,
         "note": "Metadata does not prove protected audio access or benchmark completion",

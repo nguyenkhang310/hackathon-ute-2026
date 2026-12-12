@@ -65,6 +65,7 @@ def run(mode: str, target: int, manifest_sha: str = "") -> dict:
 
     import httpx
 
+    from app.modules.voice_scam.benchmarking.import_vsasv import VERIFIED_REVISION
     from app.modules.voice_scam.benchmarking.vsasv import credential, snapshot
 
     modes = {
@@ -107,7 +108,7 @@ def run(mode: str, target: int, manifest_sha: str = "") -> dict:
     with httpx.Client(
         headers={"Authorization": f"Bearer {token}"}, timeout=60, follow_redirects=True
     ) as client:
-        metadata, payload = snapshot(client)
+        metadata, payload = snapshot(client, revision=VERIFIED_REVISION)
         if payload is None:
             return metadata
         root.mkdir(parents=True, exist_ok=True)
@@ -182,5 +183,6 @@ def main(mode: str = "inspect", target: int = 5000, manifest_sha: str = ""):
         "PARTIAL",
         "ACCESS_NOT_GRANTED",
         "RATE_LIMITED",
+        "SOURCE_UNAVAILABLE",
     ):
         raise SystemExit(2)

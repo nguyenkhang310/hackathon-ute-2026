@@ -178,7 +178,7 @@ evaluation độc lập mới để xác nhận lựa chọn. Format bàn giao m
 Từ root repo, dùng Python 3.12 và Modal CLI `1.7.0` (đã smoke test):
 
 ```powershell
-git pull origin main
+git pull --ff-only origin main
 python -m pip install modal==1.7.0
 modal setup
 ```
@@ -193,7 +193,33 @@ Muốn dùng data trong GPU job riêng: mount `modal.Volume.from_name('<volume-c
 tại `/data`, đọc `/data/vsasv-shared-v1/`; reload trước khi đọc cập nhật và commit sau khi
 ghi checkpoint. Không cần tài khoản hoặc Volume của Nghĩa.
 
-Nhận hai file protocol qua kênh riêng; khi còn PROVISIONAL chỉ chuẩn bị adapter và smoke,
+### Pilot 8k đã khóa
+
+Lượt CPU `ap-hKr6LgBgTOdk32L2gWmEEZ` hoàn tất 8.000 audio. Container khác,
+`ap-twV0DjKUBh7rHPA8YxywfF`, đã dùng reader training đọc và kiểm hash đủ 8.000 mẫu.
+Manifest SHA-256 hiện hành:
+`970025d1dcbfeb392689dea6b8fd3ec0fd827f2ce24433e351b0fb69fe539093`.
+Hai file canonical ở máy owner là `docs-nghia/voice-data/protocol/dataset_manifest.jsonl`
+và `dataset_info.json`; chuyển riêng cho các thành viên có quyền dataset. File manifest
+chứa 50.000 candidate metadata rows, trong đó đúng 8.000 rows có pilot membership đã VERIFIED.
+`status=PROVISIONAL` tổng thể dành cho FULL chưa validate; `pilot_status=VERIFIED` cho pilot.
+Reader chỉ lấy các rows thuộc pilot; FULL audio chưa được chạy.
+
+| Pilot partition | Audio | Speaker | Bonafide | Spoof |
+| --- | ---: | ---: | ---: | ---: |
+| train | 5.600 | 341 | 2.800 | 2.800 |
+| validation | 800 | 26 | 400 | 400 |
+| calibration | 400 | 23 | 200 | 200 |
+| evaluation | 1.200 | 32 | 600 | 600 |
+
+Tổng 422 speaker, 10,35 giờ audio; 4.000 bonafide, 1.716 voice conversion,
+1.716 adversarial attack và 568 replay. Giữ sample rate nguồn 16.000 hoặc 40.000 Hz.
+Speaker/ID/hash isolation đã kiểm; quan hệ recording gốc còn NOT VERIFIED.
+Smoke đã tái tạo trên Volume rỗng; full pilot đã đọc kiểm trong container khác trên Volume
+owner. Chưa tái tải toàn bộ pilot trên một tài khoản khác. Mỗi member chạy replicate/verify
+trên Volume riêng và đối chiếu cùng hash trước khi training.
+
+Nhận hai file protocol qua kênh riêng; khi `pilot_status=PROVISIONAL` chỉ chuẩn bị adapter và smoke,
 chưa train/evaluate chính thức. Tự chạy `protocol` cũng tạo candidate từ revision/seed cố định,
 nhưng mọi người phải đối chiếu hash của owner trước khi dùng cùng cohort.
 
@@ -226,11 +252,11 @@ modal run backend/app/modules/voice_scam/benchmarking/prepare_shared.py --mode v
 
 Evaluator cũng chạy với manifest thật và score tổng hợp có đánh dấu rõ để kiểm metrics;
 kết quả chất lượng sẽ lấy từ từng model. Các lần chạy Modal trên dùng account Nghĩa.
-Regression Windows có 179 test đạt, 3 skip do môi trường. Ca artifact đã chạy riêng với
+Focused shared tests Windows có 182 test đạt, 3 skip do môi trường. Ca artifact đã chạy riêng với
 PyTorch/Safetensors thật, ca NumPy đã chạy trong Voice env. Strict mypy của training và
-evaluator đạt, phần data preparation còn lỗi annotation cũ. Pilot candidate đủ 8.000 metadata rows, SHA-256
+evaluator đạt, phần data preparation còn lỗi annotation cũ. Candidate lịch sử đủ 8.000 metadata rows, SHA-256
 `1003a71c5856903c6fe190d0783f4baa8eb9513f88c198633cda6831413d2723`,
-vẫn PROVISIONAL cho tới khi audio validate. Hash sẽ đổi khi owner chốt WAV/rejections.
+đã được thay bằng hash pilot khóa ở trên. Không dùng hash candidate cũ để train.
 
 Phân công: Nghĩa — Ishiki Deepfake 0.5 Compact 86.8M; Long — DF Arena 1B;
 Trung Khang — Tamarillo Voice Deepfake Guard Base; Nguyên Khang —
@@ -240,6 +266,7 @@ Không có Volume dùng chung giữa các tài khoản; chỉ chia sẻ protocol
 
 Dataset [VSASV](https://huggingface.co/datasets/hustep-lab/VSASV-Dataset), revision khóa
 `92de668616780ed4f3d7f58a82262f82b56b4557`, CC-BY-NC-4.0, gated.
+Modal đọc inventory và tải shard theo đúng revision này, kể cả khi nhánh mặc định thay đổi.
 Dùng nghiên cứu phi thương mại, giữ attribution, không công khai audio hoặc token.
 [Paper Interspeech 2024](https://www.isca-archive.org/interspeech_2024/hoang24b_interspeech.html).
 Từng thành viên phải có quyền truy cập phù hợp, không chuyển token giữa tài khoản.
@@ -323,9 +350,10 @@ modal profile activate <profile-cua-ban>
 $env:VSASV_VOLUME_NAME = '<volume-rieng-cua-ban>'
 $env:VSASV_HF_SECRET = '<secret-rieng-co-HF_TOKEN>'
 $env:VSASV_PROTOCOL_DIR = '<thu-muc-chi-chua-hai-file-protocol>'
-$pilotSha = '<sha256-verified-owner-ban-giao>'
+$pilotSha = '970025d1dcbfeb392689dea6b8fd3ec0fd827f2ce24433e351b0fb69fe539093'
 if ((Get-FileHash "$env:VSASV_PROTOCOL_DIR/dataset_manifest.jsonl").Hash -ne $pilotSha) { throw 'Sai SHA-256 manifest' }
 modal run -d backend/app/modules/voice_scam/benchmarking/prepare_shared.py --mode replicate --target 8000
+# Chờ app replicate hoàn tất VERIFIED rồi chạy verify.
 modal run backend/app/modules/voice_scam/benchmarking/prepare_shared.py --mode verify --target 8000 --manifest-sha $pilotSha
 ```
 
@@ -337,8 +365,8 @@ Resume dùng lại receipt/audio đúng hash. Không xóa cache hay đổi accou
 Nếu một mẫu lỗi, replication report là PARTIAL, liệt kê missing sample IDs; không tự thay
 mẫu hoặc bỏ khỏi denominator. Owner phân biệt lỗi tải tạm thời với lỗi dữ liệu thật và
 phát hành lại manifest/info cùng hash mới cho cả bốn người nếu phải đổi cohort.
-So sánh benchmark khi các báo cáo cùng manifest hash. Hai lệnh cohort 8k còn chờ xác minh
-end-to-end với manifest khóa. Mở rộng 50k hiện dừng ở metadata candidate trong `protocol`.
+So sánh benchmark khi các báo cáo cùng manifest hash. `verify --target 8000` đã thực thi
+với manifest khóa trên container khác. Mở rộng 50k hiện dừng ở metadata candidate trong `protocol`.
 Full audio và final evaluator sẽ cần lượt xác minh riêng sau khi team duyệt.
 
 ### GPU smoke và tích hợp adapter

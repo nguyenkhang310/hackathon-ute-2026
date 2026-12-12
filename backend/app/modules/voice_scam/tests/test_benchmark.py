@@ -342,6 +342,44 @@ def test_access_probe_reports_gate_or_rate_limit_without_secret():
         assert report["status"] == expected and payload is None
 
 
+@pytest.mark.parametrize("response_sha", ["a" * 40, "b" * 40])
+def test_snapshot_retrieves_only_the_requested_revision(response_sha):
+    revision = "a" * 40
+    requests = []
+
+    def serve(request):
+        requests.append(request)
+        return httpx.Response(200, json={"sha": response_sha, "siblings": []})
+
+    with httpx.Client(transport=httpx.MockTransport(serve)) as client:
+        if response_sha == revision:
+            report, _ = snapshot(client, revision=revision)
+            assert report["revision"] == revision
+        else:
+            with pytest.raises(ValueError, match="differs from requested revision"):
+                snapshot(client, revision=revision)
+
+    (request,) = requests
+    assert request.url.path == f"/api/datasets/hustep-lab/VSASV-Dataset/revision/{revision}"
+    assert request.url.params["blobs"] == "true"
+
+
+def test_missing_pinned_revision_does_not_fall_back_to_head():
+    requests = []
+
+    def serve(request):
+        requests.append(request)
+        return httpx.Response(404)
+
+    with httpx.Client(transport=httpx.MockTransport(serve)) as client:
+        report, payload = snapshot(client, revision="a" * 40)
+
+    assert report["status"] == "SOURCE_UNAVAILABLE"
+    assert payload is None
+    assert len(requests) == 1
+    assert requests[0].url.path.endswith("/revision/" + "a" * 40)
+
+
 def test_download_is_bounded_checked_and_does_not_leak_auth_on_redirect(tmp_path):
     data = b"synthetic fixture shard"
     digest = hashlib.sha256(data).hexdigest()
