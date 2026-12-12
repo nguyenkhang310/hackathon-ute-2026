@@ -1,13 +1,19 @@
-# Hướng dẫn coding agent
+# ShipCODE SENTINAL — Hướng dẫn coding agent
 
 ## Bối cảnh
 
-Repo đang ở giai đoạn chuẩn bị thư mục cho hackathon web + app. Chưa nhận đề, chưa chọn stack.
-Đọc `README.md`, `docs/brief.md` và `docs/api.md` trước khi thực hiện task.
+Đã nhận đề **AI Defense & Anti-Scam**. Tên sản phẩm chính xác là **ShipCODE SENTINAL**; không tự sửa thành SENTINEL.
+Giai đoạn hiện tại triển khai nhánh **Anti-Scam**, một backend, bốn module, một kết quả tiếng Việt.
+Đọc `README.md`, **`plan.md`**, `docs/brief.md`, `docs/api.md`, `docs/architecture.md`, `docs/decisions.md` và AGENTS.md gần file định sửa trước khi làm.
+`plan.md` là kế hoạch thực thi hiện hành; tài liệu KHIEN_SO_AI cũ là đầu vào tham khảo local, không phải nguồn phân công/branding hiện tại.
+Stack kế hoạch: React + TypeScript + Vite (web responsive/PWA), Python 3.12 + FastAPI/Pydantic, PostgreSQL, một adapter Google GenAI và mock. Dependency/version chỉ cài và khóa ở Foundation, không xem là đã tồn tại.
 
 ## 1. Backend Architecture & Integration — Nguyên Khang và Long
 
-- **Phạm vi:** `backend/architecture-integration/nkhang/`, `backend/architecture-integration/long/`; cùng phụ trách contract tại `docs/api.md`.
+- **Nguyên Khang:** sở hữu `backend/app/modules/scam_assistant/` và toàn bộ `frontend/`; nhận task NK-* trong `plan.md`.
+- **Long:** sở hữu `backend/app/modules/job_scam/`, API/schema/orchestrator/Risk Fusion và cấu hình backend; nhận task L-*.
+- `backend/architecture-integration/nkhang/`, `long/` chứa `status.md` để nhận việc và bàn giao, không chứa source runtime.
+- Long là writer tích hợp cho `docs/api.md`, root config, backend dependency/lockfile và shared entrypoint; Nguyên Khang review contract/UX. Hai người không cùng ghi một file.
 - Thiết kế kiến trúc backend và API contract.
 - Phát triển các nghiệp vụ chính.
 - Tích hợp module backend của các thành viên vào backend chung.
@@ -16,7 +22,9 @@ Repo đang ở giai đoạn chuẩn bị thư mục cho hackathon web + app. Ch�
 
 ## 2. Backend & Security — Trung Khang
 
-- **Phạm vi:** `backend/security/trkhang/`; ghi chú bảo mật chung trong `backend/security/`.
+- **Module chính:** `backend/app/modules/voice_scam/`; nhận task TK-*.
+- Sở hữu helper `backend/app/services/preprocessing/files.py`, `privacy.py`, `audio.py` và `backend/tests/security/`.
+- `backend/security/trkhang/status.md` là bảng tiến độ của Trung Khang; `backend/security/README.md` ghi checklist/review chung.
 - Authentication, Authorization.
 - Bảo mật API và dữ liệu.
 - Phát triển module nghiệp vụ được giao.
@@ -24,7 +32,9 @@ Repo đang ở giai đoạn chuẩn bị thư mục cho hackathon web + app. Ch�
 
 ## 3. Backend Features & Data — Trung Nghĩa
 
-- **Phạm vi:** `backend/features-data/nghia/`.
+- **Module chính:** `backend/app/modules/phishing/`; nhận task N-*.
+- Sở hữu `backend/app/services/ai_provider/`, `backend/app/database/`, `backend/migrations/` và `backend/app/services/preprocessing/text.py`.
+- `backend/features-data/nghia/status.md` là bảng tiến độ của Trung Nghĩa.
 - Database và nghiệp vụ được phân công.
 - Tích hợp dịch vụ bên ngoài hoặc AI khi đề bài cần.
 - Hỗ trợ kiểm thử và deployment; phối hợp Nguyên Khang + Long để tích hợp.
@@ -32,14 +42,16 @@ Repo đang ở giai đoạn chuẩn bị thư mục cho hackathon web + app. Ch�
 ## 4. Frontend — chỉ Nguyên Khang
 
 - **Phạm vi:** `frontend/web/` và `frontend/app/`.
-- Phát triển giao diện web, mobile app và kết nối API theo contract chung.
+- P0/P1 làm web responsive và kết nối API; PWA chỉ bổ sung sau luồng lõi, không cache nội dung nhạy cảm. Native app để sau Gate 4; `frontend/app/` hiện là chỗ giữ cho tương lai.
+- Sở hữu image/OCR adapter `backend/app/services/preprocessing/image.py` và Scam Assistant; dùng provider chung do Nghĩa cung cấp.
 - Không tạo thư mục tên thành viên trong frontend.
 
 ## Quy tắc chung
 
-- Chưa nhận đề: chỉ cấu hình thư mục/tài liệu theo yêu cầu; không tự dựng app, cài dependency hoặc thêm tooling.
-- Khi có đề: ghi MVP và task cụ thể vào `docs/brief.md`, chốt stack rồi mới viết code.
-- Các thư mục backend là khu vực phân công trong cùng một backend; không tự tạo server hoặc database riêng cho từng thành viên.
+- Lượt chuẩn bị kế hoạch chỉ tạo cấu trúc/tài liệu/fixture contract. Chỉ bắt đầu code khi người phụ trách giao task triển khai; không tự dựng toàn bộ app vì đọc tài liệu tham khảo.
+- Khi nhận task triển khai, làm đến kết quả có thể kiểm tra trong phạm vi task. Thiếu dependency chung thì báo owner, tiếp tục rule/fixture/test thiết kế độc lập, không tạo contract khác.
+- Source runtime nằm trong `backend/app/`; thư mục phân công có dấu gạch ngang chỉ dùng tài liệu. Không tạo server hoặc database riêng cho từng người.
+- Mỗi người chỉ cập nhật `status.md` của mình; `plan.md` là catalog task, không phải bảng tiến độ nhiều người cùng sửa.
 - Web và app dùng chung API/nghiệp vụ backend khi phù hợp.
 - Đổi API phải cập nhật `docs/api.md` và thống nhất với Nguyên Khang + Long cùng các bên sử dụng.
 - Làm trong phạm vi task; giữ thay đổi của đồng đội. Phối hợp người phụ trách khi cần sửa cấu trúc hoặc phần dùng chung.
@@ -49,10 +61,10 @@ Repo đang ở giai đoạn chuẩn bị thư mục cho hackathon web + app. Ch�
 
 ## Nguyên tắc phát triển sản phẩm trong 24 giờ
 
-- Mục tiêu: giải quyết đúng vấn đề của người dùng bằng sản phẩm web + app chạy thật, dễ sử dụng, có giá trị khác biệt và đủ ổn định để demo. Không suy diễn tiêu chí chấm hay cam kết đạt giải.
+- Mục tiêu hiện tại: web dùng được trên desktop/điện thoại, API và bốn module chạy thật, dễ sử dụng và đủ ổn định để demo. Không suy diễn tiêu chí chấm hay cam kết đạt giải.
 - Agile tinh gọn, phát triển tăng trưởng và lặp: Phân tích đề → Thiết kế → Foundation → MVP → Kiểm thử/củng cố bảo mật → Nâng cao → Release/demo. Kiểm thử và bảo mật là hoạt động xuyên suốt, không đợi đến cuối.
 - Foundation phải có cấu trúc, stack, cách chạy, contract, kết nối các thành phần, dữ liệu thử, cấu hình và xử lý lỗi cơ bản; sớm chứng minh một luồng web/app → API → dữ liệu khi phù hợp.
-- MVP tối đa 3 tính năng chính; ưu tiên luồng nghiệp vụ hoàn chỉnh và có thể demo. Chỉ mở rộng sau khi luồng lõi chạy được. Cắt tính năng phụ khi thiếu thời gian; giữ thời gian tích hợp, nghỉ luân phiên, kiểm thử, triển khai và diễn tập.
+- MVP có ba nhóm chức năng người dùng: gửi nội dung đa định dạng; nhận đánh giá/bằng chứng/hướng xử lý; kiểm tra kết quả trên điện thoại qua giao diện responsive. Bốn detector là module bên trong, không phải bốn sản phẩm. History/ScamGraph/Telegram/native/Gateway/Agent ngoài P0; giữ thời gian tích hợp, nghỉ luân phiên, kiểm thử và diễn tập.
 - Chọn công nghệ theo yêu cầu đề, khả năng team và khả năng triển khai trong thời gian thi. Tái sử dụng thành phần có sẵn được phép. Không ép AI/RAG, microservices, thư viện, cloud hay công nghệ phức tạp nếu không có giá trị rõ ràng.
 - Tuân thủ thể lệ về AI, mã chuẩn bị trước, nguồn dữ liệu và nộp bài; điều chưa xác minh phải đánh dấu. Không tiết lộ ý tưởng nội bộ, mã nguồn, token, dữ liệu hoặc tài liệu cuộc thi cho bên ngoài khi chưa được phép.
 

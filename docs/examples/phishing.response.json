@@ -1,0 +1,54 @@
+{
+  "case_id": "demo-contract-phishing",
+  "status": "ANALYZED",
+  "category": "PHISHING",
+  "risk_level": "SUSPICIOUS",
+  "risk_score": null,
+  "analysis_mode": "MOCK",
+  "signals": [
+    {
+      "module": "phishing",
+      "code": "PHISH_LOGIN_KEYWORD_DOMAIN",
+      "severity": "medium",
+      "hard": false,
+      "message_vi": "Đường dẫn minh họa có tên miền gợi nhắc đăng nhập ngân hàng, cần đối chiếu.",
+      "evidence": "bank-login.invalid",
+      "source": "rule",
+      "confidence": "high",
+      "contributors": [
+        {
+          "module": "phishing",
+          "source": "rule"
+        }
+      ]
+    }
+  ],
+  "reasons_vi": [
+    "Tên miền cần được đối chiếu với địa chỉ chính thức."
+  ],
+  "recommendations_vi": [
+    "Không nhập mật khẩu hoặc OTP qua đường dẫn chưa xác minh.",
+    "Mở ứng dụng hoặc địa chỉ chính thức đã biết."
+  ],
+  "entities": {
+    "urls": [
+      "https://bank-login.invalid/verify"
+    ],
+    "phones_masked": [],
+    "bank_accounts_masked": []
+  },
+  "modules_run": [
+    "phishing"
+  ],
+  "module_statuses": [
+    {
+      "module": "phishing",
+      "status": "SUCCEEDED",
+      "error_code": null
+    }
+  ],
+  "limitations_vi": [
+    "Dữ liệu và kết quả kỳ vọng giả lập cho contract/UI, chưa chạy detector thật.",
+    "Tên miền .invalid được dùng để minh họa, không phải nguồn reputation hoặc website thật."
+  ]
+}

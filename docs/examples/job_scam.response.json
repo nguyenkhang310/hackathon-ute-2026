@@ -1,0 +1,52 @@
+{
+  "case_id": "demo-contract-job-scam",
+  "status": "ANALYZED",
+  "category": "JOB_SCAM",
+  "risk_level": "DANGEROUS",
+  "risk_score": null,
+  "analysis_mode": "MOCK",
+  "signals": [
+    {
+      "module": "job_scam",
+      "code": "JOB_UPFRONT_FEE",
+      "severity": "high",
+      "hard": true,
+      "message_vi": "Nội dung yêu cầu đóng phí trước khi nhận việc.",
+      "evidence": "Chuyển khoản phí kích hoạt trước khi nhận việc.",
+      "source": "rule",
+      "confidence": "high",
+      "contributors": [
+        {
+          "module": "job_scam",
+          "source": "rule"
+        }
+      ]
+    }
+  ],
+  "reasons_vi": [
+    "Có yêu cầu đóng phí để được bắt đầu công việc."
+  ],
+  "recommendations_vi": [
+    "Không chuyển khoản phí nhận việc.",
+    "Xác minh đơn vị tuyển dụng qua kênh độc lập."
+  ],
+  "entities": {
+    "urls": [],
+    "phones_masked": [],
+    "bank_accounts_masked": []
+  },
+  "modules_run": [
+    "job_scam"
+  ],
+  "module_statuses": [
+    {
+      "module": "job_scam",
+      "status": "SUCCEEDED",
+      "error_code": null
+    }
+  ],
+  "limitations_vi": [
+    "Dữ liệu và kết quả kỳ vọng giả lập cho contract/UI, chưa chạy detector thật.",
+    "Không kết luận một công ty cụ thể lừa đảo khi chưa có nguồn xác minh."
+  ]
+}

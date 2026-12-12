@@ -1,0 +1,168 @@
+# ShipCODE SENTINAL — Thiết kế dự kiến
+
+**Trạng thái:** thiết kế phục vụ triển khai, chưa phải sơ đồ hệ thống đã chạy. **Writer:** Long. Nguyên Khang review UX, Nghĩa review data/provider, Trung Khang review trust boundary. Khi code đổi phải cập nhật sơ đồ.
+
+## 1. Ranh giới và luồng dữ liệu
+
+Một FastAPI backend có router, preprocessing, bốn detector, provider adapter và fusion. Các detector độc lập; không gọi nội bộ nhau, không tự kết nối DB hoặc tạo SDK client. Orchestrator chịu trách nhiệm chọn module, context/budget, lỗi từng module, tổng hợp và persistence.
+
+HTTP → validate → preprocessing một lần → routing xác định → module(s) → fusion → response validation/masking → transaction lưu metadata tối thiểu → kết quả. Temp cleanup ở mọi nhánh. Lỗi DB không làm giả tuyên bố đã lưu; lỗi một detector không xóa output detector khác.
+
+Nguồn contract/interface: [api.md](api.md). Quy tắc risk/security/giới hạn: [decisions.md](decisions.md). Source runtime ở `backend/app`, task/status theo [plan.md](../plan.md).
+
+## 2. System Architecture — dự kiến
+
+```mermaid
+flowchart LR
+  U[Người dùng] --> W[Web responsive]
+  subgraph Untrusted[Client và nội dung không tin cậy]
+    W
+    F[Text / URL / ảnh / QR / audio]
+  end
+  W -->|HTTPS khi deploy| API
+  F --> API
+  subgraph Backend[Một FastAPI backend - trust boundary server]
+    API[Validate HTTP / file / rate limit] --> P[Preprocessing và masking]
+    P --> O[Orchestrator / deadline / budget]
+    O --> M[Bốn detector]
+    M --> RF[Risk Fusion xác định]
+    RF --> RV[Response validation / masking]
+    O --> PR[Provider adapter chung]
+    P --> T[Temp private + cleanup]
+    RV --> REPO[Repository / transaction]
+  end
+  PR -->|Dữ liệu tối thiểu; boundary bên ngoài| AI[Gemini hoặc mock local]
+  AI -->|Output không tin cậy; validate schema| PR
+  REPO --> DB[(PostgreSQL metadata đã mask)]
+  RV --> W
+```
+
+Mock nằm local, Gemini là bên ngoài; diagram gộp để thể hiện adapter lựa chọn theo config. Không có service/tool agent tự hành. URL chỉ được parse trong RAM, không có mũi tên server fetch site người dùng gửi.
+
+## 3. Use Case tổng quát — dự kiến
+
+Mermaid flowchart biểu diễn actor/use case; không coi đây là cú pháp UML use case native.
+
+```mermaid
+flowchart LR
+  A[Người dùng phổ thông] --> U1([Kiểm tra tin nhắn / ảnh])
+  A --> U2([Kiểm tra URL / QR])
+  A --> U3([Kiểm tra tuyển dụng])
+  A --> U4([Kiểm tra audio nghi giả danh])
+  U1 --> R([Xem nguy cơ / bằng chứng / hướng xử lý])
+  U2 --> R
+  U3 --> R
+  U4 --> R
+  R --> L([Nhận biết giới hạn / thiếu dữ liệu])
+  T[Thành viên team] --> D([Chạy dữ liệu demo và test có nhãn])
+```
+
+Không đưa login/history/video/tố cáo tự động vào sơ đồ P0 khi chưa có tính năng.
+
+## 4. Sequence — text tuyển dụng có URL, dự kiến
+
+```mermaid
+sequenceDiagram
+  actor User as Người dùng
+  participant Web
+  participant API
+  participant O as Orchestrator
+  participant S as Scam Assistant
+  participant J as Job Scam
+  participant P as Phishing
+  participant R as Risk Fusion
+  participant DB as Repository
+  User->>Web: Gửi text tuyển dụng có URL
+  Web->>API: POST /api/v1/analyze (JSON)
+  API->>O: Input đã validate
+  O->>O: Extract/mask và chọn module một lần
+  par Các detector dùng context/budget chung
+    O->>S: analyze(prepared, context)
+    S-->>O: ModuleResult
+  and
+    O->>J: analyze(prepared, context)
+    J-->>O: ModuleResult hoặc lỗi typed
+  and
+    O->>P: analyze(prepared, context)
+    P-->>O: ModuleResult, không fetch URL
+  end
+  O->>R: Kết quả và trạng thái từng module
+  alt Có một module lỗi
+    R-->>O: PARTIAL, giữ bằng chứng và hard floor
+  else Không có evidence đủ để kết luận
+    R-->>O: UNKNOWN / NEED_REVIEW
+  else Hoàn tất
+    R-->>O: Risk và lý do đã tổng hợp
+  end
+  O->>DB: Lưu masked metadata trong transaction
+  DB-->>O: Thành công hoặc lỗi an toàn
+  O-->>API: AnalysisResponse và limitation nếu lưu lỗi
+  API-->>Web: JSON đã validate/mask
+  Web-->>User: Nguy cơ, bằng chứng, hành động, mode/giới hạn
+```
+
+Các nhánh file thêm validation và OCR/ASR trước routing, temp cleanup trong finally. Nếu timeout hoặc toàn bộ xử lý lỗi phải phản hồi đúng API doc, không trả SAFE.
+
+## 5. Collaboration / Communication — dự kiến
+
+Thông điệp được đánh số để giải thích các đối tượng cộng tác; không phải service tách riêng.
+
+```mermaid
+flowchart LR
+  W[Web] -->|1. submit input| A[API]
+  A -->|2. validate và normalize| O[Orchestrator]
+  O -->|3. preprocess qua context| H[Helpers + Provider]
+  H -->|4. text / entity / extraction status| O
+  O -->|5. analyze input đúng module| M[Detector registry]
+  M -->|6. signals + evidence + status| O
+  O -->|7. merge / hard floor / uncertainty| R[Risk Fusion]
+  R -->|8. common result| O
+  O -->|9. masked metadata| D[Repository]
+  O -->|10. result / limitations| A
+  A -->|11. JSON| W
+```
+
+## 6. ERD tối thiểu — dự kiến
+
+```mermaid
+erDiagram
+  ANALYSIS_CASE ||--o{ SIGNAL : contains
+  ANALYSIS_CASE ||--o{ MODULE_EXECUTION : records
+  ANALYSIS_CASE {
+    uuid id PK
+    timestamptz created_at
+    string input_type
+    string status
+    string category
+    string risk_level
+    float risk_score "nullable, P0 null"
+    string analysis_mode
+    jsonb entities_masked
+  }
+  SIGNAL {
+    uuid id PK
+    uuid case_id FK
+    string module
+    string code
+    string severity
+    boolean hard
+    string source
+    string confidence
+    string message_vi
+    string evidence_masked
+    jsonb contributors
+  }
+  MODULE_EXECUTION {
+    uuid id PK
+    uuid case_id FK
+    string module
+    string status
+    string safe_error_code "nullable"
+  }
+```
+
+Một case có 0..n signal, 0..n execution (tối đa một row/module/case nhờ unique constraint). Case có UNKNOWN/không module vẫn hợp lệ. Nghĩa thêm constraint enum/FK/index và transaction trước khi coi schema này là triển khai. Không raw phone/account/audio/image/prompt, chưa có graph/công khai history.
+
+## 7. Điểm mở rộng sau Gate 4
+
+Provider abstraction có thể trở thành một phần LLM Gateway sau này; hiện chưa có Gateway dashboard hay AI Agent. Endpoint/client khác dùng cùng orchestration khi được giao. Mọi thay đổi private history/auth/agent tools cần thiết kế trust boundary và quyền riêng, không suy ra đã có từ sơ đồ này.

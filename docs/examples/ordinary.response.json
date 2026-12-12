@@ -1,0 +1,34 @@
+{
+  "case_id": "demo-contract-ordinary",
+  "status": "ANALYZED",
+  "category": "UNKNOWN",
+  "risk_level": "SAFE",
+  "risk_score": null,
+  "analysis_mode": "MOCK",
+  "signals": [],
+  "reasons_vi": [
+    "Chưa thấy dấu hiệu cảnh báo trong nội dung mẫu đã đánh giá."
+  ],
+  "recommendations_vi": [
+    "Tiếp tục kiểm tra nguồn gửi nếu xuất hiện yêu cầu nhạy cảm."
+  ],
+  "entities": {
+    "urls": [],
+    "phones_masked": [],
+    "bank_accounts_masked": []
+  },
+  "modules_run": [
+    "scam_assistant"
+  ],
+  "module_statuses": [
+    {
+      "module": "scam_assistant",
+      "status": "SUCCEEDED",
+      "error_code": null
+    }
+  ],
+  "limitations_vi": [
+    "Dữ liệu và kết quả kỳ vọng giả lập cho contract/UI, chưa chạy detector thật.",
+    "Mức SAFE không bảo đảm nội dung hoặc người gửi là an toàn."
+  ]
+}

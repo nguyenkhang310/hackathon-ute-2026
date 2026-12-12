@@ -1,0 +1,34 @@
+{
+  "case_id": "demo-contract-unknown",
+  "status": "NEED_REVIEW",
+  "category": "UNKNOWN",
+  "risk_level": "UNKNOWN",
+  "risk_score": null,
+  "analysis_mode": "RULES_ONLY",
+  "signals": [],
+  "reasons_vi": [
+    "Chưa có đủ dữ liệu để kết luận."
+  ],
+  "recommendations_vi": [
+    "Tạm dừng thao tác và xác minh qua kênh chính thức."
+  ],
+  "entities": {
+    "urls": [],
+    "phones_masked": [],
+    "bank_accounts_masked": []
+  },
+  "modules_run": [
+    "scam_assistant"
+  ],
+  "module_statuses": [
+    {
+      "module": "scam_assistant",
+      "status": "PARTIAL",
+      "error_code": "PROVIDER_UNAVAILABLE"
+    }
+  ],
+  "limitations_vi": [
+    "Fixture kỳ vọng cho tình huống provider không khả dụng; chưa phải kết quả chạy thật.",
+    "Chưa hoàn tất bước phân tích cần thiết; không được coi là an toàn."
+  ]
+}

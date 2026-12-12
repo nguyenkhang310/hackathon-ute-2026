@@ -1,0 +1,51 @@
+{
+  "case_id": "demo-contract-voice-scam",
+  "status": "ANALYZED",
+  "category": "VOICE_SCAM",
+  "risk_level": "SUSPICIOUS",
+  "risk_score": null,
+  "analysis_mode": "MOCK",
+  "signals": [
+    {
+      "module": "voice_scam",
+      "code": "VOICE_PRESSURE_AND_SECRECY",
+      "severity": "high",
+      "hard": false,
+      "message_vi": "Lời thoại gây áp lực chuyển tiền và ngăn việc xác minh.",
+      "evidence": "Đừng gọi cho ai, chuyển tiền ngay giúp tôi.",
+      "source": "rule",
+      "confidence": "high",
+      "contributors": [
+        {
+          "module": "voice_scam",
+          "source": "rule"
+        }
+      ]
+    }
+  ],
+  "reasons_vi": [
+    "Lời thoại thúc giục chuyển tiền và yêu cầu giữ bí mật."
+  ],
+  "recommendations_vi": [
+    "Dừng chuyển tiền và gọi lại số đã lưu của người thân."
+  ],
+  "entities": {
+    "urls": [],
+    "phones_masked": [],
+    "bank_accounts_masked": []
+  },
+  "modules_run": [
+    "voice_scam"
+  ],
+  "module_statuses": [
+    {
+      "module": "voice_scam",
+      "status": "SUCCEEDED",
+      "error_code": null
+    }
+  ],
+  "limitations_vi": [
+    "Dữ liệu và kết quả kỳ vọng giả lập cho contract/UI, chưa chạy detector thật.",
+    "Chỉ minh họa phân tích transcript, không xác minh danh tính hoặc giọng AI."
+  ]
+}

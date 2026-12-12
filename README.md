@@ -1,66 +1,68 @@
-# Hackathon 2026
+# ShipCODE SENTINAL
 
-Bộ thư mục chuẩn bị trước khi nhận đề, chia theo nhóm trách nhiệm. Quy ước cho coding agent nằm trong [AGENTS.md](AGENTS.md).
+Nền tảng tiếng Việt hỗ trợ nhận diện lừa đảo. Giai đoạn đầu làm **Anti-Scam**: bốn module, một backend, một kết quả dễ hiểu.
 
-## Cấu trúc thư mục
+**Bắt đầu tại [plan.md](plan.md).** Agent đọc thêm [AGENTS.md](AGENTS.md), contract và hướng dẫn trong thư mục module mình phụ trách.
+
+## Phân công
+
+| Thành viên | Module source | Trách nhiệm chung |
+| --- | --- | --- |
+| Nguyên Khang | `backend/app/modules/scam_assistant/` | Toàn bộ frontend, image/OCR; review kiến trúc/contract cùng Long |
+| Long | `backend/app/modules/job_scam/` | Shared API/schema, orchestration, Risk Fusion, cấu hình backend và tích hợp |
+| Trung Khang | `backend/app/modules/voice_scam/` | File/audio/privacy helpers và kiểm thử bảo mật |
+| Trung Nghĩa | `backend/app/modules/phishing/` | AI provider chung, text/entity helpers, database và migration |
+
+## Cấu trúc
 
 ```text
-.
-├── backend/
-│   ├── architecture-integration/   # Nguyên Khang + Long
-│   │   ├── nkhang/
-│   │   └── long/
-│   ├── security/                   # Trung Khang
-│   │   └── trkhang/
-│   └── features-data/              # Trung Nghĩa
-│       └── nghia/
-├── frontend/                       # Chỉ Nguyên Khang
-│   ├── web/
-│   └── app/
-├── docs/
-│   ├── brief.md                    # Đề bài, MVP và task cụ thể
-│   └── api.md                      # API contract chung
-├── AGENTS.md
-├── README.md
-└── .gitignore
+backend/
+├── app/                          # Một Python package, một FastAPI backend
+│   ├── api/                      # Long: HTTP routes
+│   ├── core/                     # Long: config/logging
+│   ├── schemas/                  # Long: contract thực thi
+│   ├── services/                 # Provider, preprocessing, orchestration/fusion
+│   ├── database/                 # Trung Nghĩa
+│   └── modules/
+│       ├── phishing/             # Trung Nghĩa
+│       ├── scam_assistant/       # Nguyên Khang
+│       ├── voice_scam/           # Trung Khang
+│       └── job_scam/             # Long
+├── migrations/                   # Trung Nghĩa
+├── tests/                        # Integration: Long; security: Trung Khang
+├── architecture-integration/     # status.md của nkhang và long
+├── security/                     # status.md của trkhang và review bảo mật
+└── features-data/                # status.md của nghia
+frontend/
+├── web/                          # Nguyên Khang: web responsive, PWA sau luồng lõi
+└── app/                          # Giữ chỗ native, chưa triển khai giai đoạn này
+docs/                             # Brief, API, kiến trúc, test plan, quyết định
+plan.md                           # Task, dependency, nghiệm thu, prompt giao agent
+AGENTS.md                         # Quy tắc chung và quyền sở hữu
 ```
 
-## 1. Backend Architecture & Integration — Nguyên Khang và Long
+Các thư mục source đang là **khung trống**. Chưa có ứng dụng, dependency, lệnh chạy đã kiểm chứng hoặc tính năng AI đã hoạt động. Long/Nghĩa/Khang sẽ thiết lập chúng qua các task Foundation trong plan.
 
-Thư mục: `backend/architecture-integration/nkhang/` và `backend/architecture-integration/long/`.
+## Mỗi người đọc gì trước?
 
-- Kiến trúc backend, API contract.
-- Các nghiệp vụ chính.
-- Tích hợp các module backend.
-- Phối hợp bảo mật và review code.
+1. `AGENTS.md` → `plan.md` → [brief](docs/brief.md) → [API](docs/api.md).
+2. Đọc [kiến trúc](docs/architecture.md), [quyết định](docs/decisions.md), [test plan](docs/test-plan.md).
+3. Đọc `AGENTS.md` trong module; cập nhật **status.md của riêng mình** rồi nhận task.
 
-## 2. Backend & Security — Trung Khang
+| Thành viên | Bảng tiến độ và bàn giao |
+| --- | --- |
+| Nguyên Khang | [nkhang/status.md](backend/architecture-integration/nkhang/status.md) |
+| Long | [long/status.md](backend/architecture-integration/long/status.md) |
+| Trung Khang | [trkhang/status.md](backend/security/trkhang/status.md) |
+| Trung Nghĩa | [nghia/status.md](backend/features-data/nghia/status.md) |
 
-Thư mục: `backend/security/trkhang/`.
+## Phạm vi và nguồn sự thật
 
-- Authentication, Authorization.
-- Bảo mật API và dữ liệu.
-- Phát triển module nghiệp vụ.
-- Kiểm thử các tình huống bảo mật.
+- **plan.md:** phân công/task/dependency; **status.md từng người:** tiến độ và bằng chứng.
+- **docs/api.md:** contract duy nhất; **docs/architecture.md:** thiết kế dự kiến, cập nhật theo code.
+- **docs/decisions.md:** quyết định và điểm chưa xác minh; **docs/test-plan.md:** yêu cầu kiểm thử.
+- Các ví dụ JSON là **fixture giả lập cho contract/UI**, không phải kết quả hệ thống đã chạy.
+- LLM Gateway, AI Agent Security, native app, Telegram, extension, video và ScamGraph chưa thuộc P0.
+- Backend dùng `.env` ở root sau khi triển khai; frontend dùng `frontend/web/.env`. Chỉ commit `.env.example`.
 
-## 3. Backend Features & Data — Trung Nghĩa
-
-Thư mục: `backend/features-data/nghia/`.
-
-- Database và nghiệp vụ được phân công.
-- Tích hợp dịch vụ bên ngoài hoặc AI nếu cần.
-- Hỗ trợ kiểm thử và deployment.
-
-## 4. Frontend — Nguyên Khang
-
-- `frontend/web/`: giao diện website.
-- `frontend/app/`: giao diện ứng dụng mobile.
-- Kết nối API và hoàn thiện luồng sử dụng trên cả hai nền tảng.
-
-## Khi nhận đề
-
-1. Điền [docs/brief.md](docs/brief.md), chốt MVP và task của từng người.
-2. Nguyên Khang + Long chốt stack, entrypoint backend, cách ghép module và [API contract](docs/api.md).
-3. Triển khai theo phạm vi trên, tích hợp một luồng chạy thật sớm.
-
-Source hiện để trống; framework, dependency và lệnh chạy sẽ bổ sung sau khi có đề.
+Tên sản phẩm viết đúng là **ShipCODE SENTINAL**. Không tự đổi cách viết theo tên cũ trong tài liệu nguồn.

@@ -11,5 +11,26 @@ coverage/
 *.pem
 *.key
 
+# Local source briefs; published team instructions live in plan.md.
+/KHIEN_SO_AI_CODEX_IMPLEMENTATION_PLAN.md
+/*.pdf
+
+# Future backend runtime and private local artifacts.
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.uploads/
+uploads/
+*.sqlite
+*.sqlite3
+playwright-report/
+test-results/
+evaluation-output/
+
 # Personal Backend Features & Data notes for Trung Nghia; shared contracts stay in docs/.
 /backend/features-data/nghia/*.md
+# Shared team status is published; other personal Markdown stays local.
+!/backend/features-data/nghia/status.md

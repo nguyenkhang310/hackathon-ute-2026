@@ -1,0 +1,51 @@
+{
+  "case_id": "demo-contract-scam-assistant",
+  "status": "ANALYZED",
+  "category": "GENERIC_SCAM",
+  "risk_level": "DANGEROUS",
+  "risk_score": null,
+  "analysis_mode": "MOCK",
+  "signals": [
+    {
+      "module": "scam_assistant",
+      "code": "SA_OTP_REQUEST",
+      "severity": "high",
+      "hard": true,
+      "message_vi": "Nội dung yêu cầu cung cấp OTP để tránh khóa tài khoản.",
+      "evidence": "Gửi mã OTP để tránh khóa tài khoản.",
+      "source": "rule",
+      "confidence": "high",
+      "contributors": [
+        {
+          "module": "scam_assistant",
+          "source": "rule"
+        }
+      ]
+    }
+  ],
+  "reasons_vi": [
+    "Có yêu cầu cung cấp mã xác thực nhạy cảm."
+  ],
+  "recommendations_vi": [
+    "Không cung cấp OTP.",
+    "Liên hệ ngân hàng bằng kênh chính thức đã biết."
+  ],
+  "entities": {
+    "urls": [],
+    "phones_masked": [],
+    "bank_accounts_masked": []
+  },
+  "modules_run": [
+    "scam_assistant"
+  ],
+  "module_statuses": [
+    {
+      "module": "scam_assistant",
+      "status": "SUCCEEDED",
+      "error_code": null
+    }
+  ],
+  "limitations_vi": [
+    "Dữ liệu và kết quả kỳ vọng giả lập cho contract/UI, chưa chạy detector thật."
+  ]
+}
