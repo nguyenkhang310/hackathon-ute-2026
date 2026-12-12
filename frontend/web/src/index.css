@@ -933,7 +933,7 @@
 }
 .url-part-domain,
 .url-part-host {
-  color: #a74309;
+  color: var(--color-navy);
   font-weight: 600;
 }
 .url-part-port {
@@ -969,7 +969,7 @@
   background: #e9f5fc;
 }
 .url-explode[aria-expanded="true"] .url-part-domain {
-  background: #fff0e2;
+  background: #e8edf4;
 }
 .url-explode[aria-expanded="true"] .url-part-subdomain {
   background: #f3edf8;

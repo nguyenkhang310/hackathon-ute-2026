@@ -78,6 +78,24 @@ def test_normal_job_is_never_safe_without_ai_and_has_no_signals() -> None:
     assert body["status"] == "NEED_REVIEW"
 
 
+def test_zero_index_job_has_a_short_observation_and_one_verification_step() -> None:
+    text = (
+        "Công ty TNHH Mẫu Việt tuyển kế toán. Địa chỉ: 12 Nguyễn Huệ, Quận 1. "
+        "Phỏng vấn trực tiếp tại văn phòng."
+    )
+    status, body = analyze({"input_type": "job", "text": text})
+    assert status == 200
+    assert body["job_details"]["risk_index"] == 0
+    assert body["signals"] == []
+    assert body["risk_level"] == "UNKNOWN"
+    assert body["reasons_vi"] == [
+        "Trong phần nội dung đã đọc, chưa thấy yêu cầu đóng phí, nạp tiền hoặc cung cấp OTP.",
+        "Chưa xác minh bài đăng và người tuyển với nguồn chính thức.",
+    ]
+    assert len(body["recommendations_vi"]) == 1
+    assert "trang tuyển dụng" in body["recommendations_vi"][0]
+
+
 def test_job_link_runs_phishing_and_is_not_echoed_raw() -> None:
     text = "Ứng tuyển tại https://u:p@viec-lam.invalid/apply?token=abc123 , đóng 200k phí giữ chỗ."
     status, body = analyze({"input_type": "job", "text": text})

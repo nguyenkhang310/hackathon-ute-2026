@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseApiResponse } from "./apiResponse";
-import { jobHeadline } from "./jobScore";
+import { clearJobObservation, jobHeadline } from "./jobScore";
 
 const card = (over: Record<string, unknown> = {}) => ({
   version: "job-criteria-2026-12-12",
@@ -32,6 +32,15 @@ const response = (job_details: unknown, risk_level = "UNKNOWN") => ({
 });
 
 describe("Job scorecard header", () => {
+  it("does not call an unverified zero-index post low risk", () => {
+    const parsed = parseApiResponse(response(card({ risk_index: 0, read_method: "CONTENT" })));
+    expect(clearJobObservation(parsed)).toBe(true);
+    expect(jobHeadline(parsed)).toBeNull();
+    expect(clearJobObservation({ ...parsed, risk_level: "SUSPICIOUS" })).toBe(false);
+    expect(jobHeadline({ ...parsed, risk_level: "SUSPICIOUS" })).toBeNull();
+    expect(clearJobObservation({ ...parsed, job_details: { ...parsed.job_details!, read_method: "UNREADABLE" } })).toBe(false);
+  });
+
   it("replaces 'Chưa đủ dữ liệu' with the criteria index for a clean post", () => {
     const head = jobHeadline(parseApiResponse(response(card())));
     expect(head?.label).toBe("Rủi ro thấp · 8/100");
@@ -43,6 +52,11 @@ describe("Job scorecard header", () => {
       response(card({ risk_index: 70, band: "HIGH", band_vi: "Nghi ngờ cao" }), "SUSPICIOUS"),
     );
     expect(jobHeadline(parsed)?.label).toBe("Nghi ngờ cao · 70/100");
+  });
+
+  it("uses the stronger overall warning when a different detector raises the risk", () => {
+    const parsed = parseApiResponse(response(card(), "SUSPICIOUS"));
+    expect(jobHeadline(parsed)?.label).toBe("Cần kiểm tra thêm");
   });
 
   it("never shows a calmer tone than the backend risk level", () => {

@@ -1,4 +1,5 @@
 import type { AnalyzeResponse } from '../lib/types'
+import { CLEAR_JOB, clearJobObservation } from '../lib/jobScore'
 import I from './icons'
 
 const METHOD = {
@@ -17,15 +18,28 @@ export default function JobDetails({ response, onPaste }: {
   const criteria = flags.filter(item => item.evidence).sort((a, b) => (b.points ?? 0) - (a.points ?? 0)).slice(0, 3)
   const signals = response.signals.filter(item => item.module === 'job_scam')
   const index = card?.risk_index
+  const source = method && <div className="result-source flex flex-wrap items-center justify-between gap-2 py-3">
+    <div>
+      <p className="font-medium text-navy">{METHOD[method]}</p>
+      {card?.read_note_vi && <details className="text-[14px] text-muted"><summary>Chi tiết nguồn</summary><p className="mt-2">{card.read_note_vi}</p></details>}
+    </div>
+    {method === 'UNREADABLE' && onPaste && <button type="button" className="btn btn-glass" onClick={onPaste}>Dán nội dung</button>}
+  </div>
+
+  if (clearJobObservation(response)) return <div className="job-result mt-4" aria-label="Kết quả tuyển dụng">
+    {source}
+    <p className="mt-3 text-[16px] text-ink">{CLEAR_JOB.observation}</p>
+    <p className="mt-2 text-[15px] text-muted">{CLEAR_JOB.limit}</p>
+    <p className="mt-4 text-[15px] text-navy"><strong>Bước tiếp theo:</strong> {CLEAR_JOB.action}</p>
+    <details className="result-disclosure mt-4">
+      <summary className="cursor-pointer text-[14px] text-muted">Chi tiết kiểm tra</summary>
+      <p className="mt-2 text-[14px] text-muted">Điểm cảnh báo theo tiêu chí: {index}/100. {card?.index_note_vi}</p>
+      {gap && gap.missing_percent > 0 && <p className="mt-1 text-[14px] text-muted">Chưa thấy {gap.fields.filter(field => !field.present).length}/{gap.fields.length} mục thông tin cơ bản trong bài.</p>}
+    </details>
+  </div>
 
   return <div className="job-result mt-4" aria-label="Kết quả tuyển dụng">
-    {method && <div className="result-source flex flex-wrap items-center justify-between gap-2 py-3">
-      <div>
-        <p className="font-medium text-navy">{METHOD[method]}</p>
-        {card?.read_note_vi && <details className="text-[14px] text-muted"><summary>Chi tiết nguồn</summary><p className="mt-2">{card.read_note_vi}</p></details>}
-      </div>
-      {method === 'UNREADABLE' && onPaste && <button type="button" className="btn btn-glass" onClick={onPaste}>Dán nội dung</button>}
-    </div>}
+    {source}
     <div className="result-metrics">
       <div className="result-metric">
         <p className="text-[14px] font-medium text-muted">Điểm cảnh báo</p>

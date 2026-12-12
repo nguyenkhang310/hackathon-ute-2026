@@ -4,7 +4,7 @@ import { MODULE_STATUS_LABEL, RISK, moduleLabel } from '../lib/labels'
 import type { ScreenConfig } from '../lib/screens'
 import type { AnalyzeResponse, Evidence } from '../lib/types'
 import { scamCatalog, scamExplanation } from '../lib/scamExplanation'
-import { jobHeadline } from '../lib/jobScore'
+import { CLEAR_JOB, clearJobObservation, jobHeadline } from '../lib/jobScore'
 import ScamExplanation from './ScamExplanation'
 import I from './icons'
 import PhishingDetails from './PhishingDetails'
@@ -59,15 +59,28 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+function visibleResultReasons(r: AnalyzeResponse, screen: ScreenConfig): string[] {
+  if (screen.id === 'job' && r.job_details?.risk_index === 0 && r.signals.length > 0) {
+    return [...new Set(r.signals.map(signal => signal.message_vi))].slice(0, 3)
+  }
+  return r.reasons_vi.slice(0, 3)
+}
+
 function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
+  const clearJob = screen.id === 'job' && clearJobObservation(r)
   const warn = r.risk_level === 'SUSPICIOUS' || r.risk_level === 'DANGEROUS'
-  const verdict = jobHeadline(r)?.label ?? (r.receipt_assessment && r.risk_level === 'UNKNOWN'
+  const verdict = clearJob ? CLEAR_JOB.title : jobHeadline(r)?.label ?? (r.receipt_assessment && r.risk_level === 'UNKNOWN'
     ? 'Chứng từ cần đối chiếu' : RISK[r.risk_level].label)
   const lines = [`ShipCODE SENTINAL · ${screen.nav}`, `Kết quả: ${verdict}`]
-  if (r.status === 'PARTIAL') lines.push('Lưu ý: Một phần nội dung chưa được kiểm tra.')
+  if (r.status === 'PARTIAL' && !clearJob) lines.push('Lưu ý: Một phần nội dung chưa được kiểm tra.')
   if (r.receipt_assessment) lines.push('Chứng từ: chưa xác minh tiền vào hoặc tính xác thực của ảnh.')
-  if (r.reasons_vi.length) lines.push('', warn ? 'Điểm đáng ngờ:' : 'Nhận xét:', ...r.reasons_vi.slice(0, 3).map((x) => `• ${x}`))
-  if (r.recommendations_vi.length) lines.push('', 'Nên làm gì:', ...r.recommendations_vi.slice(0, 3).map((x) => `• ${x}`))
+  if (clearJob) {
+    lines.push('', CLEAR_JOB.observation, CLEAR_JOB.limit, '', `Bước tiếp theo: ${CLEAR_JOB.action}`)
+  } else {
+    const reasons = visibleResultReasons(r, screen)
+    if (reasons.length) lines.push('', warn ? 'Điểm đáng ngờ:' : 'Nhận xét:', ...reasons.map((x) => `• ${x}`))
+    if (r.recommendations_vi.length) lines.push('', 'Nên làm gì:', ...r.recommendations_vi.slice(0, 3).map((x) => `• ${x}`))
+  }
   const { urls, phones_masked, bank_accounts_masked } = r.entities
   if (urls.length || phones_masked.length || bank_accounts_masked.length) lines.push('')
   if (urls.length) lines.push(`Tên miền: ${urls.join(', ')}`)
@@ -81,8 +94,10 @@ function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
 }
 
 export default function ResultCard({ ref, response: r, screen, file, embedded, onReset, onEdit, onPasteJobContent, onCopy, onViewImage }: Props) {
+  const clearJob = screen.id === 'job' && clearJobObservation(r)
   const job = jobHeadline(r)
-  const compactJob = screen.id === 'job' && !!r.job_details?.information_gap
+  const otherSignals = r.signals.some(s => s.module !== 'job_scam')
+  const compactJob = screen.id === 'job' && !!r.job_details?.information_gap && !otherSignals
   const tone = job?.tone ?? RISK[r.risk_level]
   const Icon = tone.icon
   const warn = r.risk_level === 'SUSPICIOUS' || r.risk_level === 'DANGEROUS'
@@ -100,14 +115,14 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
     })
     .slice(0, 3)
 
-  const reasons = r.reasons_vi.slice(0, 3)
+  const reasons = visibleResultReasons(r, screen)
   const jobBasis = r.job_details?.criteria?.filter(c => c.status === 'HIT' && c.evidence && c.basis.length).slice(0, 3) ?? []
   const explanation = scamExplanation(r.signals)
   const hasExplanation = explanation.findings.length > 0
   const onlyPhishing = r.modules_run.length === 1 && r.modules_run[0] === 'phishing' && !!r.phishing_details
   const showEvidence = !compactJob && !onlyPhishing && (!hasExplanation || r.signals.some(s => s.module !== 'scam_assistant'))
-  const visibleReasons = showEvidence ? reasons : !compactJob && !onlyPhishing && r.status === 'PARTIAL' ? reasons.slice(-1) : []
-  const recs = r.recommendations_vi.slice(0, onlyPhishing ? 1 : 3)
+  const visibleReasons = clearJob ? [] : showEvidence ? reasons : !compactJob && !onlyPhishing && r.status === 'PARTIAL' ? reasons.slice(-1) : []
+  const recs = clearJob ? [] : r.recommendations_vi.slice(0, onlyPhishing ? 1 : 3)
   const statuses = r.module_statuses.length
     ? r.module_statuses
     : r.modules_run.map((module) => ({ module, status: 'OK' as const, error_code: null }))
@@ -135,12 +150,13 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-medium text-muted">Kết quả{r.analysis_mode === 'MOCK' ? ' · Ví dụ có sẵn' : ''}</p>
           <h2 id={headingId} className={`text-[20px] leading-snug font-medium sm:text-[22px] ${tone.title}`}>
-            {compactJob && r.risk_level === 'UNKNOWN'
+            {clearJob ? CLEAR_JOB.title
+              : compactJob && r.risk_level === 'UNKNOWN'
               ? r.job_details?.read_method === 'UNREADABLE' ? 'Chưa đọc được bài' : 'Cần xác minh nhà tuyển dụng'
               : compactJob ? RISK[r.risk_level].label
               : job?.label ?? (r.receipt_assessment && r.risk_level === 'UNKNOWN' ? 'Chứng từ cần đối chiếu' : tone.label)}
           </h2>
-          {job && !compactJob && <p className="text-[13px] text-muted">{job.note}</p>}
+          {job && !compactJob && !clearJob && <p className="text-[13px] text-muted">{job.note}</p>}
         </div>
         <button type="button" onClick={copy} className="btn btn-glass hidden sm:inline-flex">
           <I.DocOnDoc className="size-4" />
@@ -149,7 +165,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
       </div>
 
       <div className="result-body pb-2">
-        {r.status === 'PARTIAL' && !compactJob && !onlyPhishing && (
+        {r.status === 'PARTIAL' && !compactJob && !onlyPhishing && !clearJob && (
           <p className="mt-3 flex items-center gap-2.5 rounded-2xl bg-warn-bg px-4 py-3 text-[15px] font-medium text-warn-ink">
             <I.ExclamationmarkTriangleFill className="size-4 shrink-0 text-amber" />
             Một phần nội dung chưa được kiểm tra.
@@ -243,7 +259,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </Section>
         )}
 
-        {compactJob && <JobDetails response={r} onPaste={onPasteJobContent} />}
+        {(compactJob || clearJob) && <JobDetails response={r} onPaste={onPasteJobContent} />}
 
         {screen.id === 'link' && !r.phishing_details?.url_findings?.length && r.entities.urls.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] bg-white px-4 py-3 border border-line">
