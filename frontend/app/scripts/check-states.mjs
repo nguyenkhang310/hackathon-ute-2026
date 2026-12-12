@@ -29,9 +29,9 @@ async function file(name, mimeType, buffer) {
   await (await chooser).setFiles({ name, mimeType, buffer });
 }
 try {
-  await visit('/check');
+  await visit('/');
   const cta = await page.getByTestId('submit-analysis').boundingBox();
-  const dock = await page.getByRole('tab', { name: 'Kiểm tra', exact: true }).boundingBox();
+  const dock = await page.getByTestId('module-dock').boundingBox();
   assert.ok(cta && dock && cta.y + cta.height <= dock.y, 'Primary action sits above the dock at 390×844');
   checks.push('primary-action-visible-above-dock');
 
@@ -57,21 +57,21 @@ try {
   await page.getByText('Kết quả không còn trong phiên này', { exact: true }).waitFor();
   checks.push('results-do-not-survive-reload');
 
-  await visit('/check?kind=link');
+  await visit('/link');
   await page.getByRole('tab', { name: 'Ảnh QR', exact: true }).click();
   await file('qr-test.png', 'image/png', png);
   assert.equal(await page.getByText('Đồng ý xử lý ảnh', { exact: true }).count(), 0);
-  await page.getByText('Giải mã ảnh trên backend. Không tự mở liên kết trong QR.', { exact: true }).waitFor();
+  await page.getByText('Không tự mở liên kết trong QR.', { exact: true }).waitFor();
   checks.push('qr-does-not-claim-google-image-processing');
 
-  await visit('/check?kind=voice');
+  await visit('/voice');
   assert.equal(await page.getByRole('switch').isChecked(), false);
   await page.getByText('Gửi Google để phân tích lời nói', { exact: true }).click();
   assert.equal(await page.getByRole('switch').isChecked(), true);
   await page.getByText('Bản ghi có thể chứa thông tin cá nhân. Chỉ gửi khi bạn có quyền sử dụng.', { exact: true }).waitFor();
   checks.push('audio-external-processing-is-off-by-default');
 
-  await visit('/check');
+  await visit('/');
   await page.getByTestId('analysis-input').fill('Nội dung tự soạn cho bài kiểm tra hủy.');
   delay = true; const before = hits;
   await page.getByTestId('submit-analysis').click();
@@ -91,6 +91,24 @@ try {
   fixture.status = 'NEED_REVIEW';
   checks.push('http-200-error-result-preserves-draft-for-retry');
 
+  await visit('/');
+  const message = page.getByTestId('message-screen');
+  await message.getByTestId('analysis-input').fill('Bản nháp tin nhắn.');
+  await page.getByTestId('tab-job').click();
+  await page.getByTestId('job-screen').getByTestId('analysis-input').fill('Bản nháp tuyển dụng.');
+  await page.getByTestId('tab-link').click();
+  await page.getByTestId('link-screen').getByTestId('analysis-input').fill('https://example.invalid/');
+  await page.getByTestId('tab-message').click();
+  assert.equal(await message.getByTestId('analysis-input').inputValue(), 'Bản nháp tin nhắn.');
+  await page.getByTestId('tab-job').click();
+  assert.equal(await page.getByTestId('job-screen').getByTestId('analysis-input').inputValue(), 'Bản nháp tuyển dụng.');
+  checks.push('drafts-stay-with-their-own-module-tab');
+  for (const [kind, id] of [['message', 'message-screen'], ['link', 'link-screen'], ['job', 'job-screen'], ['voice', 'voice-screen']]) {
+    await visit(`/check?kind=${kind}`);
+    await page.getByTestId(id).waitFor();
+  }
+  checks.push('legacy-check-deep-links-reach-the-correct-module');
+
   await visit('/settings');
   await page.getByRole('combobox', { name: 'Chế độ hiển thị' }).selectOption('dark');
   await page.getByText('Phản hồi rung', { exact: true }).click();
@@ -102,13 +120,13 @@ try {
   assert.deepEqual(JSON.parse(storage['sentinal.preferences.v1']), { theme: 'dark', haptics: false });
   checks.push('only-theme-and-haptics-persist');
 
-  for (const [route, id] of [['/', 'home-screen'], ['/check', 'check-screen'], ['/guide', 'guide-screen']]) {
+  for (const [route, id] of [['/', 'message-screen'], ['/link', 'link-screen'], ['/job', 'job-screen'], ['/voice', 'voice-screen'], ['/guide', 'guide-screen']]) {
     await visit(route); await page.getByTestId(id).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await page.screenshot({ path: `artifacts/${id}-dark-390.png` });
   }
-  checks.push('dark-home-check-guide');
-  await visit('/check');
+  checks.push('dark-four-modules-and-guide');
+  await visit('/');
   await page.evaluate(() => {
     for (const element of document.querySelectorAll('[dir="auto"],textarea,input[type="text"]')) {
       const style = getComputedStyle(element);
@@ -119,9 +137,9 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
   await page.getByTestId('submit-analysis').evaluate(element => element.scrollIntoView({ block: 'center' }));
   const largeAction = await page.getByTestId('submit-analysis').boundingBox();
-  const largeDock = await page.getByRole('tab', { name: 'Kiểm tra', exact: true }).boundingBox();
+  const largeDock = await page.getByTestId('module-dock').boundingBox();
   assert.ok(largeAction && largeDock && largeAction.y + largeAction.height <= largeDock.y, 'Large-text action can be scrolled above the dock');
-  await page.screenshot({ path: 'artifacts/check-large-text-390.png' });
+  await page.screenshot({ path: 'artifacts/apple-large-text-390.png' });
   checks.push('large-web-text-keeps-action-reachable');
   assert.deepEqual(errors, []);
   await writeFile('artifacts/states-report.json', JSON.stringify({ checks, total: checks.length, errors, nativeTested: false }, null, 2));

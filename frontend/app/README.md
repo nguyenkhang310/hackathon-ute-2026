@@ -27,15 +27,15 @@ Static web cần `EXPO_PUBLIC_API_URL` hợp lệ khi build, hoặc reverse prox
 
 ## Giao diện và chức năng
 
-- **Trang chủ:** bốn lối vào tin nhắn/ảnh, liên kết/QR, tuyển dụng, giọng nói; kết quả gần đây của phiên đang mở. Không dựng số liệu sử dụng giả.
-- **Kiểm tra:** nhập/dán text hoặc URL; chọn PNG/JPEG, chụp ảnh, chọn WAV/MP3. Có giới hạn dung lượng/ký tự, đồng ý xử lý ảnh, loading, hủy, lỗi và thử lại. Khi lỗi giữ bản nháp; khi thành công xóa bản nháp và giải phóng tệp tạm của picker.
+- **Bốn tab dưới:** Tin nhắn, Liên kết, Tuyển dụng, Giọng nói. Mở app vào thẳng Tin nhắn; mỗi tab giữ bản nháp riêng trong RAM. Không có dashboard ô màu hoặc bộ chọn chức năng lặp phía trên.
+- **Nhập nội dung:** text/URL, PNG/JPEG, chụp ảnh, WAV/MP3. Có giới hạn dung lượng/ký tự, đồng ý xử lý ảnh, loading, hủy, lỗi và thử lại. Khi lỗi giữ bản nháp; khi thành công xóa bản nháp và giải phóng tệp tạm của picker.
 - **Kết quả:** giữ nguyên risk/status/mode từ backend; tối đa ba lý do, ba khuyến nghị, bằng chứng và điều kiện đối chiếu. Có chi tiết Phishing và Voice khi API trả về, nguồn tham khảo, sao chép và chia sẻ. Không tạo điểm rủi ro ở client.
-- **Cẩm nang:** sáu chủ đề, tìm kiếm có/không dấu, bài viết và nguồn đúng chủ đề. Đường dẫn nguồn cố định từ catalog, không tự mở liên kết người dùng gửi.
+- **Nút Thêm:** mở Gần đây, Cẩm nang và Cài đặt. Cẩm nang có sáu chủ đề, tìm kiếm có/không dấu, bài viết và nguồn đúng chủ đề. Đường dẫn nguồn cố định từ catalog, không tự mở liên kết người dùng gửi.
 - **Cài đặt:** hệ thống/sáng/tối, rung và xóa kết quả phiên. Chỉ hai tùy chọn `theme`, `haptics` được lưu vào `sentinal.preferences.v1`; input, ảnh, audio và kết quả không ghi vào AsyncStorage/localStorage.
 
-Navy `#01072e`, sky `#039ae0`, cam/vàng và font thương hiệu Barlow Condensed theo web. Logo ShipCODE được giữ nguyên bytes. Các trang dùng typography hệ thống, khoảng cách và vùng bấm thống nhất; không đưa câu quảng cáo hoặc giải thích kỹ thuật dài vào luồng nhập.
+Theo ảnh tham chiếu Apple Music người dùng cung cấp: nền trắng/đen, typography hệ thống, tiêu đề lớn 34 pt, biểu tượng đơn sắc, hàng danh sách với separator mảnh và nhiều khoảng trắng. Bỏ các ô icon màu, banner, gradient, viền nét đứt, shadow của content card và font thương hiệu trang trí khỏi màn hình chính. Chỉ cảnh báo nguy cơ cao/lỗi dùng màu đỏ mang nghĩa trạng thái. Tên **ShipCODE SENTINAL** giữ nguyên; logo nguồn được bảo toàn trong assets, không dùng làm đồ họa trang trí cho form.
 
-iOS dùng **NativeTabs**, tự nhận Liquid Glass của iOS 26+, `expo-glass-effect` cho control kính và `@expo/ui` cho picker/toggle. Có guard API, fallback và hỗ trợ Reduce Transparency. Android dùng native tabs theo nền tảng; bản web dùng dock kính mờ. Hiệu ứng web không chứng minh Liquid Glass native đã được kiểm tra trên thiết bị.
+iOS dùng **NativeTabs** bốn mục và **SF Symbols thật** qua `expo-symbols`, kiểu monochrome/regular; native large title và `@expo/ui` cho picker/toggle. Đã gỡ Ionicons khỏi component icon. Expo dùng Material Symbols làm fallback trên Android/web; không gọi fallback là SF Symbols. `expo-glass-effect` có guard API, fallback và Reduce Transparency. Bản web dùng dock kính mờ; hiệu ứng web không chứng minh Liquid Glass native đã được kiểm tra trên thiết bị.
 
 ## Input → output và lỗi
 
@@ -56,11 +56,12 @@ Request có timeout 65 giây và AbortController; rời màn hình hoặc bấm 
 | File / nhóm file | Vai trò |
 | --- | --- |
 | `src/app/` | Route, native stack/tab, modal kết quả/cài đặt và not-found |
-| `src/screens/` | Bố cục và thao tác của bảy màn hình |
+| `src/screens/` | Form dùng chung cho bốn module, kết quả, cẩm nang, bài viết, gần đây và cài đặt |
 | `src/components/` | Chữ, nút, glass, dock web, toggle và hàng kết quả dùng chung |
-| `src/theme/tokens.ts` | Màu thương hiệu, sáng/tối, spacing, radius, shadow |
+| `src/theme/tokens.ts` | Bảng màu đơn sắc sáng/tối, màu lỗi, spacing, radius và shadow của glass |
 | `src/lib/analysis.ts`, `api.ts` | Contract Zod, validation, JSON/multipart, lỗi, hủy, timeout và chia sẻ |
 | `src/lib/media.ts` | Picker/camera và giải phóng blob URI/tệp cache thuộc picker |
+| `src/lib/routes.ts` | Đường dẫn riêng cho bốn module; giữ tương thích `/check?kind=...` |
 | `src/lib/scam-knowledge.json` | Catalog trình bày bằng chứng, cùng phiên bản web; test phát hiện drift |
 | `src/state/app-state.tsx` | Theme/accessibility, hai tùy chọn không nhạy cảm và kết quả chỉ trong RAM |
 | `metro.config.js` | Proxy loopback dành cho phát triển web |

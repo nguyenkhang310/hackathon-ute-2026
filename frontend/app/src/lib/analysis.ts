@@ -55,10 +55,10 @@ export type Submission = {
 };
 export const LIMITS = { text: 10000, url: 2048, bytes: 10 * 1024 * 1024 };
 export const CHECKS = [
-  { id: 'message', title: 'Tin nhắn & ảnh', short: 'Tin nhắn', icon: 'message', detail: 'Tin nhắn, ảnh chụp màn hình', color: 'blue' },
-  { id: 'link', title: 'Liên kết & QR', short: 'Liên kết', icon: 'link', detail: 'Địa chỉ web, mã QR', color: 'purple' },
-  { id: 'job', title: 'Tuyển dụng', short: 'Việc làm', icon: 'briefcase', detail: 'Tin tuyển dụng, lời mời làm việc', color: 'orange' },
-  { id: 'voice', title: 'Giọng nói', short: 'Giọng nói', icon: 'wave', detail: 'Bản ghi WAV hoặc MP3', color: 'teal' },
+  { id: 'message', title: 'Tin nhắn & ảnh', short: 'Tin nhắn', icon: 'message', detail: 'Tin nhắn, ảnh chụp màn hình' },
+  { id: 'link', title: 'Liên kết & QR', short: 'Liên kết', icon: 'link', detail: 'Địa chỉ web, mã QR' },
+  { id: 'job', title: 'Tuyển dụng', short: 'Việc làm', icon: 'briefcase', detail: 'Tin tuyển dụng, lời mời làm việc' },
+  { id: 'voice', title: 'Giọng nói', short: 'Giọng nói', icon: 'wave', detail: 'Bản ghi WAV hoặc MP3' },
 ] as const;
 export const RISK_LABEL: Record<Risk, string> = {
   SAFE: 'Chưa thấy dấu hiệu rõ ràng', SUSPICIOUS: 'Cần kiểm tra thêm',
