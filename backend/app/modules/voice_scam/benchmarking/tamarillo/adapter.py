@@ -178,12 +178,30 @@ class TamarilloEncoder:
     def encoder_digest(self) -> str:
         return tensor_digest(list(self.model.wav2vec2.parameters()))
 
-    def pooled(self, windows: Sequence[Any]) -> Any:
-        """Per-layer masked mean of hidden states, FP32 [W, 25, 1024]. Equal-length windows."""
+    def _tick(self, timings: dict[str, float] | None, key: str, started: float) -> float:
+        import time
+
         import torch
 
+        if timings is None:
+            return started
+        if self.device.type == "cuda":
+            torch.cuda.synchronize()
+        now = time.perf_counter()
+        timings[key] = timings.get(key, 0.0) + now - started
+        return now
+
+    def pooled(self, windows: Sequence[Any], timings: dict[str, float] | None = None) -> Any:
+        """Per-layer masked mean of hidden states, FP32 [W, 25, 1024]. Equal-length windows."""
+        import time
+
+        import torch
+
+        if self.model.training:
+            raise ValueError("Frozen encoder must stay in eval mode")
         if len({len(window) for window in windows}) != 1:
             raise ValueError("Batch only equal-length windows to avoid cross-window padding")
+        started = time.perf_counter()
         encoded = self.extractor(
             list(windows),
             sampling_rate=SAMPLE_RATE,
@@ -191,8 +209,10 @@ class TamarilloEncoder:
             return_attention_mask=True,
             return_tensors="pt",
         )
-        values = encoded["input_values"].to(self.device)
-        mask = encoded["attention_mask"].to(self.device)
+        started = self._tick(timings, "feature_extractor", started)
+        values = encoded["input_values"].to(self.device, non_blocking=True)
+        mask = encoded["attention_mask"].to(self.device, non_blocking=True)
+        started = self._tick(timings, "host_to_device", started)
         # no_grad (not inference_mode): cached features must stay usable as training inputs.
         with (
             torch.no_grad(),
@@ -205,7 +225,44 @@ class TamarilloEncoder:
         frames = self.model._get_feature_vector_attention_mask(states[0].shape[1], mask)
         weight = frames.float()[:, :, None]
         count = weight.sum(dim=1)
-        return torch.stack([(state.float() * weight).sum(dim=1) / count for state in states], 1)
+        result = torch.stack([(state.float() * weight).sum(dim=1) / count for state in states], 1)
+        self._tick(timings, "encoder_forward", started)
+        return result
+
+    def encode_items(
+        self,
+        items: Sequence[dict[str, Any]],
+        *,
+        train: bool,
+        timings: dict[str, float] | None = None,
+        max_batch: int = 64,
+    ) -> list[Any]:
+        """ClipSource items -> [views, 25, 1024] (train) or weighted clip feature [25, 1024].
+
+        Windows of different clips are batched together only when lengths are equal.
+        """
+        import torch
+
+        groups: dict[int, list[tuple[int, int, Any]]] = {}
+        for i, item in enumerate(items):
+            for j, piece in enumerate(item["pieces"]):
+                groups.setdefault(len(piece), []).append((i, j, piece))
+        features: list[list[Any]] = [[None] * len(item["pieces"]) for item in items]
+        for group in groups.values():
+            for first in range(0, len(group), max_batch):
+                chunk = group[first : first + max_batch]
+                pooled = self.pooled([piece for _, _, piece in chunk], timings)
+                for row, (i, j, _) in enumerate(chunk):
+                    features[i][j] = pooled[row]
+        results = []
+        for item, parts in zip(items, features, strict=True):
+            stacked = torch.stack(parts)
+            if train:
+                results.append(stacked)
+            else:
+                weights = torch.tensor(item["weights"], device=stacked.device)
+                results.append((stacked * weights[:, None, None]).sum(dim=0))
+        return results
 
     def clip_feature(self, audio16k: Any) -> Any:
         """Weighted mean of window features [25, 1024] following window_plan."""
