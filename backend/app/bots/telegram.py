@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import time
+import unicodedata
 from collections import OrderedDict, deque
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
@@ -26,16 +27,17 @@ from app.services.preprocessing.text import redact_labelled_secrets, redact_url_
 LOGGER = logging.getLogger(__name__)
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 HELP = (
-    "🛡 ShipCODE SENTINAL\n\n"
-    "Gửi nội dung bạn muốn kiểm tra:\n"
-    "• Tin nhắn hoặc liên kết (tối đa 10.000 ký tự).\n"
-    "• Ảnh PNG/JPEG (tối đa 10 MiB), có thể kèm lời nhắn.\n\n"
+    "👋 Chào bạn, mình là trợ lý tư vấn phòng chống lừa đảo ShipCODE SENTINAL.\n\n"
+    "Bạn đang phân vân trước một tin nhắn, lời mời làm việc hay đường link lạ? "
+    "Hãy gửi cho mình để cùng kiểm tra nhé:\n"
+    "• Tin nhắn, tình huống cần tư vấn hoặc liên kết (tối đa 10.000 ký tự).\n"
+    "• Ảnh chụp màn hình PNG/JPEG (tối đa 10 MiB), có thể kèm câu hỏi.\n\n"
     "Lệnh nhanh: /id xem Chat ID · /help xem hướng dẫn.\n"
-    "Tối đa 5 yêu cầu/phút; ảnh có thể cần khoảng một phút. "
-    "Bot này chưa hỗ trợ âm thanh.\n\n"
-    "🔒 Hãy che thông tin cá nhân trước khi gửi. Telegram nhận nội dung; "
-    "Google có thể nhận ảnh để đọc chữ nếu được bật.\n"
-    "Kết quả không xác minh danh tính hoặc giao dịch."
+    "Tối đa 5 yêu cầu/phút; ảnh có thể cần khoảng một phút để đọc chữ. "
+    "Hiện mình chưa hỗ trợ file âm thanh.\n\n"
+    "🔒 Bạn nhớ che thông tin cá nhân nhạy cảm trước khi gửi nhé (nội dung đi qua Telegram; "
+    "ảnh có thể được gửi tới dịch vụ đọc chữ của Google khi bật OCR).\n"
+    "Mình hỗ trợ nhận diện dấu hiệu rủi ro chứ không xác minh danh tính hay giao dịch thật."
 )
 ERROR = "Chưa xử lý được yêu cầu. Vui lòng thử lại hoặc dùng web; không coi đây là an toàn."
 RATE_LIMIT = (
@@ -107,46 +109,283 @@ def load_config(env_file: Path | None = None, *, require_allowlist: bool = True)
     )
 
 
+_OFFICIAL_PORTALS = (
+    "dolab.moha.gov.vn",
+    "dangkykinhdoanh.gov.vn",
+    "dichvucong.gov.vn",
+    "bocongan.gov.vn",
+    "ais.gov.vn",
+    "canhbao.ncsc.gov.vn",
+    "chongluadao.vn",
+    "tinnhiemmang.vn",
+)
+_OFFICIAL_PORTAL_RE = re.compile(
+    r"(?<![\w@/.-])(?:https?://)?("
+    + "|".join(re.escape(host) for host in _OFFICIAL_PORTALS)
+    + r")/?(?!(?:\.[A-Za-z0-9_-]|:\d|/\S|[?#=&]))",
+    re.IGNORECASE,
+)
+_LEADING_QUOTE_RE = re.compile(r'^\s*[“"][^”"]{1,360}[”"]\s*[—–-]\s*')
+_INLINE_QUOTE_RE = re.compile(r':\s*[“"][^”"]{1,360}[”"]\s*[—–-]\s*')
+_PAREN_QUOTE_RE = re.compile(r'\s*\([“"][^”"]{1,360}[”"]\)(?=\s*:)')
+_SCORECARD_HEADLINE_RE = re.compile(r"^Chỉ số rủi ro\s+[^:]{1,60}:\s*", re.IGNORECASE)
+_GENERIC_LIMITATION_PREFIXES = (
+    "Chưa xác minh danh tính người gửi",
+    "Chưa xác minh doanh nghiệp, danh tính",
+    "Chỉ đánh giá nội dung; chưa xác minh người gửi",
+    "Chưa cấu hình lưu kết quả;",
+    "Đối chiếu doanh nghiệp chỉ dùng danh mục nguồn có sẵn",
+    "Doanh nghiệp chưa có trong danh mục nguồn tin cậy",
+    "Chỉ số rủi ro là tổng điểm",
+    "Chỉ số theo bộ tiêu chí công khai",
+    "Đã bỏ qua tín hiệu từ khóa",
+    "Chưa đối chiếu đầy đủ bài đang kiểm tra với đường dẫn tin chính thức",
+    "Có bước giả lập; chỉ dùng kiểm thử",
+    "Kết quả AI không hợp lệ hoặc bằng chứng không khớp",
+    "Một số dẫn chứng AI không khớp nội dung",
+)
+_JOB_DIRECT_RE = re.compile(
+    r"\b(?:"
+    r"tuyen dung|ung tuyen|tin tuyen|nha tuyen dung|phong van|"
+    r"xin viec|tim viec|nhan viec|mo ta cong viec|vi tri tuyen|"
+    r"viec nhe luong cao|viec nhe|luong cao|thu nhap cao|"
+    r"cong tac vien|tuyen ctv|lam ctv|ctv online|"
+    r"viec lam tai nha|lam viec tai nha|lam them tai nha|viec lam online|"
+    r"xuat khau lao dong|xkld|lao dong nuoc ngoai|"
+    r"lam nhiem vu|chot don ao|tang tuong tac|nhan hoa hong|rut hoa hong|"
+    r"phi giu cho|phi dong phuc|phi ho so|phi dao tao|dat coc nhan viec|coc giu suat"
+    r")\b"
+)
+_ABROAD_PLACE_RE = re.compile(
+    r"\b(?:campuchia|cambodia|myanmar|philippines|dubai|nuoc ngoai|xuat canh|"
+    r"bien gioi|tieu ngach)\b|\b(?:qua|sang|di|ben|o|tai)\s+(?:cam|lao|thai)\b"
+)
+_ABROAD_WORK_RE = re.compile(
+    r"\b(?:lam\b|viec\b|luong\b|thu nhap|tuyen|xkld|bao an o|bao ve)"
+)
+_JOB_TOPIC_RE = re.compile(
+    r"\b(?:viec lam|cong viec|di lam|lam them|nhan vien|thuc tap|"
+    r"part[\s-]?time|full[\s-]?time|hr)\b"
+)
+_JOB_DETAIL_RE = re.compile(
+    r"\b(?:luong|thu nhap|hoa hong|dat coc|dong phi|nop phi|ung truoc|nap tien|"
+    r"giu cccd|giu giay to|ho chieu|ma so thue|dong phuc|ho so)\b"
+)
+
+
+def _fold_vi(text: str) -> str:
+    lowered = text.lower().replace("đ", "d")
+    decomposed = unicodedata.normalize("NFD", lowered)
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return re.sub(r"\s+", " ", stripped).strip()
+
+
+def _infer_module_hint(text: str) -> str | None:
+    """Add job_scam hint when natural-language text asks about jobs or work-abroad offers."""
+    if not text or not text.strip() or text.lstrip().startswith("/"):
+        return None
+    folded = _fold_vi(text[:10_000])
+    if _JOB_DIRECT_RE.search(folded):
+        return "job_scam"
+    if _ABROAD_PLACE_RE.search(folded) and _ABROAD_WORK_RE.search(folded):
+        return "job_scam"
+    if _JOB_TOPIC_RE.search(folded) and _JOB_DETAIL_RE.search(folded):
+        return "job_scam"
+    return None
+
+
+def _visible(value: str, limit: int = 280) -> str:
+    kept: list[tuple[str, str]] = []
+
+    def _hold_official(match: re.Match[str]) -> str:
+        placeholder = f"XOFFICIALPORTAL{len(kept)}Z"
+        while placeholder in value:
+            placeholder = f"X{placeholder}Z"
+        kept.append((placeholder, match.group(1).lower()))
+        return placeholder
+
+    staged = _OFFICIAL_PORTAL_RE.sub(_hold_official, value)
+    omitted = redact_url_candidates(staged, lambda _: "[liên kết đã ẩn]")
+    cleaned = " ".join(redact_labelled_secrets(mask_text(omitted)).split())
+    for placeholder, host in kept:
+        cleaned = cleaned.replace(placeholder, host)
+    return _shorten(cleaned, limit)
+
+
+def _advisory_reasons(result: AnalysisResponse) -> list[str]:
+    raw_candidates: list[str] = []
+    headline_fallback: str | None = None
+    for item in result.reasons_vi:
+        without_quotes = _INLINE_QUOTE_RE.sub(": ", _LEADING_QUOTE_RE.sub("", item))
+        stripped = _PAREN_QUOTE_RE.sub("", without_quotes).strip()
+        if not stripped:
+            continue
+        if _SCORECARD_HEADLINE_RE.match(stripped):
+            tail = _SCORECARD_HEADLINE_RE.sub("", stripped).strip()
+            if tail and headline_fallback is None:
+                headline_fallback = tail[0].upper() + tail[1:]
+            continue
+        if stripped == "Chưa thấy dấu hiệu cảnh báo rõ trong phần nội dung đã xử lý.":
+            stripped = (
+                "Trong phần nội dung bạn gửi chưa xuất hiện các mẫu lừa đảo phổ biến như "
+                "đòi mã OTP, mật khẩu, phí giữ chỗ hay thúc ép chuyển tiền gấp."
+            )
+        raw_candidates.append(stripped)
+
+    if isinstance(result.job_details, dict):
+        criteria = result.job_details.get("criteria")
+        if isinstance(criteria, list):
+            for entry in criteria:
+                if len(raw_candidates) >= 3 or not isinstance(entry, dict):
+                    break
+                points = entry.get("points")
+                label = entry.get("label_vi")
+                why = entry.get("why_vi")
+                if (
+                    entry.get("status") == "HIT"
+                    and isinstance(points, int)
+                    and not isinstance(points, bool)
+                    and points > 0
+                    and isinstance(label, str)
+                    and isinstance(why, str)
+                    and label.strip()
+                    and why.strip()
+                ):
+                    prefix = label.strip().lower()
+                    if not any(existing.lower().startswith(prefix) for existing in raw_candidates):
+                        raw_candidates.append(f"{label.strip()}: {why.strip()}")
+
+    if result.risk_level in {"SUSPICIOUS", "DANGEROUS"}:
+        positive = [
+            item
+            for item in raw_candidates
+            if not item.startswith(("Chưa thấy dấu hiệu", "Trong phần nội dung bạn gửi chưa"))
+        ]
+        if positive:
+            raw_candidates = positive
+
+    if not raw_candidates and headline_fallback:
+        raw_candidates.append(headline_fallback)
+
+    bullets: list[str] = []
+    for item in raw_candidates:
+        if (text := _visible(item, 280)) and text not in bullets:
+            bullets.append(text)
+        if len(bullets) >= 3:
+            break
+    return bullets
+
+
+def _advisory_recommendations(result: AnalysisResponse) -> list[str]:
+    bullets: list[str] = []
+    for item in result.recommendations_vi:
+        rewritten = item.strip()
+        generic_advice = (
+            "Xác minh nguồn gửi bằng kênh chính thức đã biết trước khi làm theo yêu cầu nhạy cảm."
+        )
+        if rewritten == generic_advice:
+            rewritten = (
+                "Hãy chủ động kiểm tra lại người liên hệ hoặc đơn vị được nhắc tới qua kênh "
+                "chính thức đã biết trước khi chuyển tiền, đi gặp hay gửi thông tin cá nhân."
+            )
+        if (text := _visible(rewritten, 280)) and text not in bullets:
+            bullets.append(text)
+        if len(bullets) >= 3:
+            break
+    return bullets
+
+
 def format_result(payload: Mapping[str, Any]) -> str:
-    """Render validated server decisions, without echoing raw input or model evidence."""
+    """Render validated server decisions in a conversational advisory voice without raw quotes."""
     result = AnalysisResponse.model_validate(payload)
-
-    def visible(value: str, limit: int = 300) -> str:
-        omitted = redact_url_candidates(value, lambda _: "[liên kết đã ẩn]")
-        return _shorten(" ".join(redact_labelled_secrets(mask_text(omitted)).split()), limit)
-
-    risk = {
-        "SAFE": "🟢 CHƯA PHÁT HIỆN RỦI RO", "SUSPICIOUS": "🟠 ĐÁNG NGỜ",
-        "DANGEROUS": "🔴 NGUY HIỂM", "UNKNOWN": "⚪ CẦN KIỂM TRA THÊM",
+    is_job = "job_scam" in result.modules_run or result.category == "JOB_SCAM"
+    risk_title = {
+        "SAFE": "🟢 CHƯA PHÁT HIỆN RỦI RO RÕ",
+        "SUSPICIOUS": "🟠 CÓ DẤU HIỆU ĐÁNG NGỜ",
+        "DANGEROUS": "🔴 MỨC RỦI RO CAO — NGUY HIỂM",
+        "UNKNOWN": "⚪ CẦN KIỂM TRA THÊM",
     }[result.risk_level]
-    sections = [f"{risk}\nShipCODE SENTINAL"]
-    if result.risk_level == "UNKNOWN":
-        sections[0] += "\nChưa thể kết luận an toàn hay lừa đảo."
-    for title, items in (
-        ("🔎 Vì sao?", result.reasons_vi), ("🛡 Bạn nên làm", result.recommendations_vi),
-    ):
-        bullets = ["• " + text for item in items[:3] if (text := visible(item))]
-        if bullets:
-            sections.append("\n".join([title, *bullets]))
+    opening = {
+        "SAFE": (
+            "Qua nội dung bạn gửi, hiện mình chưa thấy dấu hiệu lừa đảo điển hình; "
+            "tuy nhiên bạn vẫn nên giữ sự cẩn trọng khi giao dịch hoặc chia sẻ thông tin nhé."
+        ),
+        "SUSPICIOUS": (
+            "Mình khuyên bạn nên hết sức cảnh giác — chưa nên nhận lời, đi theo hay đóng "
+            "bất kỳ khoản tiền nào trước khi tự kiểm chứng thật kỹ nhé."
+            if is_job
+            else "Mình khuyên bạn nên hết sức cảnh giác — khoan tin hoặc làm theo lời đề nghị "
+            "này khi chưa tự kiểm chứng qua kênh chính thức nhé."
+        ),
+        "DANGEROUS": (
+            "Mình khuyên bạn tuyệt đối KHÔNG làm theo yêu cầu này — không chuyển tiền và "
+            "không cung cấp mã OTP, mật khẩu hay giấy tờ cá nhân nhé."
+        ),
+        "UNKNOWN": (
+            "Chưa thể kết luận an toàn hay lừa đảo. Hiện mình chưa có đủ cơ sở chắc chắn "
+            "từ thông tin này, nên bạn khoan vội tin hay làm theo ngay nhé."
+        ),
+    }[result.risk_level]
+    header = [risk_title, opening]
+    if result.analysis_mode == "MOCK":
+        header.append("⚠️ Chế độ GIẢ LẬP — không dùng để đánh giá thật.")
+    sections = ["\n".join(header)]
+
+    reasons = _advisory_reasons(result)
+    if reasons:
+        sections.append(
+            "\n".join(["💬 Nhận định về tình huống của bạn", *("• " + text for text in reasons)])
+        )
+    advice = _advisory_recommendations(result)
+    if advice:
+        sections.append(
+            "\n".join(["👉 Lời khuyên dành cho bạn", *("• " + text for text in advice)])
+        )
+
     if result.receipt_assessment is not None:
         document = (
-            "Biên lai chuyển tiền" if result.receipt_assessment.document_type == "transfer_receipt"
+            "Biên lai chuyển tiền"
+            if result.receipt_assessment.document_type == "transfer_receipt"
             else "Hóa đơn"
         )
-        sections.append(f"🧾 {document}\nChưa xác minh ảnh thật hoặc giao dịch thành công.")
-    status = {
-        "ANALYZED": "Đã phân tích", "NEED_REVIEW": "Cần xác minh thêm",
-        "PARTIAL": "Mới kiểm tra được một phần", "ERROR": "Chưa phân tích được",
+        sections.append(
+            f"🧾 Lưu ý về {document}\n"
+            "Chưa xác minh ảnh thật hoặc giao dịch thành công — bạn hãy tự mở ứng dụng "
+            "ngân hàng của mình để kiểm tra số dư thực tế nhé."
+        )
+
+    notes: list[str] = []
+    status_note = {
+        "ANALYZED": "",
+        "NEED_REVIEW": "Tình huống này cần kiểm tra thêm từ nguồn chính thức.",
+        "PARTIAL": "Mới kiểm tra được một phần thông tin.",
+        "ERROR": "Hệ thống chưa phân tích trọn vẹn được nội dung này.",
     }[result.status]
-    mode = {
-        "REAL": "Phân tích thực tế", "RULES_ONLY": "Chỉ dùng bộ quy tắc",
-        "MOCK": "GIẢ LẬP — không dùng để đánh giá thật",
-    }[result.analysis_mode]
-    scope = [f"ℹ️ {status} · {mode}"]
-    scope.extend("• " + text for item in result.limitations_vi[:2]
-                 if (text := visible(item, 250)))
-    sections.append("\n".join(scope))
-    sections.append("Kết quả chỉ hỗ trợ đánh giá, không bảo đảm an toàn hay xác nhận tiền đã vào.")
+    if result.analysis_mode == "RULES_ONLY":
+        status_note = (
+            f"{status_note[:-1]} (tạm phân tích bằng bộ quy tắc)."
+            if status_note
+            else "Đang phân tích nhanh bằng bộ quy tắc nội bộ."
+        )
+    if status_note:
+        notes.append(status_note)
+    extra_limits = [
+        text
+        for item in result.limitations_vi
+        if not item.strip().startswith(_GENERIC_LIMITATION_PREFIXES)
+        and (text := _visible(item, 220))
+    ][:2]
+    notes.extend("• " + text for text in extra_limits)
+    closing = (
+        "Mình tư vấn dựa trên nội dung bạn chia sẻ, chưa xác minh được danh tính ngoài đời "
+        "của người rủ hay nhà tuyển dụng — ngay cả khi là người quen, bạn vẫn nên tự tra cứu "
+        "giấy phép chính thức trước khi quyết định nhé."
+        if is_job
+        else "Mình tư vấn dựa trên nội dung bạn chia sẻ, chưa xác minh được danh tính thật "
+        "của người gửi — bạn hãy luôn kiểm chứng qua kênh chính thức trước khi quyết định nhé."
+    )
+    notes.append(closing)
+    sections.append("📌 Lưu ý nhỏ\n" + "\n".join(notes))
     return "\n\n".join(sections)
 
 
@@ -328,6 +567,8 @@ class TelegramBot:
                 return
             self._analysis_requests.append(now)
             fields = {"input_type": "text", "text": text, "source": "manual", "language": "vi"}
+            if (hint := _infer_module_hint(text)) is not None:
+                fields["module_hint"] = hint
             endpoint = self.config.backend_url.rstrip("/") + "/api/v1/analyze"
             if "photo" in message:
                 data, extension = await self._photo(message["photo"])

@@ -1,5 +1,28 @@
 # ShipCODE SENTINAL — Status Trung Nghĩa
 
+## N-TG03 — định tuyến câu hỏi việc làm/nước ngoài và phản hồi kiểu tư vấn trên Telegram
+
+Ngày 12/12/2026, baseline `56290dc`. Khắc phục hai lỗi từ phản hồi thực tế của user trên
+`@shipcode_sentinel_bot` với câu hỏi rủ sang Campuchia “việc nhẹ lương cao”:
+
+- `app/bots/telegram.py`: bổ sung `_infer_module_hint` không dấu để tin nhắn/caption hỏi về
+  tuyển dụng, CTV, đóng phí nhận việc hoặc rủ ra nước ngoài làm việc tự gửi kèm
+  `module_hint="job_scam"` tới `/api/v1/analyze` (chạy đồng thời Scam Assistant + Job Scam,
+  và Phishing nếu có URL; không bỏ qua module cũ). Tin nhắn thường vẫn giữ payload cũ.
+- `format_result` chuyển sang văn phong tư vấn tiếng Việt tự nhiên (`💬 Nhận định về tình
+  huống của bạn`, `👉 Lời khuyên dành cho bạn`, `📌 Lưu ý nhỏ`), giữ nguyên `risk_level` do
+  server quyết định và cảnh báo `MOCK`/`UNKNOWN`/chứng từ. Lọc bỏ trích dẫn nguyên văn câu
+  người dùng và dòng điểm kỹ thuật `Chỉ số rủi ro X/100...` khi đã có tiêu chí cụ thể từ
+  `job_details`; chỉ giữ tên miền cổng tra cứu chính thức (`dolab.moha.gov.vn`,
+  `dangkykinhdoanh.gov.vn`, ...) không kèm scheme, mọi URL/query/domain lạ và secret vẫn bị
+  ẩn. Không nhắc “xác nhận tiền đã vào” khi không phải biên lai/hóa đơn.
+- Bằng chứng: từ `backend/`, `.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider
+  app/bots/test_telegram.py -q` → **25 passed + 47 subtests**, 2,74s, exit 0; `ruff check`
+  2 file đạt; `mypy --follow-imports=silent --no-incremental app/bots/telegram.py` đạt.
+  Kiểm trực tiếp qua `http://127.0.0.1:8000/api/v1/analyze` (`REAL`) xác nhận câu hỏi
+  Campuchia trả `SUSPICIOUS` (`scam_assistant` + `job_scam`) với lời khuyên tư vấn rõ ràng.
+  Đã dừng poller cũ và chạy đúng một poller mới nạp code mới.
+
 ## N-TG02 — làm rõ nhãn kết quả chưa thể kết luận
 
 Ngày 12/12/2026, baseline `fec42f9`. Telegram đổi tiêu đề UNKNOWN thành **⚪ CẦN

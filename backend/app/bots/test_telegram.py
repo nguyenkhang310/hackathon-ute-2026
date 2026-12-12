@@ -144,8 +144,10 @@ class ConfigTests(unittest.TestCase):
 
     def test_formatter_separates_sections_and_preserves_server_decision(self):
         for risk, label in (
-            ("SAFE", "CHƯA PHÁT HIỆN RỦI RO"), ("SUSPICIOUS", "ĐÁNG NGỜ"),
-            ("DANGEROUS", "NGUY HIỂM"), ("UNKNOWN", "CẦN KIỂM TRA THÊM"),
+            ("SAFE", "CHƯA PHÁT HIỆN RỦI RO RÕ"),
+            ("SUSPICIOUS", "CÓ DẤU HIỆU ĐÁNG NGỜ"),
+            ("DANGEROUS", "NGUY HIỂM"),
+            ("UNKNOWN", "CẦN KIỂM TRA THÊM"),
         ):
             with self.subTest(risk=risk):
                 text = format_result(payload(
@@ -156,9 +158,10 @@ class ConfigTests(unittest.TestCase):
                     "Chưa thể kết luận an toàn hay lừa đảo." in text,
                     risk == "UNKNOWN",
                 )
-                self.assertIn("\n\n🔎 Vì sao?\n• ", text)
-                self.assertIn("\n\n🛡 Bạn nên làm\n• ", text)
-                self.assertIn("\n\nℹ️ Đã phân tích · Phân tích thực tế", text)
+                self.assertIn("\n\n💬 Nhận định về tình huống của bạn\n• ", text)
+                self.assertIn("\n\n👉 Lời khuyên dành cho bạn\n• ", text)
+                self.assertIn("\n\n📌 Lưu ý nhỏ\n", text)
+                self.assertNotIn("xác nhận tiền đã vào", text)
 
     def test_formatter_labels_mock_and_bounds_long_unicode_sections(self):
         text = format_result(payload(
@@ -167,10 +170,10 @@ class ConfigTests(unittest.TestCase):
         ))
         self.assertIn("GIẢ LẬP — không dùng để đánh giá thật", text)
         self.assertLessEqual(len(text.encode("utf-16-le")) // 2, 3500)
-        self.assertTrue(text.endswith("không bảo đảm an toàn hay xác nhận tiền đã vào."))
+        self.assertTrue(text.endswith("trước khi quyết định nhé."))
         empty = format_result(payload(reasons_vi=[], recommendations_vi=[], limitations_vi=[]))
-        self.assertNotIn("Vì sao?", empty)
-        self.assertNotIn("Bạn nên làm", empty)
+        self.assertNotIn("Nhận định về tình huống của bạn", empty)
+        self.assertNotIn("Lời khuyên dành cho bạn", empty)
 
     def test_formatter_receipt_warns_without_echoing_field_values(self):
         for document, label in (("transfer_receipt", "Biên lai chuyển tiền"),
@@ -180,8 +183,64 @@ class ConfigTests(unittest.TestCase):
                     "document_type": document, "observed_fields": ["amount", "timestamp"],
                     "extraction_complete": True,
                 }))
-                self.assertIn(f"\n\n🧾 {label}\n", text)
-                self.assertIn("Chưa xác minh ảnh thật hoặc giao dịch thành công.", text)
+                self.assertIn(f"\n\n🧾 Lưu ý về {label}\n", text)
+                self.assertIn("Chưa xác minh ảnh thật hoặc giao dịch thành công", text)
+
+    def test_formatter_advisory_strips_echoed_quotes_and_keeps_only_safe_official_portals(self):
+        text = format_result(payload(
+            status="ANALYZED",
+            category="JOB_SCAM",
+            risk_level="SUSPICIOUS",
+            analysis_mode="REAL",
+            modules_run=["scam_assistant", "job_scam"],
+            reasons_vi=[
+                "Chỉ số rủi ro 60/100 – Nghi ngờ cao: 4 tiêu chí đáng ngờ.",
+                (
+                    "Rủ sang nước ngoài làm việc (“bạn tôi tên khang rủ qua campuchia”): "
+                    "Lừa đảo lao động cưỡng bức thường dụ bằng “việc nhẹ, lương cao”."
+                ),
+                (
+                    "Có điểm tương đồng với mẫu “Mượn danh đơn vị để lấy mã xác thực”: "
+                    "“gửi mã otp riêng tư” — Không bao giờ chia sẻ mã OTP cho người lạ."
+                ),
+            ],
+            recommendations_vi=[
+                "Tra doanh nghiệp được cấp phép trên https://dolab.moha.gov.vn.",
+                "Đối chiếu mã số thuế tại (dangkykinhdoanh.gov.vn).",
+                (
+                    "Không mở https://dolab.moha.gov.vn.evil.test hoặc "
+                    "https://dolab.moha.gov.vn/?token=private-portal-secret"
+                ),
+            ],
+            job_details={
+                "criteria": [
+                    {
+                        "code": "NO_COMPANY",
+                        "status": "HIT",
+                        "points": 10,
+                        "label_vi": "Không nêu tên công ty",
+                        "why_vi": "Tin tuyển dụng thật luôn có pháp nhân rõ ràng để tra cứu.",
+                    }
+                ]
+            },
+            limitations_vi=[
+                "Chưa xác minh danh tính người gửi hoặc đơn vị được nhắc tới.",
+                "Chỉ số rủi ro là tổng điểm tiêu chí công khai.",
+            ],
+        ))
+        self.assertIn("Mình khuyên bạn nên hết sức cảnh giác", text)
+        self.assertNotIn("Chỉ số rủi ro 60/100", text)
+        self.assertNotIn("bạn tôi tên khang", text)
+        self.assertNotIn("gửi mã otp riêng tư", text)
+        self.assertIn("“Mượn danh đơn vị để lấy mã xác thực”: Không bao giờ chia sẻ", text)
+        self.assertIn("“việc nhẹ, lương cao”", text)
+        self.assertIn("Không nêu tên công ty: Tin tuyển dụng thật luôn có pháp nhân", text)
+        self.assertIn("dolab.moha.gov.vn", text)
+        self.assertIn("dangkykinhdoanh.gov.vn", text)
+        self.assertNotIn("https://", text)
+        self.assertNotIn("evil.test", text)
+        self.assertNotIn("private-portal-secret", text)
+        self.assertIn("ngay cả khi là người quen", text)
 
 
 class BotTests(unittest.IsolatedAsyncioTestCase):
@@ -326,6 +385,20 @@ class BotTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.sent[0]["link_preview_options"], {"is_disabled": True})
         self.assertNotIn("synthetic-input-secret", self.sent[0]["text"])
         self.assertNotIn(TOKEN, self.sent[0]["text"])
+
+    async def test_job_and_abroad_lure_queries_route_with_job_scam_hint(self):
+        prompts = (
+            "bạn tôi tên khang, nói là rủ tôi qua campuchia làm việc nhẹ lương cao, "
+            "bạn thấy tôi có nên đi không",
+            "Tuyển CTV làm việc tại nhà, đóng phí giữ chỗ 200k trước khi nhận việc",
+            "Người quen rủ sang Cam làm máy tính lương 25 triệu bao ăn ở",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt[:30]):
+                await self.bot.handle_update(update(prompt))
+                sent_body = json.loads(self.backend_requests[-1].content)
+                self.assertEqual(sent_body["input_type"], "text")
+                self.assertEqual(sent_body["module_hint"], "job_scam")
 
     async def test_help_and_unsupported_media_do_not_call_backend(self):
         for item in (update("/start"), update("", voice={"file_id": "fixture"})):
