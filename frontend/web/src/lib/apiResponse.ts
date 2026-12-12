@@ -80,12 +80,29 @@ const phishingDetails = z.object({
     ctx.addIssue({ code: "custom", message: "Evaluation does not describe this model" });
 });
 const voiceAssessment = z.object({
-  model: z.literal("AASIST-L"), status: z.enum(["NEED_REVIEW", "SCORED_UNVALIDATED"]),
+  model: z.enum(["AASIST-L", "Ishiki Compact"]), status: z.enum(["NEED_REVIEW", "SCORED_UNVALIDATED", "SCORED_PILOT"]),
   authenticity: z.literal("UNKNOWN"), vietnamese_validated: z.literal(false),
   duration_seconds: z.number().min(0).max(60), elapsed_seconds: z.number().min(0),
   error_code: z.string().max(100).nullable(),
   acoustic_summary: z.object({ spoof_margin: z.number(), conflicting_segments: z.boolean() }).nullable().optional(),
+  pilot_detection: z.object({
+    score: z.number().finite(), threshold: z.number().finite(),
+    decision: z.enum(["SPOOF_LIKE", "BONAFIDE_LIKE"]),
+    analyzed_seconds: z.number().positive().max(4.0375),
+    scope: z.literal("first_window_64600"), calibration_scope: z.literal("pilot_development"),
+    manifest_sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  }).nullable().optional(),
   limitations_vi: z.array(z.string().max(1000)).max(20),
+}).superRefine((value, context) => {
+  const pilot = value.pilot_detection;
+  if (value.status === "SCORED_PILOT") {
+    if (value.model !== "Ishiki Compact" || !pilot || value.error_code !== null || value.acoustic_summary != null)
+      context.addIssue({ code: "custom", message: "Pilot score requires an Ishiki observation" });
+  } else if (pilot) {
+    context.addIssue({ code: "custom", message: "Pilot observation requires pilot status" });
+  }
+  if (pilot && (pilot.analyzed_seconds > value.duration_seconds || pilot.decision !== (pilot.score >= pilot.threshold ? "SPOOF_LIKE" : "BONAFIDE_LIKE")))
+    context.addIssue({ code: "custom", message: "Pilot decision does not match its score or duration" });
 });
 const receiptAssessment = z.object({
   document_type: z.enum(["transfer_receipt", "invoice"]),

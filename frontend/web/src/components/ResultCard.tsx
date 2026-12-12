@@ -162,14 +162,21 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </p>
         )}
 
-        {r.voice_assessment && <div className="mt-4 rounded-[14px] border border-line bg-white p-4 text-[14px]">
-          <h3 className="font-medium text-navy">Phân tích âm thanh thử nghiệm · AASIST-L</h3>
-          <p className="mt-2">{r.voice_assessment.status === 'SCORED_UNVALIDATED' ? 'Đã có điểm thử nghiệm; cần xác minh độc lập.' : 'Chưa đủ điều kiện chạy model âm thanh.'}</p>
-          <p className="mt-1 text-[13px] text-muted">Chưa được đánh giá trên tiếng Việt; không xác nhận danh tính người nói.</p>
+        {r.voice_assessment && <div className={`mt-4 rounded-[14px] border p-4 text-[14px] ${r.voice_assessment.pilot_detection?.decision === 'SPOOF_LIKE' ? 'border-amber-300 bg-amber-50' : 'border-line bg-white'}`}>
+          <h3 className="font-medium text-navy">Phân tích âm thanh thử nghiệm · {r.voice_assessment.model}</h3>
+          <p className="mt-2 font-medium">{r.voice_assessment.pilot_detection
+            ? r.voice_assessment.pilot_detection.decision === 'SPOOF_LIKE'
+              ? 'Có dấu hiệu giọng tổng hợp theo ngưỡng pilot.'
+              : 'Chưa thấy dấu hiệu giọng tổng hợp theo ngưỡng pilot.'
+            : r.voice_assessment.status === 'SCORED_UNVALIDATED' ? 'Đã có điểm thử nghiệm; cần xác minh độc lập.' : 'Chưa đủ điều kiện chạy model âm thanh.'}</p>
+          <p className="mt-1 text-[13px] text-muted">{r.voice_assessment.pilot_detection
+            ? `Đã xét ${r.voice_assessment.pilot_detection.analyzed_seconds.toFixed(2)} giây đầu. Kết quả pilot, không xác nhận giọng thật hay danh tính.`
+            : 'Chưa được xác nhận cho sử dụng thực tế trên tiếng Việt; không xác nhận danh tính người nói.'}</p>
           <details className="mt-2 text-[12px] text-muted"><summary className="cursor-pointer">Chi tiết âm thanh</summary>
             {r.voice_assessment.error_code && <p className="mt-2">Trạng thái: {r.voice_assessment.error_code}</p>}
             <p>{r.voice_assessment.duration_seconds.toFixed(1)} giây · {r.voice_assessment.elapsed_seconds.toFixed(2)} giây xử lý</p>
             {r.voice_assessment.acoustic_summary && <p>Chênh điểm thô spoof − bonafide: {r.voice_assessment.acoustic_summary.spoof_margin.toFixed(3)} (không phải xác suất).</p>}
+            {r.voice_assessment.pilot_detection && <p>Điểm thô {r.voice_assessment.pilot_detection.score.toFixed(3)} · ngưỡng {r.voice_assessment.pilot_detection.threshold.toFixed(3)}. Điểm cao hơn ngưỡng nghiêng về giọng tổng hợp; không phải xác suất.</p>}
             {r.voice_assessment.limitations_vi.map(line => <p key={line} className="mt-1">{line}</p>)}
           </details>
         </div>}

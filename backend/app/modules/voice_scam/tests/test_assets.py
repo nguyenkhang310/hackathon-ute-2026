@@ -7,7 +7,7 @@ from app.modules.voice_scam import assets
 
 @pytest.mark.parametrize(
     "model_id",
-    ["ishiki-deepfake-0.5-compact", "tamarillo-voice-deepfake-guard", "w2v2-aasist"],
+    ["tamarillo-voice-deepfake-guard", "w2v2-aasist"],
 )
 def test_candidates_require_a_reviewed_adapter(monkeypatch, model_id):
     monkeypatch.setenv("VOICE_MODEL_ID", model_id)

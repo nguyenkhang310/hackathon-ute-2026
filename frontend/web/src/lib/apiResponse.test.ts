@@ -315,6 +315,37 @@ describe("API boundary", () => {
       expect(() => parseApiResponse({ ...result(), voice_assessment: invalid })).toThrow();
     expect(() => parseApiResponse({ ...result(), signals: [], risk_level: "SAFE", voice_assessment: voice })).toThrow();
   });
+  it.each([
+    [0.4, "SPOOF_LIKE", "Có dấu hiệu giọng tổng hợp"],
+    [-0.5, "BONAFIDE_LIKE", "Chưa thấy dấu hiệu giọng tổng hợp"],
+  ] as const)("renders real Ishiki pilot observations without inventing probability: %s", (score, decision, message) => {
+    const voice = {
+      model: "Ishiki Compact", status: "SCORED_PILOT", authenticity: "UNKNOWN", vietnamese_validated: false,
+      duration_seconds: 8, elapsed_seconds: 2, error_code: null, acoustic_summary: null, limitations_vi: [],
+      pilot_detection: { score, threshold: -0.1677, decision, analyzed_seconds: 4.0375,
+        scope: "first_window_64600", calibration_scope: "pilot_development", manifest_sha256: "a".repeat(64) },
+    };
+    const response = parseApiResponse({ ...result(), voice_assessment: voice });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("voice"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Ishiki Compact");
+    expect(html).toContain(message);
+    expect(html).toContain("4.04 giây đầu");
+    expect(html).toContain("không phải xác suất");
+    expect(html).not.toContain("AASIST-L");
+    for (const invalid of [
+      { ...voice, model: "AASIST-L" },
+      { ...voice, pilot_detection: null },
+      { ...voice, status: "NEED_REVIEW" },
+      { ...voice, duration_seconds: 3 },
+      { ...voice, pilot_detection: { ...voice.pilot_detection, score: Infinity } },
+      { ...voice, pilot_detection: { ...voice.pilot_detection, decision: decision === "SPOOF_LIKE" ? "BONAFIDE_LIKE" : "SPOOF_LIKE" } },
+      { ...voice, pilot_detection: { ...voice.pilot_detection, analyzed_seconds: 5 } },
+      { ...voice, pilot_detection: { ...voice.pilot_detection, manifest_sha256: "unverified" } },
+    ]) expect(() => parseApiResponse({ ...result(), voice_assessment: invalid })).toThrow();
+    expect(() => parseApiResponse({ ...result(), risk_level: "SAFE", voice_assessment: voice })).toThrow();
+  });
   it.each([undefined, "external_ai"] as const)("sends explicit Voice processing consent: %s", async (consent) => {
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify(result()), { status: 200 }));
     vi.stubGlobal("fetch", fetcher);

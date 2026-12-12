@@ -1,4 +1,67 @@
-# Voice — AASIST-L local thử nghiệm
+# Voice — Ishiki Compact local demo và baseline
+
+## Demo hiện hành trên Windows — Ishiki pilot 8k
+
+Theo yêu cầu demo ngày 13/12/2026, runtime đã hỗ trợ **Ishiki Compact 86.8M** với
+backbone đóng băng và classification head đã học trên pilot. Đây là đánh giá thử nghiệm,
+không xác thực danh tính, không trả xác suất giọng giả. Baseline AASIST-L vẫn được giữ
+để tương thích; cấu hình local của Nghĩa chọn Ishiki, không chạy AASIST-L cho request này.
+
+Trong `.env` tại repo root đặt `VOICE_MODEL_ID=ishiki-deepfake-0.5-compact` rồi restart API.
+Không commit `.env` hoặc các artifact dưới `docs-nghia/`. Các đường dẫn mặc định:
+
+| Thành phần | Đường dẫn từ repo root |
+| --- | --- |
+| Backbone Compact | `docs-nghia/models/ishiki/model.safetensors` |
+| Config backbone | `docs-nghia/models/ishiki/source/config.json` |
+| Head + metadata | `docs-nghia/voice-data/ishiki/pilot-h100-v1/best_checkpoint/` |
+| Threshold calibration | `docs-nghia/voice-data/ishiki/pilot-h100-v1/threshold.json` |
+
+Có thể đổi bằng cấu hình server `VOICE_ISHIKI_CHECKPOINT`, `VOICE_ISHIKI_CONFIG`,
+`VOICE_ISHIKI_RUN_DIR`. Worker kiểm revision, SHA-256 backbone/config/head/metadata/ngưỡng
+và reload probe; sai hash thì từ chối. Không tải model hoặc thực thi mã tải về khi inference.
+Máy mới phải nhận đủ artifact đúng hash; chỉ pull source chưa đủ để chạy model.
+
+Worker dùng môi trường riêng `backend/app/modules/voice_scam/.venv` có Torch CPU, NumPy
+và `safetensors==0.8.0` (xem `requirements-local.txt`); không cài Torch vào backend venv.
+FFmpeg phải có trong PATH. Từ hai terminal PowerShell:
+
+```powershell
+# Terminal 1, từ repo root; không chạy thêm nếu cổng 8000 đang có API đúng phiên bản.
+cd backend
+.venv/Scripts/python.exe -B -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+```powershell
+# Terminal 2, từ repo root
+cd frontend/web
+npm run dev -- --host 127.0.0.1
+```
+
+Mở `http://127.0.0.1:5173/`, chọn chức năng giọng nói, tải WAV/MP3 và chọn xử lý local.
+Giao diện hiện tên model, dấu hiệu theo ngưỡng pilot và thời lượng đã xét; điểm/ngưỡng nằm
+trong phần chi tiết. ASR chỉ chạy khi người dùng chọn `external_ai` và server cho phép.
+
+Mẫu kiểm tra đã có tại `docs-nghia/voice-data/smoke/baseline-c93a3bd/audio/`:
+`1a2a879906be88fc3e9c2bbf.wav` là bonafide, `347eeea2a357d75c8d3eaa09.wav` là
+voice conversion theo manifest nguồn. Đây là mẫu kiểm tra đường chạy, không phải benchmark
+độc lập. Giữ cả trường hợp sai để giải thích giới hạn, không dùng vài mẫu để công bố accuracy.
+
+Đã chạy inference thật CPU Windows và HTTP integration, khoảng 8–9 giây/request ở máy
+kiểm thử, gồm decode và khởi động worker. Chỉ xét **4,0375 giây đầu**, repeat-pad đoạn ngắn;
+toàn bộ file vẫn phải qua validation/quality gate. CPU FP32 khác số học GPU benchmark;
+chưa đo lại chất lượng toàn cohort trên CPU. Pilot còn yếu với MP3/kênh điện thoại.
+
+Kết quả trả `SCORED_PILOT`, `authenticity=UNKNOWN`, `vietnamese_validated=false` và
+`pilot_detection`; không tự biến thành kết luận SAFE. Chi tiết contract xem [API.md](API.md).
+Đã chạy 78 test liên quan, 1 skip symlink Windows; frontend 63 test focused và build đạt.
+
+Khi full checkpoint hoàn thành: tải vào vị trí riêng, kiểm hash/revision/preprocessing và
+threshold đi cùng checkpoint, kiểm regression rồi cập nhật manifest deployment trong
+`assets.py` cùng metadata hợp lệ. Không thay riêng file weights hoặc dùng threshold pilot
+cho full model. Giữ bản pilot đang chạy đến khi bản mới vượt kiểm tra; không chờ full để demo.
+
+## Baseline AASIST-L — lịch sử và cách chạy riêng
 
 Đợt NK-V02: đã đọc VietPrism và bổ sung công cụ benchmark/provenance, kiểm rò rỉ dữ liệu,
 phân tích nhóm, kiểm stress codec và `acoustic_summary` trong runtime. Xem

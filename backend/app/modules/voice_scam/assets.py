@@ -44,9 +44,29 @@ class ModelSpec:
 
 
 BASELINE_MODEL = ModelSpec(worker_module="app.modules.voice_scam.local", manifest=MANIFEST)
-MODELS = {BASELINE_MODEL.model_id: BASELINE_MODEL}
+ISHIKI_MODEL = ModelSpec(
+    worker_module="app.modules.voice_scam.ishiki_local",
+    manifest={
+        "model_id": "ishiki-deepfake-0.5-compact",
+        "display_name": "Ishiki Compact",
+        "revision": "e318dc00cb9f4595dc688e54b1d276eee927bc79",
+        "checkpoint": {"asset": "best_checkpoint/model.safetensors"},
+        "assets": {
+            "best_checkpoint/model.safetensors": {
+                "sha256": "c586ee5e261fafee67ab15713e5e652939137462c2b7ed10457e810ce33558d4",
+            },
+            "best_checkpoint/artifact.json": {
+                "sha256": "f4ecd04d5dc5bea61b4d8297ce213136b8e522ab41da615d1a736cfa2cc6b64c",
+            },
+            "threshold.json": {
+                "sha256": "dd927b47713ec4f9cbaf3dfd689841057dc1a1e80d6cd480487a5f1398a77040",
+            },
+        },
+    },
+)
+MODELS = {model.model_id: model for model in (BASELINE_MODEL, ISHIKI_MODEL)}
 PENDING_MODELS = frozenset(
-    {"ishiki-deepfake-0.5-compact", "tamarillo-voice-deepfake-guard", "w2v2-aasist"}
+    {"tamarillo-voice-deepfake-guard", "w2v2-aasist"}
 )
 
 

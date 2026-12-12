@@ -220,10 +220,23 @@ async def score_file(path: Path, max_seconds: float = 25) -> VoiceReport:
     python = ROOT / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
     if not python.is_file():
         return VoiceReport(error_code="MODEL_ENV_UNAVAILABLE")
-    report = await _run_report(
-        [str(python), "-m", model.worker_module, str(path)], max_seconds, stage="MODEL",
-    )
-    if report.status == "SCORED_UNVALIDATED" and (
+    command = [str(python), "-m", model.worker_module, str(path)]
+    if model.model_id == "ishiki-deepfake-0.5-compact":
+        repo = ROOT.parents[3]
+        checkpoint = os.environ.get(
+            "VOICE_ISHIKI_CHECKPOINT", str(repo / "docs-nghia/models/ishiki/model.safetensors")
+        )
+        config = os.environ.get(
+            "VOICE_ISHIKI_CONFIG", str(repo / "docs-nghia/models/ishiki/source/config.json")
+        )
+        run_dir = os.environ.get(
+            "VOICE_ISHIKI_RUN_DIR", str(repo / "docs-nghia/voice-data/ishiki/pilot-h100-v1")
+        )
+        command.extend([
+            "--checkpoint", str(checkpoint), "--config", str(config), "--run-dir", str(run_dir),
+        ])
+    report = await _run_report(command, max_seconds, stage="MODEL")
+    if report.status in {"SCORED_UNVALIDATED", "SCORED_PILOT"} and (
         report.model, report.revision, report.weights_sha256
     ) != (model.display_name, model.revision, model.weights_sha256):
         return VoiceReport(error_code="MODEL_UNAVAILABLE")

@@ -173,14 +173,23 @@ export interface AnalyzeResponse {
   /** Optional, already-masked transcript for audio input. */
   transcript_masked_vi?: string;
   voice_assessment?: {
-    model: "AASIST-L";
-    status: "NEED_REVIEW" | "SCORED_UNVALIDATED";
+    model: "AASIST-L" | "Ishiki Compact";
+    status: "NEED_REVIEW" | "SCORED_UNVALIDATED" | "SCORED_PILOT";
     authenticity: "UNKNOWN";
     vietnamese_validated: false;
     duration_seconds: number;
     elapsed_seconds: number;
     error_code: string | null;
     acoustic_summary?: { spoof_margin: number; conflicting_segments: boolean } | null;
+    pilot_detection?: {
+      score: number;
+      threshold: number;
+      decision: "SPOOF_LIKE" | "BONAFIDE_LIKE";
+      analyzed_seconds: number;
+      scope: "first_window_64600";
+      calibration_scope: "pilot_development";
+      manifest_sha256: string;
+    } | null;
     limitations_vi: string[];
   };
 }

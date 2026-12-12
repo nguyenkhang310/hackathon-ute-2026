@@ -1,7 +1,39 @@
 # Voice API — bàn giao session app
 
-Một backend, vẫn `POST /api/v1/analyze`. Không cần model trong app điện thoại. Không sửa
-frontend/web trong đợt Voice này. Native app mới chưa được kiểm thử với backend này.
+Một backend, vẫn `POST /api/v1/analyze`. Không cần model trong app điện thoại.
+Web đã nhận thêm kết quả Ishiki pilot trong đợt demo 13/12/2026. Native app mới chưa được
+kiểm thử với backend này.
+
+## Ishiki Compact — kết quả pilot local
+
+Server chọn `VOICE_MODEL_ID=ishiki-deepfake-0.5-compact`, không nhận model/path từ client.
+Request audio bên dưới giữ nguyên. Khi chạy thành công, `voice_assessment` trả
+`model="Ishiki Compact"`, `status="SCORED_PILOT"`, `segments=[]`,
+`acoustic_summary=null`, `authenticity="UNKNOWN"`, `vietnamese_validated=false`.
+Thêm field optional `pilot_detection` (null với baseline và trường hợp chưa chấm điểm):
+
+```json
+{
+  "score": -0.2,
+  "threshold": -0.16770941019058228,
+  "decision": "BONAFIDE_LIKE",
+  "analyzed_seconds": 4.0375,
+  "scope": "first_window_64600",
+  "calibration_scope": "pilot_development",
+  "manifest_sha256": "970025d1dcbfeb392689dea6b8fd3ec0fd827f2ce24433e351b0fb69fe539093"
+}
+```
+
+Ví dụ trên minh họa contract, không phải một phép đo. Điểm >= threshold trả `SPOOF_LIKE`,
+thấp hơn trả `BONAFIDE_LIKE`; điểm hữu hạn, không phải xác suất. Chỉ xét tối đa 4,0375 giây
+đầu; không tạo logits hai lớp hoặc segments giả cho mô hình này. `analysis_mode=REAL`
+cho biết đã inference thật, không có nghĩa chất lượng đã được xác nhận production.
+Không dùng kết quả acoustic để hạ cảnh báo nội dung ASR. Ngoài `voice_assessment`, trường
+risk tổng vẫn theo contract chung và có thể UNKNOWN/NEED_REVIEW cho bản ghi local-only.
+
+Backbone/config/head/metadata/threshold đều được kiểm hash. Thiếu hoặc sửa artifact trả
+typed error thay vì tải tự động hoặc đổi sang mock. Khi nâng full model cần cập nhật gói
+artifact và manifest deployment đồng bộ; không tái sử dụng threshold của pilot.
 
 ## Request multipart
 

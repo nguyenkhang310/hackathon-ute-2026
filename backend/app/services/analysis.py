@@ -61,7 +61,8 @@ async def analyze_voice_request(
             report = gate
             limits = ["Bản ghi chưa qua kiểm tra âm thanh nên chưa phân tích lời nói."]
 
-        mode: AnalysisMode = "REAL" if report.segments else "RULES_ONLY"
+        scored = bool(report.segments or report.pilot_detection)
+        mode: AnalysisMode = "REAL" if scored else "RULES_ONLY"
         if extracted is not None and extracted.analysis_mode != "RULES_ONLY":
             mode = extracted.analysis_mode
         response = AnalysisResponse(
@@ -73,8 +74,15 @@ async def analyze_voice_request(
             signals=[],
             entities=Entities(),
             reasons_vi=[
-                "Đã chạy model âm thanh thử nghiệm; chưa đủ căn cứ xác thực giọng nói."
-                if report.segments
+                (
+                    "Có dấu hiệu giọng tổng hợp theo ngưỡng pilot; hãy xác minh người gọi."
+                    if report.pilot_detection and report.pilot_detection.decision == "SPOOF_LIKE"
+                    else "Chưa thấy dấu hiệu giọng tổng hợp theo ngưỡng thử nghiệm; "
+                    "vẫn cần xác minh người gọi."
+                    if report.pilot_detection
+                    else "Đã chạy model âm thanh thử nghiệm; chưa đủ căn cứ xác thực giọng nói."
+                )
+                if scored
                 else "Chưa hoàn tất phân tích âm thanh."
             ],
             recommendations_vi=[
