@@ -26,9 +26,11 @@ curl http://127.0.0.1:8000/api/v1/analyze \
 
 Nếu người dùng đồng ý gửi bản ghi sang Gemini để chép lời và phân tích nội dung, đổi
 `audio_processing=external_ai`. Audio có thể chứa PII chưa che; không opt-in sẵn. Không có
-opt-in, API không gọi provider và không phân tích nội dung lời nói. Không gửi audio ra ngoài
-nếu file/chất lượng/model worker lỗi. Âm thanh xử lý trong request, không có history/download.
-Server cũng phải cho phép `ALLOW_EXTERNAL_MEDIA=true`; request không thể vượt quyền đó.
+opt-in, API không gọi provider và không phân tích nội dung lời nói. Server cũng phải cho phép
+`ALLOW_EXTERNAL_MEDIA=true`. Cả hai nhánh chỉ bắt đầu sau khi tệp hợp lệ, giải mã được và qua
+kiểm tra thời lượng, âm lượng và clipping. Nếu qua bước này nhưng model âm thanh lỗi, API
+vẫn có thể chạy ASR khi đủ quyền. Nếu ASR lỗi, API giữ kết quả âm thanh đã có. Âm thanh xử lý
+trong request, không có history/download.
 
 ## Response
 
@@ -74,8 +76,9 @@ thể DANGEROUS/PARTIAL khi acoustic chưa xác thực; không để acoustic h�
 
 - Boundary sai định dạng/MIME trả 415; quá dung lượng/thời lượng trả 413; field sai trả 422;
   giới hạn request 429, hết thời gian request 504. Không retry liên tục hoặc tự dùng mock.
-- Worker/ASR lỗi có thể HTTP 200 NEED_REVIEW với voice_assessment.error_code và limitations;
-  không coi HTTP 200 là đã kết luận. MODEL_ENV_UNAVAILABLE: chưa cài optional worker.
+- Bước kiểm tra âm thanh hoặc model lỗi xuất hiện trong `voice_assessment.error_code`.
+  `MODEL_ENV_UNAVAILABLE` nghĩa là chưa cài môi trường worker tùy chọn. Lỗi ASR xem trong
+  `limitations_vi`. HTTP 200 có thể trả `NEED_REVIEW` hoặc `PARTIAL` nếu đã có cảnh báo nội dung.
 - SILENT_OR_TOO_QUIET, AUDIO_TOO_SHORT, AUDIO_CLIPPED: đề nghị bản ghi phù hợp hơn.
 - Không giữ/copy nguyên audio vào log, analytics hay cache. Ghi âm M4A/OGG trên điện thoại
   chưa được hỗ trợ; giai đoạn này chọn WAV/MP3, không chỉ đổi đuôi file để gửi.

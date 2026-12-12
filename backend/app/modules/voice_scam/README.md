@@ -34,25 +34,59 @@ Khóa optional macOS gồm torch 2.11.0, NumPy 2.5.5 và dependency có hash; kh
 là đã kiểm chứng trên Windows/Linux. Chạy CPU mặc định, 2 threads, một window mỗi lượt.
 `--device mps` chỉ để thử tương thích; không mặc định tăng tốc vì lượt đầu chậm hơn CPU.
 
-Chạy backend vẫn như trước: `cd backend && uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000`.
-Backend gọi worker subprocess cùng source, không import torch vào tiến trình API. Worker
-deadline 25 giây, decoder 15 giây, cả request 60 giây; hủy/chết thì thu hồi process và upload.
+## Cài và chạy trên Windows x64
+
+Cần backend Foundation, Python 3.12 x64, `uv`, `curl.exe` và FFmpeg trong PATH.
+Từ `backend/`, mở PowerShell và cài vào môi trường riêng của worker:
+
+```powershell
+uv venv --python .venv/Scripts/python.exe app/modules/voice_scam/.venv
+$voicePython = 'app/modules/voice_scam/.venv/Scripts/python.exe'
+$torchWheel = 'https://download-r2.pytorch.org/whl/cpu/torch-2.11.0%2Bcpu-cp312-cp312-win_amd64.whl#sha256=1abeaa46fa7532ed35ed79146f4de5d7a9d4b30462c98052ea4ddfe781ea3eca'
+uv pip install --python $voicePython --default-index https://pypi.org/simple "torch @ $torchWheel" 'numpy==2.5.5' 'pytest==9.2.0'
+& $voicePython -B -m app.modules.voice_scam.assets
+& $voicePython -B -m pytest -q app/modules/voice_scam/tests/test_model_local.py
+& $voicePython -B -m app.modules.voice_scam.local 'D:\path\recording.wav'
+```
+
+Lệnh trên dùng wheel CPU chính thức có SHA-256 cố định cho Windows x64/Python 3.12;
+NumPy và pytest có pin phiên bản, dependency bắc cầu do uv giải từ PyPI. Khóa hash
+macOS vẫn dành riêng cho macOS. Bước `assets` là tải thủ công AASIST-L baseline.
+Trên Windows amd64/Python 3.12.6, bộ test model thật đã nạp checkpoint đã kiểm SHA-256,
+giải mã WAV, chạy CPU cho điểm hữu hạn và kiểm transform codec. Tập này không đo độ chính
+xác tiếng Việt.
+
+`.gitattributes` trong module giữ nguyên byte đã pin. `vendor/aasist.py`, `vendor/LICENSE`,
+`vendor/NOTICE` gốc dùng LF và `aasist_l.json` gốc dùng CRLF. Nếu checkout trước bản sửa
+báo `MODEL_CHECKSUM_MISMATCH`, từ repo root chạy `git ls-files --eol -- backend/app/modules/voice_scam/`.
+Sau khi xác nhận các asset có hash sai chỉ do chuyển xuống dòng và không có chỉnh sửa
+cần giữ, khôi phục đúng các file đó từ index bằng `git restore --worktree -- <đường-dẫn>`.
+
+Từ `backend/`, chạy `uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000`.
+Trên Windows dùng một worker và bỏ `--reload` để Uvicorn dùng Proactor event loop có hỗ trợ
+subprocess. Backend không import torch vào tiến trình API. Bước kiểm tra âm thanh tối đa 18
+giây, decoder tối đa 15 giây, acoustic worker tối đa 25 giây và cả request tối đa 60 giây.
+Khi timeout/hủy, Windows thu hồi cây tiến trình qua Job Object, macOS/Linux qua process group,
+sau đó request dọn tệp tạm.
 
 ## Luồng và file
 
-Upload → validation chung/handle private → worker FFmpeg giới hạn WAV/MP3 → mono 16 kHz →
-gate độ dài/energy/clipping → window 64.600 samples → AASIST-L eval/inference_mode → logits
-và timestamp. Im lặng/âm lượng thấp không gửi ASR. Energy không chứng minh có lời nói.
+Upload → validation chung/handle private → kiểm tra decode WAV/MP3, thời lượng, âm lượng và
+clipping bằng FFmpeg, độc lập với checkpoint. Audio im lặng hoặc không đạt gate dừng ở đây.
+Âm lượng đủ chỉ cho thấy có tín hiệu. Sau gate, acoustic worker đọc lại tệp đã xác thực và
+dùng tiền xử lý của model đang chọn. AASIST-L dùng mono 16 kHz, cửa sổ 64.600 samples và trả
+logit với timestamp.
 
-Nếu opt-in external_ai: provider Gemini chung chép lời có schema/has_speech → orchestration
-gọi Scam Assistant hiện có → quote/rule/source và cảnh báo. Audio không được che PII toàn bộ.
+Song song, nếu request có `external_ai` và server cho phép, provider Gemini chung chép lời
+với `has_speech`. Scam Assistant dùng transcript để tìm dấu hiệu lừa đảo. Audio chưa che
+hết PII. Acoustic lỗi vẫn có thể trả cảnh báo nội dung, ASR lỗi vẫn giữ quan sát âm thanh.
 Model giọng không gọi module khác, không có SDK client/DB/server riêng. Shared provider giữ
 budget tối đa 3 calls kể cả retry; bình thường ASR + semantic dùng 2 calls.
 
 | File | Vai trò |
 | --- | --- |
 | `vendor/aasist.py`, LICENSE, NOTICE | Kiến trúc upstream MIT giữ nguyên byte; không phải code detector tự viết |
-| `model_manifest.json`, `aasist_l.json`, `assets.py` | Commit/SHA-256/config và tải model chủ động |
+| `model_manifest.json`, `aasist_l.json`, `assets.py` | Metadata riêng theo model, chọn model từ cấu hình server, commit/SHA-256 và tải baseline chủ động |
 | `local.py` | CLI và CPU/MPS inference; bytes/decoder giới hạn, không network |
 | `summary.py`, `benchmarking/` | Score cả file theo thời lượng, protocol/metric/strata và tải snapshot có giới hạn |
 | `requirements-local.txt`, `requirements-macos.lock` | Optional model dependencies, không chạm lock chung |
@@ -68,6 +102,40 @@ content vẫn là Scam Assistant; âm thanh có section voice_assessment riêng,
 ASR cần cả `audio_processing=external_ai` của request và `ALLOW_EXTERNAL_MEDIA=true` phía
 server. Thiếu một trong hai vẫn chỉ chấm local; không bật lại quyền server từ client.
 Audio prototype chưa ghép persistence hoặc Phishing cho URL trong transcript; trả limitation.
+
+## Chọn model và bàn giao checkpoint
+
+Backend chọn model theo biến môi trường của **tiến trình server** `VOICE_MODEL_ID`, mặc định
+`aasist-l`. Ví dụ PowerShell: `$env:VOICE_MODEL_ID = 'aasist-l'` rồi chạy backend. Các ID
+`ishiki-deepfake-0.5-compact`, `tamarillo-voice-deepfake-guard` và `w2v2-aasist` đang chờ
+adapter đã review. Chọn một ID đang chờ trả `MODEL_ADAPTER_UNAVAILABLE`; ID ngoài danh
+sách trả `MODEL_SELECTION_INVALID`. Registry trong `assets.py` gắn từng ID đã triển khai
+với adapter cục bộ và manifest. Hệ thống chỉ chấm bằng model được cấu hình khi adapter
+của model đó đã có và checkpoint khớp hash.
+
+Response `NEED_REVIEW` có thể vẫn mang metadata mặc định của AASIST-L để tương thích API.
+Khi lỗi chọn model, `segments` rỗng và `acoustic_summary` là `null`; chưa có kết quả inference.
+
+Các nhóm training bàn giao một gói gồm checkpoint suy luận, manifest JSON theo
+[`model_manifest.json`](model_manifest.json), và báo cáo đánh giá theo [BENCHMARK.md](BENCHMARK.md).
+Để ghép được, manifest và báo cáo cần có:
+
+| Mục | Nội dung bắt buộc |
+| --- | --- |
+| Danh tính | `manifest_version`, `model_id`, tên model, nguồn bất biến/revision của kiến trúc và checkpoint, license và quyền phân phối checkpoint/dữ liệu, version Python và dependency suy luận. |
+| Artifact | Đường dẫn **tương đối** dưới `.models/`, format tường minh, kích thước và SHA-256 của checkpoint và mọi asset model cần. Ưu tiên Safetensors hoặc state dict chỉ trọng số nạp với `weights_only=True`; nếu export format khác, bàn giao loader và giới hạn đã review. |
+| Tiền xử lý | Sample rate, số kênh, scale/normalize, độ dài/stride cửa sổ hoặc quy tắc toàn file, padding/truncation. Nếu có feature extractor, pin cả code/config/weights. |
+| Điểm thô | Tên score, thứ tự nhãn nếu có, chiều tăng/giảm tương ứng spoof, cách tổng hợp nhiều cửa sổ và cách xử lý đầu ra không hữu hạn. |
+| Calibration | `status=unvalidated` và `threshold=null` khi chưa có bằng chứng. Khi có, ghi ngưỡng và chiều so sánh, phương pháp chọn ngưỡng, revision/fingerprint của split calibration, evaluation tách người nói và điều kiện codec. Không gắn ngưỡng AASIST-L vào model mới. |
+| Smoke tái lập | Lệnh CPU offline, `[model_id, revision, SHA-256]` kỳ vọng, một fixture tổng hợp hợp lệ và output thô kỳ vọng trong dung sai, latency và peak RSS nếu đo được. |
+
+Khi model thắng đã có artifact, thêm adapter đã review vào registry và đặt checkpoint local
+theo manifest (ngoài Git). Adapter dùng format/preprocessing/score riêng, nhận file đã
+qua boundary và trả JSON có danh tính model, trạng thái, thời lượng và quan sát hữu hạn
+trong timeout hiện có. `VoiceReport` và UI hiện đọc chặt phần chẩn đoán AASIST-L; khi thêm
+model, phải thống nhất bổ sung schema/output theo score thật của nó. Không gán điểm scalar
+của model khác thành cặp logit AASIST-L. Bật ID sau khi test checksum, worker CPU,
+failure/recovery và API qua model mới. Inference đọc asset local do người vận hành cài.
 
 ## Trạng thái và dữ liệu Việt
 
@@ -108,8 +176,22 @@ uv pip install --python app/modules/voice_scam/.venv/bin/python pytest==9.2.0
 app/modules/voice_scam/.venv/bin/python -m pytest -q app/modules/voice_scam/tests/test_model_local.py
 ```
 
-Kết quả/lệnh thực tế và giới hạn ghi tại status NK; xem API.md để test request. Mẫu docs là
-fixture, không thay thế bằng chứng gọi Gemini/model thật.
+### Kết quả FIX-01–05 trên Windows x64
+
+Từ `backend/`:
+
+```powershell
+.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider app/modules/voice_scam tests/test_http.py tests/integration/test_shared_boundary.py tests/security/test_upload_files.py app/services/ai_provider/test_provider.py -q
+app/modules/voice_scam/.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider app/modules/voice_scam/tests/test_model_local.py -q
+```
+
+- Regression đạt 237 test và 59 subtest. Hai ca tạo symlink bị skip do quyền Windows.
+  Ca thu thập suite model tùy chọn chạy riêng bằng Python của Voice, đạt 8/8 với checkpoint thật.
+- Native Uvicorn một worker trả HTTP 200 và `SCORED_UNVALIDATED` trong 14,94 giây cho một
+  WAV tổng hợp 3 giây. FastAPI TestClient cũng chạy inference thật với WAV và MP3. Đây là
+  thời gian smoke test trên máy hiện tại, chưa phải benchmark latency.
+- Ca consent, lỗi ASR và khôi phục cảnh báo nội dung dùng provider giả lập. Chưa chạy Gemini
+  live hoặc regression macOS/Linux trong đợt này. Xem [API.md](API.md) để gửi request mẫu.
 
 - **Vì sao chưa trả % giọng giả?** Logit chưa hiệu chỉnh theo phân phối giọng Việt; cần tập
   calibration và evaluation tách người nói, không thể diễn giải softmax thành độ đúng.

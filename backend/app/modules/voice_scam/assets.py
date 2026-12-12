@@ -1,35 +1,131 @@
-"""Explicit, checksum-verified model installation. Never downloads during inference."""
+"""Trusted model selection and explicit, checksum-verified asset installation."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+import stat
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parent
-MANIFEST = json.loads((ROOT / "model_manifest.json").read_text())
-WEIGHT_KEY = ".models/AASIST-L.pth"
+MANIFEST = json.loads((ROOT / "model_manifest.json").read_text(encoding="utf-8"))
+WEIGHT_KEY = MANIFEST["checkpoint"]["asset"]
+SOURCE_MAX_BYTES = 2_000_000
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    """An adapter and manifest reviewed with the server deployment."""
+
+    worker_module: str
+    manifest: dict[str, Any]
+
+    @property
+    def model_id(self) -> str:
+        return cast(str, self.manifest["model_id"])
+
+    @property
+    def display_name(self) -> str:
+        return cast(str, self.manifest["display_name"])
+
+    @property
+    def revision(self) -> str:
+        return cast(str, self.manifest["revision"])
+
+    @property
+    def weights_sha256(self) -> str:
+        key = self.manifest["checkpoint"]["asset"]
+        return cast(str, self.manifest["assets"][key]["sha256"])
+
+
+BASELINE_MODEL = ModelSpec(worker_module="app.modules.voice_scam.local", manifest=MANIFEST)
+MODELS = {BASELINE_MODEL.model_id: BASELINE_MODEL}
+PENDING_MODELS = frozenset(
+    {"ishiki-deepfake-0.5-compact", "tamarillo-voice-deepfake-guard", "w2v2-aasist"}
+)
+
+
+def select_model() -> ModelSpec:
+    """Read only a server-set ID. A manifest cannot specify executable code."""
+    model_id = os.environ.get("VOICE_MODEL_ID", BASELINE_MODEL.model_id)
+    if model_id in PENDING_MODELS:
+        raise ValueError("MODEL_ADAPTER_UNAVAILABLE")
+    if model_id not in MODELS:
+        raise ValueError("MODEL_SELECTION_INVALID")
+    return MODELS[model_id]
+
+
+def _is_reparse_point(info: os.stat_result) -> bool:
+    return bool(getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def _check_directory(path: Path) -> None:
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or _is_reparse_point(info):
+        raise ValueError("MODEL_ASSET_MISSING")
+
+
+def _read_asset(path: Path, max_bytes: int) -> bytes:
+    try:
+        before = path.lstat()
+        if not stat.S_ISREG(before.st_mode) or _is_reparse_point(before):
+            raise ValueError("MODEL_ASSET_MISSING")
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+        flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if (
+                not stat.S_ISREG(opened.st_mode)
+                or not os.path.samestat(before, opened)
+                or not 0 < opened.st_size <= max_bytes
+            ):
+                raise ValueError("MODEL_ASSET_MISSING")
+            data = stream.read(max_bytes + 1)
+    except OSError:
+        raise ValueError("MODEL_ASSET_MISSING") from None
+    if len(data) != opened.st_size or len(data) > max_bytes:
+        raise ValueError("MODEL_ASSET_MISSING")
+    return data
+
+
+def verified_asset_bytes(key: str, *, model: ModelSpec = BASELINE_MODEL) -> bytes:
+    meta = model.manifest["assets"][key]
+    relative = Path(key)
+    if relative.anchor or ".." in relative.parts:
+        raise ValueError("MODEL_ASSET_MISSING")
+    path = ROOT
+    try:
+        for part in relative.parts[:-1]:
+            path = path / part
+            _check_directory(path)
+    except OSError:
+        raise ValueError("MODEL_ASSET_MISSING") from None
+    checkpoint = model.manifest["checkpoint"]
+    max_bytes = checkpoint["max_bytes"] if key == checkpoint["asset"] else SOURCE_MAX_BYTES
+    data = _read_asset(path / relative.name, max_bytes)
+    if hashlib.sha256(data).hexdigest() != meta["sha256"]:
+        raise ValueError("MODEL_CHECKSUM_MISMATCH")
+    return data
 
 
 def verified_asset(key: str) -> Path:
-    path = ROOT / key
-    expected = MANIFEST["assets"][key]["sha256"]
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > 2_000_000:
-        raise ValueError("MODEL_ASSET_MISSING")
-    if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-        raise ValueError("MODEL_CHECKSUM_MISMATCH")
-    return path
+    verified_asset_bytes(key)
+    return ROOT / key
 
 
 def install_weights() -> Path:
     path = ROOT / WEIGHT_KEY
     path.parent.mkdir(mode=0o700, exist_ok=True)
-    revision = MANIFEST["revision"]
+    _check_directory(path.parent)
+    revision = BASELINE_MODEL.revision
     source = MANIFEST["assets"][WEIGHT_KEY]["source"]
     url = f"https://raw.githubusercontent.com/clovaai/aasist/{revision}/{source}"
+    max_bytes = MANIFEST["checkpoint"]["max_bytes"]
     descriptor, name = tempfile.mkstemp(dir=path.parent, suffix=".part")
     os.close(descriptor)
     temporary = Path(name)
@@ -44,7 +140,7 @@ def install_weights() -> Path:
                 "--max-time",
                 "30",
                 "--max-filesize",
-                "2000000",
+                str(max_bytes),
                 "--proto",
                 "=https",
                 "--proto-redir",
@@ -57,8 +153,8 @@ def install_weights() -> Path:
             capture_output=True,
             timeout=35,
         )
-        expected = MANIFEST["assets"][WEIGHT_KEY]["sha256"]
-        if hashlib.sha256(temporary.read_bytes()).hexdigest() != expected:
+        digest = hashlib.sha256(_read_asset(temporary, max_bytes)).hexdigest()
+        if digest != BASELINE_MODEL.weights_sha256:
             raise ValueError("MODEL_CHECKSUM_MISMATCH")
         temporary.replace(path)
         return verified_asset(WEIGHT_KEY)

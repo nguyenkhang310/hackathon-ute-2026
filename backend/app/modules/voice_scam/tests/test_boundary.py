@@ -1,29 +1,32 @@
 import asyncio
 import io
 import json
+import shutil
 import wave
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from starlette.datastructures import Headers, UploadFile
 
+from app.api.analysis import _context
 from app.main import create_app
-from app.modules.voice_scam import worker
 from app.modules.voice_scam.contracts import VoiceReport
 from app.modules.voice_scam.local import MAX_BYTES, VoiceError, read_audio_bytes
-from app.schemas.analysis import ExtractionResult
-from app.services.context import AnalysisFailure
+from app.schemas.analysis import ExtractedEntities, ExtractionResult
+from app.schemas.http import AnalysisRequest
+from app.services.analysis import analyze_voice_request
+from app.services.context import AnalysisContext, AnalysisFailure
 
 OTP = "Ngân hàng yêu cầu gửi mã OTP cho tôi để xác minh tài khoản."
 
 
-def wav_bytes():
+def wav_bytes(sample=b"\x00\x01", frames=48000):
     output = io.BytesIO()
     with wave.open(output, "wb") as audio:
         audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
-        audio.writeframes(b"\x00\x01" * 48000)
+        audio.writeframes(sample * frames)
     return output.getvalue()
 
 
@@ -46,7 +49,7 @@ def report():
 
 
 class Provider:
-    def __init__(self, text=OTP, fail=False):
+    def __init__(self, text=OTP, fail=None):
         self.text, self.fail, self.calls, self.paths = text, fail, [], []
 
     async def transcribe_audio(self, file, context):
@@ -55,7 +58,7 @@ class Provider:
         self.calls.append("asr")
         context.budget.reserve_call()
         if self.fail:
-            raise AnalysisFailure("PROVIDER_UNAVAILABLE")
+            raise self.fail
         return ExtractionResult(
             text=self.text,
             complete=bool(self.text),
@@ -70,15 +73,21 @@ class Provider:
         return {"assessment": "no_clear_signals", "signals": [], "limitations": []}
 
 
-def send(client, **fields):
+def send(client, *, content=None, **fields):
     return client.post(
         "/api/v1/analyze",
         data={"input_type": "audio", **fields},
-        files={"file": ("recording.wav", wav_bytes(), "audio/wav")},
+        files={"file": ("recording.wav", wav_bytes() if content is None else content, "audio/wav")},
     )
 
 
-def test_local_default_never_calls_external_provider_and_never_claims_safe():
+@pytest.fixture
+def passed_audio_check():
+    with patch("app.services.analysis.check_file", return_value=VoiceReport(duration_seconds=3)):
+        yield
+
+
+def test_local_default_never_calls_external_provider_and_never_claims_safe(passed_audio_check):
     provider = Provider()
     with patch("app.services.analysis.score_file", return_value=report()):
         with TestClient(create_app(provider=provider)) as client:
@@ -92,7 +101,7 @@ def test_local_default_never_calls_external_provider_and_never_claims_safe():
     assert response.headers["cache-control"] == "no-store"
 
 
-def test_server_can_disable_external_audio_despite_request_consent():
+def test_server_can_disable_external_audio_despite_request_consent(passed_audio_check):
     provider = Provider()
     with patch("app.services.analysis.score_file", return_value=report()):
         with TestClient(
@@ -114,9 +123,16 @@ def test_one_voice_slot_rejects_second_job_before_starting_worker():
 
 
 @pytest.mark.parametrize(
-    "text,fail", [(OTP, False), ("Chiều nay gặp nhau nhé.", False), (None, False), (OTP, True)]
+    "text,fail",
+    [
+        (OTP, None),
+        ("Chiều nay gặp nhau nhé.", None),
+        (None, None),
+        (OTP, AnalysisFailure("PROVIDER_UNAVAILABLE")),
+        (OTP, RuntimeError("private diagnostic")),
+    ],
 )
-def test_consented_asr_rules_failure_cleanup_and_no_safe(text, fail):
+def test_consented_asr_rules_failure_cleanup_and_no_safe(text, fail, passed_audio_check):
     provider = Provider(text, fail)
     with patch("app.services.analysis.score_file", return_value=report()):
         with TestClient(create_app(provider=provider)) as client:
@@ -129,16 +145,191 @@ def test_consented_asr_rules_failure_cleanup_and_no_safe(text, fail):
     assert all(not path.exists() for path in provider.paths)
     assert data["voice_assessment"]["status"] == "SCORED_UNVALIDATED"
     assert "transcript" not in data
+    assert "private diagnostic" not in response.text
 
 
-@pytest.mark.parametrize("code", ["SILENT_OR_TOO_QUIET", "AUDIO_TOO_SHORT", "MODEL_TIMEOUT"])
-def test_bad_quality_or_model_failure_never_reaches_asr(code):
+def test_invalid_upload_never_reaches_quality_gate_model_or_asr():
     provider = Provider()
-    with patch("app.services.analysis.score_file", return_value=VoiceReport(error_code=code)):
-        with TestClient(create_app(provider=provider)) as client:
-            response = send(client, audio_processing="external_ai")
-    assert response.json()["risk_level"] == "UNKNOWN"
+    with (
+        patch("app.services.analysis.check_file") as check,
+        patch("app.services.analysis.score_file") as score,
+        TestClient(create_app(provider=provider)) as client,
+    ):
+        response = send(client, content=b"not a WAV", audio_processing="external_ai")
+    assert response.status_code == 415
+    check.assert_not_awaited()
+    score.assert_not_awaited()
     assert not provider.calls
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="Decoder integration requires ffmpeg")
+@pytest.mark.parametrize(
+    "content,code",
+    [
+        (wav_bytes(b"\x00\x00"), "SILENT_OR_TOO_QUIET"),
+        (wav_bytes(frames=16000), "AUDIO_TOO_SHORT"),
+        (wav_bytes(b"\xff\x7f"), "AUDIO_CLIPPED"),
+        (wav_bytes(), None),
+    ],
+    ids=["silent", "short", "clipped", "normal"],
+)
+def test_real_quality_gate_before_acoustic_and_asr(content, code):
+    provider = Provider()
+    with (
+        patch("app.services.analysis.score_file", return_value=report()) as score,
+        TestClient(create_app(provider=provider)) as client,
+    ):
+        response = send(client, content=content, audio_processing="external_ai")
+    assert response.status_code == 200
+    assert response.json()["voice_assessment"]["error_code"] == code
+    if code is None:
+        assert provider.calls[0] == "asr"
+        score.assert_awaited_once()
+        assert all(not path.exists() for path in provider.paths)
+        return
+    assert response.json()["risk_level"] == "UNKNOWN"
+    score.assert_not_awaited()
+    assert not provider.calls
+
+
+@pytest.mark.parametrize(
+    "code,unexpected",
+    [
+        ("MODEL_ENV_UNAVAILABLE", False),
+        ("MODEL_CHECKSUM_MISMATCH", False),
+        ("MODEL_UNAVAILABLE", False),
+        ("MODEL_TIMEOUT", False),
+        ("MODEL_UNAVAILABLE", True),
+    ],
+)
+def test_acoustic_failure_keeps_consented_asr(code, unexpected, passed_audio_check):
+    provider = Provider()
+    with (
+        patch(
+            "app.services.analysis.score_file",
+            return_value=VoiceReport(error_code=code),
+            side_effect=RuntimeError("private diagnostic") if unexpected else None,
+        ),
+        TestClient(create_app(provider=provider)) as client,
+    ):
+        response = send(client, audio_processing="external_ai")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["risk_level"] == "DANGEROUS" and data["status"] == "PARTIAL"
+    assert data["voice_assessment"]["authenticity"] == "UNKNOWN"
+    assert data["voice_assessment"]["error_code"] == code
+    assert data["voice_assessment"]["duration_seconds"] == 3.0
+    assert "private diagnostic" not in response.text
+    assert provider.calls[0] == "asr"
+    assert all(not path.exists() for path in provider.paths)
+
+
+def test_acoustic_worker_does_not_block_asr(passed_audio_check):
+    asr_active = asyncio.Event()
+
+    class ConcurrentProvider(Provider):
+        async def transcribe_audio(self, file, context):
+            asr_active.set()
+            return await super().transcribe_audio(file, context)
+
+    async def score(path, _max_seconds):
+        await asyncio.wait_for(asr_active.wait(), timeout=1)
+        assert path.is_file()
+        return report()
+
+    provider = ConcurrentProvider()
+    with (
+        patch("app.services.analysis.score_file", side_effect=score),
+        TestClient(create_app(provider=provider)) as client,
+    ):
+        response = send(client, audio_processing="external_ai")
+    assert response.status_code == 200
+    assert response.json()["risk_level"] == "DANGEROUS"
+    assert all(not path.exists() for path in provider.paths)
+
+
+def test_asr_timeout_preserves_acoustic_and_cleans_upload(passed_audio_check):
+    class SlowProvider(Provider):
+        cancelled = False
+
+        async def transcribe_audio(self, file, context):
+            self.paths.append(file.path)
+            assert file.path.is_file()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                self.cancelled = True
+
+    def short_provider_timeout(request):
+        context = _context(request)
+        context.provider_timeout_seconds = 0.02
+        return context
+
+    provider = SlowProvider()
+    with (
+        patch("app.services.analysis.score_file", return_value=report()),
+        patch("app.api.analysis._context", side_effect=short_provider_timeout),
+        TestClient(create_app(provider=provider)) as client,
+    ):
+        response = send(client, audio_processing="external_ai")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["risk_level"] == "UNKNOWN"
+    assert data["voice_assessment"]["segments"]
+    assert provider.cancelled
+    assert provider.paths and all(not path.exists() for path in provider.paths)
+
+
+def test_cancellation_awaits_acoustic_and_asr_before_removing_upload(passed_audio_check):
+    async def scenario():
+        asr_started, acoustic_started = asyncio.Event(), asyncio.Event()
+        cleaned = []
+
+        class WaitingProvider(Provider):
+            async def transcribe_audio(self, file, context):
+                self.paths.append(file.path)
+                asr_started.set()
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    assert file.path.is_file()
+                    cleaned.append("asr")
+
+        async def score(path, _max_seconds):
+            acoustic_started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                assert path.is_file()
+                cleaned.append("acoustic")
+
+        provider = WaitingProvider()
+        context = AnalysisContext(
+            mask_text=lambda text: text,
+            extract_entities=lambda _: ExtractedEntities(),
+            provider=provider,
+            external_ai_allowed=True,
+        )
+        upload = UploadFile(
+            io.BytesIO(wav_bytes()),
+            filename="recording.wav",
+            headers=Headers({"content-type": "audio/wav"}),
+        )
+        fields = AnalysisRequest(input_type="audio", audio_processing="external_ai")
+        with patch("app.services.analysis.score_file", side_effect=score):
+            async with asyncio.TaskGroup() as tasks:
+                request = tasks.create_task(analyze_voice_request(fields, context, upload))
+                await asyncio.wait_for(asr_started.wait(), timeout=3)
+                await asyncio.wait_for(acoustic_started.wait(), timeout=3)
+                request.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await request
+        await upload.close()
+        assert sorted(cleaned) == ["acoustic", "asr"]
+        assert context.validated_file is None
+        assert provider.paths and all(not path.exists() for path in provider.paths)
+
+    asyncio.run(scenario())
 
 
 @pytest.mark.parametrize("consent", ["true", "yes", "", "false"])
@@ -191,58 +382,26 @@ def test_rejects_wrong_types_before_decoder(tmp_path, suffix, content, code):
         read_audio_bytes(path)
 
 
-def test_symlink_and_oversized_input_rejected(tmp_path):
+def test_symlink_input_rejected(tmp_path):
     original = tmp_path / "original.wav"
     original.write_bytes(wav_bytes())
     link = tmp_path / "link.wav"
-    link.symlink_to(original)
+    try:
+        link.symlink_to(original)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        pytest.skip("Windows account lacks the privilege to create a symlink fixture")
     with pytest.raises(VoiceError, match="AUDIO_UNREADABLE"):
         read_audio_bytes(link)
+
+
+def test_oversized_input_rejected(tmp_path):
+    original = tmp_path / "oversized.wav"
     with original.open("wb") as stream:
         stream.truncate(MAX_BYTES + 1)
     with pytest.raises(VoiceError, match="INVALID_AUDIO_SIZE"):
         read_audio_bytes(original)
-
-
-def test_worker_unavailable_and_timeout_reaps_child(tmp_path, monkeypatch):
-    monkeypatch.setattr(worker, "ROOT", tmp_path / "backend/app/modules/voice_scam")
-    unavailable = asyncio.run(worker.score_file(Path("unused.wav")))
-    assert unavailable.error_code == "MODEL_ENV_UNAVAILABLE"
-    python = worker.ROOT / ".venv/bin/python"
-    python.parent.mkdir(parents=True)
-    python.touch()
-
-    class Child:
-        pid = 123456789
-        returncode = None
-        killed = False
-
-        async def communicate(self):
-            await asyncio.sleep(10)
-
-        def kill(self):
-            self.killed = True
-
-        async def wait(self):
-            self.returncode = -9
-
-    child = Child()
-
-    def kill_group(pid, sig):
-        assert pid == child.pid and sig == worker.signal.SIGKILL
-        child.kill()
-
-    monkeypatch.setattr(worker.os, "killpg", kill_group)
-
-    async def spawn(*args, **kwargs):
-        assert "GEMINI_API_KEY" not in kwargs["env"]
-        assert kwargs["start_new_session"] is True
-        return child
-
-    monkeypatch.setattr(worker.asyncio, "create_subprocess_exec", spawn)
-    timed_out = asyncio.run(worker.score_file(Path("unused.wav"), max_seconds=0.001))
-    assert timed_out.error_code == "MODEL_TIMEOUT" and child.killed
-    assert child.returncode == -9
 
 
 def test_assets_are_pinned_and_weights_not_committed():

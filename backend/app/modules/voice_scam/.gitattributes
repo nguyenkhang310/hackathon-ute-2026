@@ -1,0 +1,5 @@
+# The manifest pins upstream bytes. Keep the Git blob's original EOL on every platform.
+/aasist_l.json -text
+/vendor/aasist.py -text
+/vendor/LICENSE -text
+/vendor/NOTICE -text

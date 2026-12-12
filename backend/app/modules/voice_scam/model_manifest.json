@@ -1,6 +1,32 @@
 {
+  "manifest_version": 1,
+  "model_id": "aasist-l",
+  "display_name": "AASIST-L",
   "repository": "https://github.com/clovaai/aasist",
   "revision": "a04c9863f63d44471dde8a6abcb3b082b07cd1d1",
+  "license": "MIT",
+  "checkpoint": {
+    "asset": ".models/AASIST-L.pth",
+    "format": "pytorch_state_dict",
+    "max_bytes": 2000000
+  },
+  "preprocessing": {
+    "decoder": "ffmpeg_mono_float32",
+    "sample_rate_hz": 16000,
+    "window_samples": 64600,
+    "stride_samples": 64600,
+    "tail_padding": "repeat"
+  },
+  "score": {
+    "type": "logit_margin",
+    "class_order": ["spoof", "bonafide"],
+    "direction": "higher_is_spoof",
+    "aggregation": "duration_weighted_margin_v1"
+  },
+  "calibration": {
+    "status": "unvalidated",
+    "threshold": null
+  },
   "assets": {
     "vendor/aasist.py": {
       "source": "models/AASIST.py",

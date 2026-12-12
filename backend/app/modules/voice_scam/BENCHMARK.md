@@ -100,7 +100,7 @@ cũng được kiểm trùng: duplicate làm INTEGRITY_FAILED, không xuất met
 Nếu hai corpus chứa cùng người nhưng ID khác, cần audit bổ sung; namespace không tự giải quyết
 trùng danh tính. Không tuyên bố source-disjoint nếu metadata không xác minh được recording gốc.
 
-## 3. Chạy benchmark trên M1
+## 3. Chạy benchmark local
 
 Dùng optional model env đã cài trong README. Chạy một model CPU giữ trong RAM, từng file,
 không gọi Gemini, không upload dữ liệu, không train/fine-tune. Chọn subset trước khi xem điểm.
@@ -118,6 +118,10 @@ app/modules/voice_scam/.venv/bin/python -m app.modules.voice_scam.benchmarking.e
 Mỗi run dùng output mới để giữ evidence. Dataset/report local bị gitignore. Không đổi split để đạt
 con số mong muốn. Hạn mức parser 5.000 file/4 MiB CSV; file dùng cùng 10 MiB/60s và quality
 gate như runtime. Pilot nên bắt đầu vài trăm mẫu từ nhiều người nói/generator.
+
+Trên Windows dùng optional Python `app/modules/voice_scam/.venv/Scripts/python.exe` và FFmpeg
+trong PATH theo [README](README.md). `peak_rss_bytes` có thể là `null` nếu hệ điều hành không
+cung cấp bộ đo RSS của benchmark. Chỉ so latency khi ghi cùng thiết bị, số threads và phạm vi đo.
 
 ## 4. Đọc kết quả
 
@@ -152,3 +156,17 @@ Tool luôn ghi PILOT_NOT_PRODUCTION_VALIDATION, không tự bật vietnamese_val
 authenticity UNKNOWN. Cần review chất lượng/nguồn, cỡ mẫu, nhiễu/codec/generator chưa thấy,
 CI theo người nói, kiểm định độc lập và ngưỡng nghiệp vụ trước khi nâng trạng thái. Benchmark
 hiện chưa có bootstrap CI hoặc speaker verification; không suy điểm fake thành xác suất.
+
+## 6. Kết quả cần kèm theo checkpoint mới
+
+Dùng cùng tập evaluation tiếng Việt đã khóa để so sánh các ứng viên. Tách người nói và bản ghi
+gốc giữa train, validation, calibration và evaluation theo metadata xác minh được. Báo revision
+và fingerprint split, quyền dùng dữ liệu, số mẫu/người nói mỗi lớp, loại spoof, codec và giới hạn.
+Định nghĩa score và chiều spoof trước khi xem nhãn evaluation. Khóa threshold từ calibration
+rồi báo EER/AUC, confusion matrix, FPR/FNR và coverage theo từng lớp và điều kiện, kể cả ca
+worker lỗi. Bổ sung CPU latency có cả cold start và warm run, thiết bị, threads và RAM nếu đo.
+
+Các bước xử lý của model mới được ghi trong manifest của model đó. Báo cáo VSASV hiện có là
+mốc chẩn đoán baseline sau khi đã xem kết quả. Khi chọn model từ một tập đã xem, cần một tập
+evaluation độc lập mới để xác nhận lựa chọn. Format bàn giao model và ví dụ manifest ở
+[Voice README](README.md#chọn-model-và-bàn-giao-checkpoint).

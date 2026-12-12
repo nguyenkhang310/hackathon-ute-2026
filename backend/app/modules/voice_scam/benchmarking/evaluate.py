@@ -5,7 +5,6 @@ import hashlib
 import json
 import math
 import platform
-import resource
 import statistics
 import subprocess
 import sys
@@ -24,6 +23,17 @@ from .report import markdown
 
 PROTOCOL = "shipcode-voice-pilot-v1"
 PAPER_SHA256 = "868ef341d5e00b3ae487caf6f042fdbe371697a01758318500f745a19985b29d"
+
+
+def peak_rss_bytes() -> int | None:
+    if sys.platform == "win32":
+        # resource is Unix-only. An absent measurement must stay null.
+        return None
+    import resource
+
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (
+        1 if sys.platform == "darwin" else 1024
+    )
 
 
 def group_report(rows: list[dict[str, Any]], threshold: float) -> dict[str, Any]:
@@ -345,8 +355,7 @@ def run(
             for name in ("evaluate.py", "manifest.py", "metrics.py", "../local.py", "../summary.py")
         },
         "model_load_seconds": round(load_seconds, 6),
-        "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        * (1 if sys.platform == "darwin" else 1024),
+        "peak_rss_bytes": peak_rss_bytes(),
     }
     for package in ("torch", "numpy"):
         try:

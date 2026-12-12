@@ -5,6 +5,8 @@ Standalone adapter callers can still use analyze_request without those stages.
 """
 
 import asyncio
+from dataclasses import replace
+from pathlib import Path
 from typing import Any, Literal, cast
 
 from app.modules.job_scam import taxcode
@@ -15,12 +17,20 @@ from app.modules.job_scam.service import JobScamModule
 from app.modules.scam_assistant.contracts import ModuleResult as AssistantResult
 from app.modules.scam_assistant.guidance import build_guidance
 from app.modules.scam_assistant.integration import analyze_shared, module_context
-from app.modules.voice_scam.worker import score_file
-from app.schemas.analysis import Entities, ErrorCode, ExtractionResult, ModuleResult, PreparedInput
+from app.modules.voice_scam.contracts import VoiceReport
+from app.modules.voice_scam.worker import check_file, score_file
+from app.schemas.analysis import (
+    AnalysisMode,
+    Entities,
+    ErrorCode,
+    ExtractionResult,
+    ModuleResult,
+    PreparedInput,
+)
 from app.schemas.http import AnalysisRequest, AnalysisResponse, ModuleExecution
-from app.services.context import AnalysisContext, AnalysisFailure
+from app.services.context import AnalysisContext
 from app.services.media import validated_media
-from app.services.preprocessing.files import FileLimits, UploadLike
+from app.services.preprocessing.files import FileLimits, UploadLike, ValidatedFile
 from app.services.preprocessing.image import extract_image_text
 
 
@@ -33,13 +43,33 @@ async def analyze_voice_request(
     so no audio request may be promoted to SAFE or a verified authenticity verdict.
     """
     async with validated_media(upload, "audio", context, FileLimits()) as file:
-        report = await score_file(file.path, min(25, context.budget.seconds_remaining()))
+        # Leave time for worker cleanup and response serialization within the HTTP deadline.
+        gate = await check_file(file.path, min(18, context.budget.seconds_remaining() - 1))
+        extracted, result = None, None
+        if gate.error_code is None:
+            async with asyncio.TaskGroup() as tasks:
+                acoustic = tasks.create_task(
+                    _voice_acoustic(file.path, min(25, context.budget.seconds_remaining() - 1))
+                )
+                extracted, result, limits = await _voice_content(data, context, file)
+            report = acoustic.result()
+            if report.error_code is not None:
+                if not report.duration_seconds:
+                    report.duration_seconds = gate.duration_seconds
+                limits.insert(0, "Chưa thể xác thực giọng nói bằng model âm thanh.")
+        else:
+            report = gate
+            limits = ["Bản ghi chưa qua kiểm tra âm thanh nên chưa phân tích lời nói."]
+
+        mode: AnalysisMode = "REAL" if report.segments else "RULES_ONLY"
+        if extracted is not None and extracted.analysis_mode != "RULES_ONLY":
+            mode = extracted.analysis_mode
         response = AnalysisResponse(
             case_id=context.request_id,
             status="NEED_REVIEW",
             category="UNKNOWN",
             risk_level="UNKNOWN",
-            analysis_mode="REAL" if report.segments else "RULES_ONLY",
+            analysis_mode=mode,
             signals=[],
             entities=Entities(),
             reasons_vi=[
@@ -54,48 +84,11 @@ async def analyze_voice_request(
             module_statuses=[
                 ModuleExecution(module="voice_scam", status="PARTIAL", error_code=None)
             ],
-            limitations_vi=list(report.limitations_vi),
+            limitations_vi=[*report.limitations_vi, *limits],
             voice_assessment=report,
         )
-        if report.status != "SCORED_UNVALIDATED":
-            response.limitations_vi.append(
-                "Model chưa xử lý được tệp hoặc chất lượng âm thanh chưa phù hợp; "
-                "không gửi âm thanh sang AI bên ngoài."
-            )
+        if extracted is None or result is None:
             return response
-        if data.audio_processing != "external_ai":
-            response.limitations_vi.append(
-                "Đang kiểm tra local; chưa gửi bản ghi ra ngoài và chưa phân tích nội dung lời nói."
-            )
-            return response
-        method = getattr(context.provider, "transcribe_audio", None)
-        if not callable(method) or not context.external_ai_allowed:
-            response.limitations_vi.append(
-                "Dịch vụ nhận dạng lời nói chưa sẵn sàng hoặc quyền gửi audio ngoài đang tắt."
-            )
-            return response
-        try:
-            extracted = await method(file, context)
-            if not isinstance(extracted, ExtractionResult):
-                raise ValueError("Invalid extraction")
-        except (ValueError, AnalysisFailure):
-            # Preserve real local observations; never echo SDK errors or raw audio.
-            response.limitations_vi.append("Chưa nhận dạng được lời nói; kết quả còn thiếu.")
-            return response
-        if not extracted.text or extracted.has_speech is not True:
-            response.limitations_vi.extend(extracted.limitations_vi)
-            response.limitations_vi.append("Chưa có lời nói đủ rõ để đánh giá nội dung.")
-            return response
-        result = await analyze_shared(
-            PreparedInput(
-                input_type="audio",
-                text=extracted.text,
-                extraction_source="transcript",
-                extraction_complete=extracted.complete,
-                source=data.source,
-            ),
-            context,
-        )
         content_response = response_for(result, context)
         content_response.modules_run.insert(0, "voice_scam")
         content_response.module_statuses.insert(0, response.module_statuses[0])
@@ -105,23 +98,76 @@ async def analyze_voice_request(
             content_response.category = "VOICE_SCAM"
         content_response.status = "PARTIAL" if result.signals else "NEED_REVIEW"
         content_response.voice_assessment = report
+        modes = {response.analysis_mode, result.analysis_mode}
         content_response.analysis_mode = (
-            "MOCK" if "MOCK" in {extracted.analysis_mode, result.analysis_mode} else "REAL"
+            "MOCK" if "MOCK" in modes else "REAL" if "REAL" in modes else "RULES_ONLY"
         )
         content_response.limitations_vi = list(
             dict.fromkeys(
                 [
                     *content_response.limitations_vi,
                     *response.limitations_vi,
-                    *extracted.limitations_vi,
                     "Bằng chứng nội dung lấy từ nhận dạng lời nói, có thể chép sai; "
                     "nghe lại bản gốc.",
-                    "Đã cho phép gửi bản ghi sang Gemini để nhận dạng lời nói; "
-                    "âm thanh chưa được che PII.",
                 ]
             )
         )[:20]
         return content_response
+
+
+async def _voice_acoustic(path: Path, max_seconds: float) -> VoiceReport:
+    try:
+        return await score_file(path, max_seconds)
+    except Exception:  # noqa: BLE001 - keep content warnings on unexpected worker faults.
+        return VoiceReport(error_code="MODEL_UNAVAILABLE")
+
+
+async def _voice_content(
+    data: AnalysisRequest, context: AnalysisContext, file: ValidatedFile
+) -> tuple[ExtractionResult | None, ModuleResult | None, list[str]]:
+    if data.audio_processing != "external_ai":
+        return None, None, ["Đang kiểm tra local; chưa phân tích nội dung lời nói."]
+    method = getattr(context.provider, "transcribe_audio", None)
+    if not callable(method) or not context.external_ai_allowed:
+        return None, None, ["Chưa có dịch vụ nhận dạng lời nói hoặc quyền gửi bản ghi ra ngoài."]
+    try:
+        timeout = min(context.provider_timeout_seconds, context.budget.seconds_remaining() - 1)
+        if timeout <= 0:
+            raise TimeoutError
+        async with asyncio.timeout(timeout):
+            extracted = await method(file, context)
+        if not isinstance(extracted, ExtractionResult):
+            raise ValueError("Invalid extraction")
+    except Exception:  # noqa: BLE001 - isolate provider failures without logging audio or SDK data.
+        return None, None, ["Chưa nhận dạng được lời nói; kết quả còn thiếu."]
+
+    limits = list(extracted.limitations_vi)
+    if extracted.analysis_mode == "REAL":
+        limits.append("Đã cho phép gửi bản ghi để nhận dạng lời nói; âm thanh chưa được che PII.")
+    if not extracted.text or not extracted.text.strip() or extracted.has_speech is not True:
+        limits.append("Chưa có lời nói đủ rõ để đánh giá nội dung.")
+        return extracted, None, limits
+
+    # Bound the optional semantic call while preserving the same case's call counter.
+    remaining = max(0, context.budget.seconds_remaining() - 1)
+    content_context = replace(
+        context, provider_timeout_seconds=min(context.provider_timeout_seconds, remaining)
+    )
+    try:
+        result = await analyze_shared(
+            PreparedInput(
+                input_type="audio",
+                text=extracted.text,
+                extraction_source="transcript",
+                extraction_complete=extracted.complete,
+                source=data.source,
+            ),
+            content_context,
+        )
+    except Exception:  # noqa: BLE001 - content analysis failures cannot erase acoustic results.
+        limits.append("Chưa hoàn tất đánh giá nội dung lời nói.")
+        return extracted, None, limits
+    return extracted, result, limits
 
 
 def response_for(

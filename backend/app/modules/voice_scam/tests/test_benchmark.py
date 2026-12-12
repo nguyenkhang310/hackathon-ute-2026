@@ -266,7 +266,7 @@ def test_official_test_must_not_tune_threshold(tmp_path):
         load_manifest(write_manifest(tmp_path, [entry(official_split="test")]))
 
 
-def test_audio_hash_path_escape_and_symlink_checks(tmp_path):
+def test_audio_hash_and_path_escape_checks(tmp_path):
     data = b"RIFF synthetic unit fixture, not speech"
     (tmp_path / "one.wav").write_bytes(data)
     sample = entry(sha256=hashlib.sha256(data).hexdigest())
@@ -274,9 +274,21 @@ def test_audio_hash_path_escape_and_symlink_checks(tmp_path):
     for bad in [replace(sample, path="../private.wav"), replace(sample, sha256="f" * 64)]:
         with pytest.raises(ValueError):
             resolve_audio(tmp_path, bad)
-    (tmp_path / "link.wav").symlink_to(tmp_path / "one.wav")
+
+
+def test_audio_symlink_is_rejected(tmp_path):
+    data = b"RIFF synthetic unit fixture, not speech"
+    original = tmp_path / "one.wav"
+    original.write_bytes(data)
+    try:
+        (tmp_path / "link.wav").symlink_to(original)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows account lacks permission to create symlinks")
+        raise
+    sample = entry(sha256=hashlib.sha256(data).hexdigest(), path="link.wav")
     with pytest.raises(ValueError):
-        resolve_audio(tmp_path, replace(sample, path="link.wav"))
+        resolve_audio(tmp_path, sample)
 
 
 def test_tail_duration_weighting_and_disagreement_do_not_imply_authenticity():
