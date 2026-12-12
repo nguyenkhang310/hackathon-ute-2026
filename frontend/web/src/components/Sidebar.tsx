@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import logo from '../assets/shipcode-logo.png'
 import type { PageId } from '../lib/models'
 import { NAV_GROUPS, PAGES, type PageDef } from '../lib/pages'
@@ -23,6 +23,56 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
   const navRef = useRef<HTMLElement>(null)
   const [selection, setSelection] = useState({ top: 0, height: 0 })
   const [tip, setTip] = useState<{ label: string; x: number; y: number } | null>(null)
+
+  useEffect(() => {
+    const root = rootRef.current
+    const motion = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)')
+    if (!root || !isCollapsed) return
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('.sidebar-item')]
+    let frame = 0
+    let pointerY = 0
+
+    const reset = () => {
+      cancelAnimationFrame(frame)
+      frame = 0
+      root.classList.remove('dock-hovering')
+      for (const button of buttons) {
+        button.style.removeProperty('--dock-scale')
+        button.style.removeProperty('--dock-shift')
+      }
+    }
+    const paint = () => {
+      frame = 0
+      for (const button of buttons) {
+        const rect = button.getBoundingClientRect()
+        const distance = Math.min(Math.abs(pointerY - rect.top - rect.height / 2) / 90, 1)
+        const influence = (Math.cos(distance * Math.PI) + 1) / 2
+        button.style.setProperty('--dock-scale', String(1 + influence * 0.5))
+        button.style.setProperty('--dock-shift', `${influence * 4}px`)
+      }
+    }
+    const move = (event: PointerEvent) => {
+      if (!motion.matches || event.pointerType !== 'mouse') return
+      if (!(event.target instanceof Element) || !event.target.closest('.sidebar-nav, .sidebar-bottom')) {
+        reset()
+        return
+      }
+      pointerY = event.clientY
+      root.classList.add('dock-hovering')
+      if (!frame) frame = requestAnimationFrame(paint)
+    }
+    root.addEventListener('pointermove', move)
+    root.addEventListener('pointerleave', reset)
+    root.addEventListener('scroll', reset, true)
+    motion.addEventListener('change', reset)
+    return () => {
+      reset()
+      root.removeEventListener('pointermove', move)
+      root.removeEventListener('pointerleave', reset)
+      root.removeEventListener('scroll', reset, true)
+      motion.removeEventListener('change', reset)
+    }
+  }, [isCollapsed])
 
   useLayoutEffect(() => {
     const nav = navRef.current
@@ -75,7 +125,7 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
         onBlur={() => setTip(null)}
         className={`sidebar-item ${sel ? 'sidebar-item-active' : ''}`}
       >
-        <span className="relative grid size-6 shrink-0 place-items-center">
+        <span className="sidebar-icon relative grid size-6 shrink-0 place-items-center">
           <Icon className={`size-[22px] ${sel ? 'text-orange' : ''}`} />
           {isCollapsed && p.id === 'agents' && !!badge && (
             <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-flag ring-2 ring-canvas" />
