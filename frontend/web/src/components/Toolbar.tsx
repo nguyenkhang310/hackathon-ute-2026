@@ -329,8 +329,8 @@ export default function Toolbar({ onMenu }: Props) {
           <I.LineHorizontal3 className="size-[22px]" />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="text-[16px] leading-snug font-medium text-ink sm:text-[22px]" data-greeting>
-            {greeting}<span className="hidden sm:inline">, <span className="text-orange">{profile.name}</span></span>
+          <p className="text-[20px] leading-snug font-medium text-ink sm:text-[26px] lg:text-[28px]" data-greeting>
+            {greeting}<span className="hidden sm:inline">, <span className="font-bold text-orange">{profile.name}</span></span>
           </p>
         </div>
         <div className="hidden lg:block">
