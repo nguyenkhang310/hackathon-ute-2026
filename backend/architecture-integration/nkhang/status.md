@@ -247,3 +247,9 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
 
 - Sửa `scripts/start-phone.mjs`: khi nhận đúng manifest của server đang chạy, in lại QR bằng renderer Expo CLI đã khóa thay vì chỉ báo đã chạy. Không khởi động server thứ hai.
 - Kiểm bằng `npm run phone` trong PTY: exit 0, QR xuất hiện; PID 99249/cổng 8081 không đổi. Manifest iOS HTTP 200, bundle development iOS HTTP 200; ESLint riêng script PASS. Chưa tự quét trên điện thoại.
+
+## App — chỉnh khung kiểm tra mobile (12/12/2026)
+
+- `components/check-sheet.tsx` tách khung khỏi dashboard, dùng modal có nền sáng/tối đồng bộ, đóng theo nền/nút và chờ iOS đóng xong trước khi hiện kết quả. Chiều cao theo nội dung, vùng nhập cuộn riêng và nút gửi nằm ở chân khung.
+- `screens/check.tsx` gom Dán/Thêm ảnh/Chụp ảnh dưới ô nhập, giữ bộ đếm, đồng ý ảnh/audio, kiểm dữ liệu và lỗi trong cùng khung. Bản nháp giữ khi đóng hoặc lỗi và xóa khi có kết quả thành công.
+- Typecheck, ESLint file sửa, 25 unit test, export iOS/Android/web, `test:template` 32 ca và `test:states` 22 ca đều qua. Chrome kiểm bốn loại form ở 320/390/430/768 px, nền sáng/tối, CTA khi chiều cao còn 330 px, đóng/mở bản nháp và thử lại từ HTTP 503 đến kết quả fixture. Metro trả bundle iOS HTTP 200. Chưa kiểm bàn phím, camera và chuyển modal trên iPhone thật.

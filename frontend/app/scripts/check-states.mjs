@@ -148,7 +148,8 @@ try {
   }
   for (const query of ['kind=unknown', 'kind=toString', 'kind=__proto__', 'kind=job&kind=link']) {
     await visit(`/check?${query}`);
-    await page.getByTestId('overview-screen').waitFor();
+    assert.equal(new URL(page.url()).pathname, '/');
+    await page.getByTestId('management-scroll').waitFor();
   }
   checks.push('legacy-check-deep-links-reach-the-correct-module');
 

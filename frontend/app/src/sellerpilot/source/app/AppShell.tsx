@@ -1,12 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
 import { memo, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { subscribeAnalyses } from '../api/client';
 import { useApp } from '@/state/app-state';
 import { CHECKS, type CheckKind } from '@/lib/analysis';
-import { CheckForm } from '@/screens/check';
-import { SystemIcon } from '../components/ui/SystemIcon';
+import { CheckSheet } from '@/components/check-sheet';
 import { useManagement } from '../features/dashboard/useManagement';
 import { initialTab } from './navigation';
 import { TopBar } from '../components/layout/TopBar';
@@ -33,7 +32,7 @@ function Scene({ name, active, children }: { name: MainTab; active: boolean; chi
 }
 
 export function AppShell({ darkMode, onDarkModeChange }: { darkMode: boolean; onDarkModeChange: (value: boolean) => void }) {
-  const { ui, IOS } = useTheme();
+  const { ui } = useTheme();
   const { addResult } = useApp();
   const [checkKind, setCheckKind] = useState<CheckKind | null>(null);
   useEffect(() => subscribeAnalyses(analysis => addResult(analysis, 'message')), [addResult]);
@@ -94,7 +93,7 @@ export function AppShell({ darkMode, onDarkModeChange }: { darkMode: boolean; on
   </View></KeyboardAvoidingView>
     {!keyboardVisible ? <BottomNav tab={tab} onTab={switchTab} reduceMotion={reduceMotion} /> : null}
     {route ? <ManagementSheet revision={shopRevision} route={route} onClose={() => setRoute(null)} onOpen={setRoute} data={data} onAsk={ask} onStore={openStore} connectionError={error} refreshing={loading} darkMode={darkMode} onDarkMode={onDarkModeChange} onRefresh={refreshShop} /> : null}
-    {checkKind ? <View accessibilityViewIsModal style={[ui.modalOverlay, { position: 'absolute', inset: 0, zIndex: 40 }]}><View style={[ui.sheet, { height: '91%' }]}><View style={ui.sheetHandle} /><View style={ui.sheetHeader}><Text style={[ui.sheetTitle, { flex: 1 }]}>{CHECKS.find(check => check.id === checkKind)?.title}</Text><Pressable accessibilityRole="button" accessibilityLabel="Đóng kiểm tra" onPress={() => setCheckKind(null)} style={ui.circleButton}><SystemIcon name="close" size={23} color={IOS.label} /></Pressable></View><CheckForm key={checkKind} initialKind={checkKind} embedded onResult={() => setCheckKind(null)} /></View></View> : null}
+    {checkKind && <CheckSheet key={checkKind} kind={checkKind} onClose={() => setCheckKind(null)} />}
     {toast ? <View pointerEvents="none" accessibilityLiveRegion="polite" style={ui.toast}><Text style={ui.toastText}>{toast}</Text></View> : null}
   </View></View>;
 }
