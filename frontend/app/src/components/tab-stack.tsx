@@ -1,13 +1,15 @@
-import { Stack, router } from 'expo-router';
+import { Stack, router, type Href } from 'expo-router';
 import { Platform, View } from 'react-native';
+import type { ReactNode } from 'react';
 import { Brand, IconButton, Label } from '@/components/ui';
 import { useApp } from '@/state/app-state';
 import { space } from '@/theme/tokens';
 
-export function ModuleHeader({ title, branded = false, back = false }: {
+export function ModuleHeader({ title, branded = false, back = false, backTo }: {
   title: string;
   branded?: boolean;
   back?: boolean;
+  backTo?: Href;
 }) {
   if (Platform.OS === 'ios' && !branded) return null;
 
@@ -20,7 +22,7 @@ export function ModuleHeader({ title, branded = false, back = false }: {
         </View>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-        {back && <IconButton name="back" label="Về trang Kiểm tra" onPress={() => router.dismissTo('/')} />}
+        {(back || backTo) && <IconButton name="back" label={backTo ? 'Về Thư viện' : 'Về trang Kiểm tra'} onPress={() => router.dismissTo(backTo ?? '/scan')} />}
         <View accessibilityRole="header" style={{ flex: 1 }}>
           <Label size={34} weight="700">{title}</Label>
         </View>
@@ -29,10 +31,11 @@ export function ModuleHeader({ title, branded = false, back = false }: {
   );
 }
 
-export function TabStack({ title, route, branded = false }: {
+export function TabStack({ title, route, branded = false, children }: {
   title: string;
   route: string;
   branded?: boolean;
+  children?: ReactNode;
 }) {
   const { colors } = useApp();
   return (
@@ -64,6 +67,7 @@ export function TabStack({ title, route, branded = false }: {
           onPress: () => router.push('/settings'),
         }],
       } : { title }} />
+      {children}
     </Stack>
   );
 }

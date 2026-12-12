@@ -1,6 +1,6 @@
 # ShipCODE SENTINAL — App
 
-Expo SDK 58 / React Native. Giao diện iOS với SF Symbols, native tabs và Liquid Glass khi hệ điều hành hỗ trợ; bản web phục vụ kiểm tra bố cục. App dùng API v1 chung của SENTINAL và mở thẳng trang Kiểm tra.
+Expo SDK 58 / React Native. Giao diện iOS với SF Symbols, native tabs và Liquid Glass khi hệ điều hành hỗ trợ; bản web phục vụ kiểm tra bố cục. App dùng API v1 chung của SENTINAL. Trang Tổng quan giữ phong cách thương hiệu và các khối bo góc của bản đầu, với các thao tác được nhóm lại.
 
 ## Chạy trên iPhone bằng Expo Go
 
@@ -37,12 +37,15 @@ Web dev dùng proxy `/api/v1`; native Simulator mặc định loopback Mac / And
 
 ## Bố cục
 
-- **Kiểm tra** mở thẳng danh sách Tin nhắn & ảnh, Liên kết & QR, Tuyển dụng và Giọng nói. Nhấn một hàng để tới form. Hai kết quả gần nhất xuất hiện sau lần kiểm tra đầu tiên.
+- **Tổng quan** có lưới Kiểm tra nhanh, số lượt kiểm tra/nguy cơ cao của phiên và tối đa hai kết quả gần đây. Bốn lối vào form ở ngay đầu trang.
+- **Kiểm tra** có danh sách Tin nhắn & ảnh, Liên kết & QR, Tuyển dụng và Giọng nói. Nhấn một hàng để tới form; các form nằm trong stack riêng của tab này.
 - **Lịch sử** hiển thị kết quả của phiên. Có tìm kiếm, bộ lọc và chế độ Sửa để xóa từng kết quả.
-- **Cẩm nang** có tra cứu chủ đề và hướng dẫn khi đã lỡ chuyển tiền.
+- **Thư viện** nhóm Cẩm nang an toàn và các tùy chọn ứng dụng. Cẩm nang có tìm kiếm và hướng dẫn khi đã lỡ chuyển tiền.
 - Nút bánh răng cạnh logo ShipCODE mở **Cài đặt**. Hai tùy chọn được lưu trên máy là giao diện và rung. Kết quả tối đa 100 mục và bản nháp giữ trong bộ nhớ phiên.
 
-`src/app/(tabs)` định nghĩa ba tab. `components/tab-stack.tsx` giữ toolbar thương hiệu gọn ở trang Kiểm tra và dùng tiêu đề điều hướng của iOS ở các trang còn lại. `screens/overview.tsx` là điểm bắt đầu, còn `recent.tsx`, `guide.tsx` và `settings.tsx` phục vụ các thao tác sau kiểm tra. Các module mở trong stack Kiểm tra để hỗ trợ nút quay lại và gesture iOS. `/scan` cũ về trang Kiểm tra, `/check?kind=…` tiếp tục mở đúng form, `/more` mở Cài đặt.
+`src/app/(tabs)` định nghĩa bốn tab. `components/tab-stack.tsx` giữ toolbar thương hiệu gọn, không dự trữ vùng large title phía trên tiêu đề Tổng quan. `screens/overview.tsx` là điểm bắt đầu, `scan.tsx` chọn loại kiểm tra, `library.tsx` nhóm nội dung tra cứu. `/scan` mở tab Kiểm tra, `/check?kind=…` mở đúng form, `/more` mở Cài đặt.
+
+Form dùng ô nhập nhiều dòng cao 176 pt ở cỡ chữ mặc định và cuộn nội dung bên trong. Chiều cao tăng theo cỡ chữ hệ thống, không theo số dòng hoặc chiều cao bàn phím. Bộ đếm luôn có vị trí riêng; nhập/xóa ký tự đầu không thêm/bớt một hàng. Form dùng tiêu đề native gọn, cấu hình navigation nằm ngoài chu kỳ render mỗi ký tự. ScrollView dùng keyboard inset native trên iOS; Android dùng chế độ resize có sẵn. Không có handler tự nhảy/cuộn theo focus hay animation bàn phím riêng. Đổi lại, văn bản dài cần cuộn trong ô để đọc lại.
 
 ## Luồng xử lý
 
@@ -55,7 +58,7 @@ Nhập hoặc chọn tệp → Kiểm tra → POST /api/v1/analyze
 
 Text/URL/job gửi JSON, ảnh/QR/audio gửi multipart. Người dùng đồng ý trước khi gửi ảnh đi đọc, và chỉ gửi bản ghi sang Google khi bật tùy chọn riêng. Audio mặc định dùng `local_only`. Bản dựng tĩnh và native dùng cùng hợp đồng API.
 
-**Có cần qua trang tổng quan trước khi kiểm tra?** Không. Chọn loại ở ngay màn đầu.
+**Có cần nhiều thao tác trước khi kiểm tra?** Không. Lưới trên Tổng quan mở thẳng từng form; tab Kiểm tra cũng có danh sách bốn loại.
 
 **Tắt lịch sử có làm mất kết quả đang xem?** Không. Tùy chọn chỉ ngừng thêm kết quả mới vào danh sách phiên.
 

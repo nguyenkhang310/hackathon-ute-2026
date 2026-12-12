@@ -32,7 +32,6 @@ function Navigator() {
       <Stack.Screen name="settings" options={{ title: 'Cài đặt', presentation: 'modal' }} />
       <Stack.Screen name="more" options={{ headerShown: false }} />
       <Stack.Screen name="check" options={{ headerShown: false }} />
-      <Stack.Screen name="scan" options={{ headerShown: false }} />
       <Stack.Screen name="article" options={{ title: 'Cẩm nang' }} />
     </Stack>
     {!!notice && <Pressable accessibilityRole="alert" onPress={() => setNotice('')} accessibilityLabel={`${notice}. Chạm để đóng.`}

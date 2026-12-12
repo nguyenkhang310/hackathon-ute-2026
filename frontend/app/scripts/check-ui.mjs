@@ -40,7 +40,7 @@ async function layout(label) {
   checks.push(label);
 }
 try {
-  const routes = [['/', 'overview-screen'], ['/message', 'message-screen'], ['/link', 'link-screen'],
+  const routes = [['/', 'overview-screen'], ['/scan', 'scan-screen'], ['/library', 'library-screen'], ['/message', 'message-screen'], ['/link', 'link-screen'],
     ['/job', 'job-screen'], ['/voice', 'voice-screen'], ['/guide', 'guide-screen'], ['/settings', 'settings-screen'],
     ['/recent', 'recent-screen'], ['/article?id=otp', 'article-screen']];
   for (const width of [320, 360, 390, 430, 768, 1024]) {
@@ -52,12 +52,12 @@ try {
     }
     await visit('/', 'overview-screen');
     const dock = page.getByTestId('module-dock');
-    assert.equal(await dock.getByRole('tab').count(), 3);
+    assert.equal(await dock.getByRole('tab').count(), 4);
     assert.deepEqual(await dock.getByRole('tab').allTextContents().then(texts => texts.map(text => text.replace(/[^\p{L}\p{N} &]/gu, '').trim())),
-      ['Kiểm tra', 'Lịch sử', 'Cẩm nang']);
+      ['Tổng quan', 'Kiểm tra', 'Lịch sử', 'Thư viện']);
     assert.equal(await page.locator('[data-testid^="kind-"]').count(), 0);
-    checks.push(`three-task-tabs-${width}`);
-    for (const [kind, screenId] of [['history', 'recent-screen'], ['guide', 'guide-screen'], ['home', 'overview-screen']]) {
+    checks.push(`four-native-tabs-${width}`);
+    for (const [kind, screenId] of [['scan', 'scan-screen'], ['history', 'recent-screen'], ['library', 'library-screen'], ['home', 'overview-screen']]) {
       await page.getByTestId(`tab-${kind}`).click();
       await page.getByTestId(screenId).waitFor();
       await page.waitForFunction(id => {
@@ -109,6 +109,8 @@ try {
   await page.getByRole('button', { name: 'Đóng kết quả', exact: true }).click();
   await page.getByTestId('message-screen').waitFor();
   await page.getByRole('button', { name: 'Về trang Kiểm tra', exact: true }).click();
+  await page.getByTestId('scan-screen').waitFor();
+  await page.getByTestId('tab-home').click();
   await page.getByTestId('overview-screen').getByRole('button', { name: 'Cài đặt', exact: true }).click();
   await page.getByTestId('settings-screen').waitFor();
   const picker = page.getByRole('combobox', { name: 'Chế độ hiển thị' });

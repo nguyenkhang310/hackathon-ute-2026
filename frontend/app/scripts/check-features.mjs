@@ -43,8 +43,9 @@ try {
   await page.getByTestId('tab-history').click();
   await page.getByText('Chưa có kết quả', { exact: true }).waitFor();
   await button('Kiểm tra nội dung').click();
-  await home.waitFor();
-  await page.waitForURL(url => url.pathname === '/');
+  await page.getByTestId('scan-screen').waitFor();
+  await page.waitForURL(url => url.pathname === '/scan');
+  await page.getByTestId('tab-home').click();
   checks.push('empty-history-returns-to-the-checks');
 
   let cases = 0;
@@ -69,6 +70,7 @@ try {
   await page.getByText('Quy đổi thử với giả định số giờ được ghi rõ.', { exact: true }).waitFor();
   await button('Đóng kết quả').click();
   await job.getByRole('button', { name: 'Về trang Kiểm tra', exact: true }).click();
+  await page.getByTestId('tab-home').click();
   await home.getByText('Gần đây', { exact: true }).waitFor();
   await home.getByRole('button', { name: 'Xem tất cả', exact: true }).click();
   const history = page.getByTestId('recent-screen');
@@ -104,7 +106,7 @@ try {
 
   await visit('/settings', 'settings');
   await page.getByRole('combobox', { name: 'Chế độ hiển thị', exact: true }).selectOption('dark');
-  for (const [path, id] of [['/', 'overview'], ['/recent', 'recent'], ['/guide', 'guide'], ['/settings', 'settings']]) {
+  for (const [path, id] of [['/', 'overview'], ['/scan', 'scan'], ['/library', 'library'], ['/recent', 'recent'], ['/guide', 'guide'], ['/settings', 'settings']]) {
     await visit(path, id);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await shot(id + '-dark');

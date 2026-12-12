@@ -29,6 +29,39 @@ async function file(name, mimeType, buffer) {
   await (await chooser).setFiles({ name, mimeType, buffer });
 }
 try {
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const kind of ['message', 'job', 'link']) {
+      await visit(`/${kind}`);
+      const input = page.getByTestId('analysis-input');
+      const action = page.getByTestId('submit-analysis');
+      const initial = await input.boundingBox();
+      const initialAction = await action.boundingBox();
+      const text = kind === 'link' ? 'https://example.invalid/' + 'path/'.repeat(200)
+        : 'Một dòng nội dung kiểm tra bố cục và con trỏ.\n'.repeat(150);
+      await input.fill(text);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await input.blur();
+        await input.focus();
+        await input.press('ArrowLeft');
+        await input.press('ArrowRight');
+      }
+      const filled = await input.boundingBox();
+      const filledAction = await action.boundingBox();
+      assert.ok(initial && filled && initialAction && filledAction);
+      assert.ok(Math.abs(filled.height - initial.height) <= 1, `${kind}/${width}: editor height stays bounded`);
+      assert.ok(Math.abs(filledAction.y - filled.y - (initialAction.y - initial.y)) <= 1, `${kind}/${width}: typing does not reflow the form`);
+      assert.equal(await input.inputValue(), text);
+      if (kind !== 'link') assert.ok(await input.evaluate(element => element.scrollHeight > element.clientHeight), 'Long text scrolls inside the editor');
+      await input.fill('');
+      const clearedAction = await action.boundingBox();
+      const cleared = await input.boundingBox();
+      assert.ok(clearedAction && cleared && Math.abs(clearedAction.y - cleared.y - (initialAction.y - initial.y)) <= 1, 'Clearing text does not shift the action');
+      checks.push(`editor-focus-long-text-stable-${kind}-${width}`);
+    }
+  }
+  assert.equal(hits, 0);
+  await page.setViewportSize({ width: 390, height: 844 });
   await visit('/message');
   const cta = await page.getByTestId('submit-analysis').boundingBox();
   const dock = await page.getByTestId('module-dock').boundingBox();
@@ -98,7 +131,7 @@ try {
   await message.getByTestId('analysis-input').fill('Bản nháp tin nhắn.');
   async function openFromHome(from, kind) {
     await page.getByTestId(`${from}-screen`).getByRole('button', { name: 'Về trang Kiểm tra', exact: true }).click();
-    await page.getByTestId(`start-${kind}`).click();
+    await page.getByTestId('scan-screen').getByTestId(`start-${kind}`).click();
   }
   await openFromHome('message', 'job');
   await page.getByTestId('job-screen').getByTestId('analysis-input').fill('Bản nháp tuyển dụng.');

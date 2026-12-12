@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, Platform, Pressable, TextInput, View } from 'react-native';
+import { Keyboard, Platform, Pressable, TextInput, View, useWindowDimensions } from 'react-native';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
@@ -20,11 +20,17 @@ const blank = (kind: CheckKind): Submission => ({ kind, text: '', media: null, l
 export function CheckScreen({ kind }: { kind: CheckKind }) {
   const { url } = useLocalSearchParams<{ url?: string }>();
   const initialText = kind === 'link' && typeof url === 'string' && /^https?:\/\//i.test(url) ? url.slice(0, LIMITS.url) : undefined;
-  return <CheckForm key={`${kind}-${initialText ?? ''}`} initialKind={kind} initialText={initialText} />;
+  const title = CHECKS.find(check => check.id === kind)!.title;
+  // Keep navigation options outside the editor's per-keystroke render cycle.
+  return <>
+    <Stack.Screen options={{ title, headerLargeTitleEnabled: false }} />
+    <CheckForm key={`${kind}-${initialText ?? ''}`} initialKind={kind} initialText={initialText} />
+  </>;
 }
 
 function CheckForm({ initialKind, initialText }: { initialKind: CheckKind; initialText?: string }) {
   const { colors, addResult, notify, readDraft, saveDraft } = useApp();
+  const { fontScale } = useWindowDimensions();
   const [draft, setDraft] = useState<Submission>(() => initialText ? { ...blank(initialKind), text: initialText } : readDraft(initialKind) ?? blank(initialKind));
   const [pending, setPending] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -100,7 +106,6 @@ function CheckForm({ initialKind, initialText }: { initialKind: CheckKind; initi
   const isAudio = draft.kind === 'voice';
   const title = CHECKS.find(check => check.id === draft.kind)!.title;
   return <Screen testID={`${draft.kind}-screen`} style={{ gap: space.lg }}>
-    <Stack.Screen options={{ title }} />
     <ModuleHeader title={title} back />
     {draft.kind === 'link' && <View style={{ flexDirection: 'row', padding: 3, backgroundColor: colors.raised, borderRadius: 9 }}>
       {(['url', 'qr'] as const).map(mode => <Pressable key={mode} accessibilityRole="tab" accessibilityLabel={mode === 'url' ? 'Liên kết' : 'Ảnh QR'}
@@ -121,12 +126,14 @@ function CheckForm({ initialKind, initialText }: { initialKind: CheckKind; initi
           editable={!pending && !picking} value={draft.text} onChangeText={text => { setDraft(previous => ({ ...previous, text })); setError(''); }}
           placeholder={isUrl ? 'https://…' : draft.kind === 'job' ? 'Nhập nội dung tuyển dụng…' : 'Nhập hoặc dán tin nhắn…'}
           placeholderTextColor={colors.faint} autoCapitalize={isUrl ? 'none' : 'sentences'} autoCorrect={!isUrl}
-          keyboardType={isUrl ? 'url' : 'default'} textAlignVertical="top" scrollEnabled={false}
-          style={{ color: colors.text, fontSize: 17, lineHeight: 25, padding: 16, minHeight: isUrl ? 56 : 136, borderRadius: radius.medium }} />
+          keyboardType={isUrl ? 'url' : 'default'} textAlignVertical={isUrl ? 'center' : 'top'} scrollEnabled={!isUrl}
+          // Keep the editor's frame stable as text and the caret move inside it.
+          style={{ color: colors.text, fontSize: 17, lineHeight: 25, padding: 16,
+            height: (isUrl ? 56 : 176) * Math.max(1, Math.min(fontScale, 2)), borderRadius: radius.medium }} />
       </View>
-      {draft.text.length > 0 && <Label size={13} style={{ textAlign: 'right', color: draft.text.length > (isUrl ? LIMITS.url : LIMITS.text) ? colors.danger : colors.faint }}>
+      <Label size={13} style={{ textAlign: 'right', color: draft.text.length > (isUrl ? LIMITS.url : LIMITS.text) ? colors.danger : colors.faint }}>
         {draft.text.length.toLocaleString('vi-VN')} / {(isUrl ? LIMITS.url : LIMITS.text).toLocaleString('vi-VN')}
-      </Label>}
+      </Label>
     </View>}
     {(!draft.media || (!isAudio && !isQr)) && <Panel style={{ gap: 0 }}>
       {!isAudio && !isQr && <Row title="Dán nội dung" icon="paste" onPress={paste} disabled={pending || picking} last={isUrl} />}

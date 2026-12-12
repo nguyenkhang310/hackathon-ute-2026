@@ -6,6 +6,10 @@ export default function TabLayout() {
   return (
     <NativeTabs tintColor={colors.text}>
       <NativeTabs.Trigger name="(home)">
+        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
+        <NativeTabs.Trigger.Label>Tổng quan</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="(scan)">
         <NativeTabs.Trigger.Icon sf="viewfinder" md="center_focus_strong" />
         <NativeTabs.Trigger.Label>Kiểm tra</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
@@ -13,9 +17,9 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Icon sf="clock" md="schedule" />
         <NativeTabs.Trigger.Label>Lịch sử</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="(guide)">
-        <NativeTabs.Trigger.Icon sf={{ default: 'book.closed', selected: 'book.closed.fill' }} md="menu_book" />
-        <NativeTabs.Trigger.Label>Cẩm nang</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="(library)">
+        <NativeTabs.Trigger.Icon sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }} md="grid_view" />
+        <NativeTabs.Trigger.Label>Thư viện</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );

@@ -3,6 +3,7 @@ import { useApp } from '@/state/app-state';
 
 // iOS uses Apple's SF Symbols. Expo supplies system-symbol fallbacks elsewhere.
 const names = {
+  home: ['house', 'home'],
   scan: ['viewfinder', 'center_focus_strong'], check: ['checkmark', 'check'], guide: ['book.closed', 'menu_book'],
   settings: ['gearshape', 'settings'], more: ['ellipsis', 'more_horiz'], people: ['person.2', 'people_outline'],
   graph: ['point.3.connected.trianglepath.dotted', 'hub'], bell: ['bell', 'notifications_none'], person: ['person.crop.circle', 'account_circle'],
@@ -17,7 +18,7 @@ const names = {
   retry: ['arrow.clockwise', 'refresh'], search: ['magnifyingglass', 'search'], sun: ['sun.max', 'light_mode'], moon: ['moon', 'dark_mode'],
   system: ['circle.lefthalf.filled', 'contrast'], tick: ['checkmark', 'check'], globe: ['globe', 'language'], phone: ['phone', 'call'], eye: ['eye.slash', 'visibility_off'],
 } as const;
-const filled = { message: 'message.fill', briefcase: 'briefcase.fill', guide: 'book.closed.fill' } as const;
+const filled = { home: 'house.fill', grid: 'square.grid.2x2.fill', message: 'message.fill', briefcase: 'briefcase.fill', guide: 'book.closed.fill' } as const;
 export type IconName = keyof typeof names;
 export function Icon({ name, size = 22, color, selected = false }: { name: IconName; size?: number; color?: string; selected?: boolean }) {
   const { colors } = useApp();
