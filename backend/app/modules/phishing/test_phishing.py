@@ -102,6 +102,18 @@ class URLRuleTests(unittest.TestCase):
         punycode_result = rules.analyze_url("https://xn--bcher-kva.example/")
         self.assertEqual(unicode_result["url"], punycode_result["url"])
 
+    def test_psl_depth_includes_multilevel_and_private_suffixes_offline(self):
+        cases = (
+            ("https://a.b.example.co.uk/", False),
+            ("https://a.b.c.example.co.uk/", True),
+            ("https://a.b.c.user.blogspot.com/", True),
+        )
+        with forbid_network():
+            for raw, expected in cases:
+                with self.subTest(url=raw):
+                    codes = {item["code"] for item in rules.analyze_url(raw)["signals"]}
+                    self.assertEqual(expected, "URL_DEEP_HOST" in codes)
+
     def test_bracketed_ipv6_suffix_garbage_is_rejected_and_not_complete(self):
         for raw in ("https://[::1]evil.example/", "https://[::ffff:192.0.2.1]suffix.invalid/"):
             with self.subTest(raw=raw), forbid_network():

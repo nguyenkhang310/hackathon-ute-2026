@@ -1,6 +1,6 @@
 export type ScreenId = "message" | "link" | "job" | "voice";
 
-/** `video` is planned for the voice & video screen; backend support pending. */
+/** Audio/video remain in the type for legacy compatibility; active support is discontinued. */
 export type InputType = "text" | "url" | "job" | "image" | "qr" | "audio" | "video";
 
 export interface AnalyzeRequest {
@@ -51,6 +51,33 @@ export interface ModuleStatus {
   error_code: string | null;
 }
 
+export interface PhishingDetails {
+  ml: {
+    status: "ok" | "unavailable" | "invalid";
+    probability_phishing: number | null;
+    threshold: number | null;
+    predicted_phishing: boolean | null;
+    model_id: string | null;
+  };
+  rules: {
+    status: "ok" | "partial" | "unavailable";
+    signal_count: number;
+  };
+  threat_intelligence: {
+    status: "MATCH" | "NO_MATCH" | "UNAVAILABLE" | "SKIPPED_SENSITIVE" | "NOT_CONFIGURED";
+    provider: string | null;
+    checked_at: string | null;
+    threat_types: string[];
+    limitations_vi: string[];
+  };
+  stages: {
+    name: "rules" | "ml" | "threat_intelligence" | "gemini";
+    status: string;
+    detail_vi: string;
+  }[];
+  explanation_vi?: string;
+}
+
 export interface AnalyzeResponse {
   case_id: string;
   status: Status;
@@ -70,6 +97,8 @@ export interface AnalyzeResponse {
   modules_run: string[];
   module_statuses: ModuleStatus[];
   limitations_vi: string[];
+  /** Backend evidence only; the frontend never combines these into a risk decision. */
+  phishing_details?: PhishingDetails;
   /** Optional, already-masked transcript for audio input. */
   transcript_masked_vi?: string;
 }

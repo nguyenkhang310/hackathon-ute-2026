@@ -2,6 +2,7 @@
 
 import io
 import os
+import re
 import stat
 
 from PIL import Image, ImageOps
@@ -34,10 +35,32 @@ def image_bytes(file: object, context: object) -> bytes:
     ):
         raise AnalysisFailure("EXTRACTION_FAILED")
     try:
-        descriptor = os.open(file.path, os.O_RDONLY | os.O_NOFOLLOW)
+        if (
+            type(file.size_bytes) is not int
+            or not re.fullmatch(r"[0-9a-f]{32}", file.file_id)
+            or not file.path.is_absolute()
+            or file.path.name
+            != file.file_id + {"image/png": ".png", "image/jpeg": ".jpg"}[file.media_type]
+        ):
+            raise ValueError("Invalid file metadata")
+        before = file.path.lstat()
+        if (
+            not stat.S_ISREG(before.st_mode)
+            or before.st_size != file.size_bytes
+            or getattr(before, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
+            raise ValueError("Expired handle")
+        descriptor = os.open(
+            file.path, os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        )
         with os.fdopen(descriptor, "rb") as stream:
             info = os.fstat(stream.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_size != file.size_bytes:
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_size != file.size_bytes
+                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                or (before.st_dev, before.st_ino) != (info.st_dev, info.st_ino)
+            ):
                 raise ValueError("Expired handle")
             with Image.open(stream) as image:
                 if (

@@ -2,6 +2,33 @@ import { z } from "zod";
 import type { AnalyzeResponse } from "./types";
 
 const moduleId = z.enum(["scam_assistant", "phishing", "voice_scam", "job_scam"]);
+const probability = z.number().min(0).max(1).nullable();
+const phishingDetails = z.object({
+  ml: z.object({
+    status: z.enum(["ok", "unavailable", "invalid"]),
+    probability_phishing: probability,
+    threshold: probability,
+    predicted_phishing: z.boolean().nullable(),
+    model_id: z.string().max(200).nullable(),
+  }),
+  rules: z.object({
+    status: z.enum(["ok", "partial", "unavailable"]),
+    signal_count: z.number().int().min(0).max(200),
+  }),
+  threat_intelligence: z.object({
+    status: z.enum(["MATCH", "NO_MATCH", "UNAVAILABLE", "SKIPPED_SENSITIVE", "NOT_CONFIGURED"]),
+    provider: z.string().max(200).nullable(),
+    checked_at: z.string().max(80).nullable(),
+    threat_types: z.array(z.string().max(100)).max(20),
+    limitations_vi: z.array(z.string().max(1000)).max(20),
+  }),
+  stages: z.array(z.object({
+    name: z.enum(["rules", "ml", "threat_intelligence", "gemini"]),
+    status: z.string().min(1).max(80),
+    detail_vi: z.string().max(1000),
+  })).max(4),
+  explanation_vi: z.string().max(3000).optional(),
+});
 const signal = z.object({
   module: moduleId,
   code: z.string().min(1),
@@ -40,6 +67,7 @@ const response = z
       }),
     ),
     limitations_vi: z.array(z.string()),
+    phishing_details: phishingDetails.optional(),
   })
   .superRefine((v, context) => {
     if (

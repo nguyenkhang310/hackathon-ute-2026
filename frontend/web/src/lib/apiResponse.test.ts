@@ -1,6 +1,12 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { parseApiResponse } from "./apiResponse";
 import { createHttpClient } from "./analysisClient";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import PhishingDetails from "../components/PhishingDetails";
+import type { PhishingDetails as Details } from "./types";
+import { isPageId } from "./pages";
+import { SCREENS, screenById } from "./screens";
 
 const result = () => ({
   case_id: "test",
@@ -29,6 +35,40 @@ const result = () => ({
   module_statuses: [{ module: "scam_assistant", status: "SUCCEEDED", error_code: null }],
   limitations_vi: [],
 });
+
+describe("Phishing presentation", () => {
+  it("keeps the model estimate separate from a final risk score", () => {
+    const details = parseApiResponse({ ...result(), phishing_details: phishingDetails() }).phishing_details!;
+    const html = renderToStaticMarkup(createElement(PhishingDetails, { details }));
+    expect(html).toContain("82");
+    expect(html).toContain("chưa hiệu chuẩn");
+    expect(html).toContain("không phải điểm rủi ro cuối cùng");
+    expect(html).toContain("Chưa cấu hình dịch vụ tra cứu");
+  });
+  it("does not display a fabricated ML estimate when unavailable", () => {
+    const details: Details = {
+      ...parseApiResponse({ ...result(), phishing_details: phishingDetails() }).phishing_details!,
+      ml: { status: "unavailable", probability_phishing: null, threshold: null, predicted_phishing: null, model_id: null },
+    };
+    const html = renderToStaticMarkup(createElement(PhishingDetails, { details }));
+    expect(html).toContain("Chưa có kết quả mô hình");
+    expect(html).not.toContain("chưa hiệu chuẩn");
+    expect(html).not.toContain("Ngưỡng phân loại");
+  });
+  it("renders external explanations as text and never makes an analyzed URL clickable", () => {
+    const details = parseApiResponse({ ...result(), phishing_details: phishingDetails() }).phishing_details!;
+    details.explanation_vi = '<img src=x onerror=alert(1)> https://phishing.invalid';
+    const html = renderToStaticMarkup(createElement(PhishingDetails, { details }));
+    expect(html).toContain("&lt;img");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("href=");
+  });
+  it("removes Voice entry points while keeping legacy history readable", () => {
+    expect(SCREENS.map((screen) => screen.id)).toEqual(["message", "link", "job"]);
+    expect(isPageId("voice")).toBe(false);
+    expect(screenById("voice").nav).toContain("đã dừng");
+  });
+});
 const request = {
   input_type: "text" as const,
   text: "Gửi mã OTP",
@@ -37,6 +77,25 @@ const request = {
   fixtureId: "must-not-send",
   simulateFailure: true,
 };
+const phishingDetails = () => ({
+  ml: {
+    status: "ok",
+    probability_phishing: 0.82,
+    threshold: 0.5,
+    predicted_phishing: true,
+    model_id: "test-model",
+  },
+  rules: { status: "ok", signal_count: 1 },
+  threat_intelligence: {
+    status: "NOT_CONFIGURED",
+    provider: "google-safe-browsing",
+    checked_at: null,
+    threat_types: [],
+    limitations_vi: ["Chưa có key"],
+  },
+  stages: [{ name: "ml", status: "ok", detail_vi: "Chạy local" }],
+  explanation_vi: "Giải thích từ bằng chứng",
+});
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -68,6 +127,35 @@ describe("API boundary", () => {
     value.signals[0].severity = "critical";
     expect(parseApiResponse(value).module_statuses[0].status).toBe("PARTIAL");
     expect(parseApiResponse(value).signals[0].severity).toBe("CRITICAL");
+  });
+  it("retains phishing evidence without calculating a different risk level", () => {
+    const parsed = parseApiResponse({ ...result(), phishing_details: phishingDetails() });
+    expect(parsed.phishing_details).toEqual(phishingDetails());
+    expect(parsed.risk_level).toBe("DANGEROUS");
+    expect(parsed.risk_score).toBe(null);
+  });
+  it("accepts unavailable ML and unconfigured threat intelligence without a fabricated estimate", () => {
+    const details = phishingDetails();
+    const ml = {
+      status: "unavailable", probability_phishing: null, threshold: null,
+      predicted_phishing: null, model_id: null,
+    };
+    const parsed = parseApiResponse({ ...result(), phishing_details: { ...details, ml } });
+    expect(parsed.phishing_details?.ml.probability_phishing).toBe(null);
+    expect(parsed.phishing_details?.threat_intelligence.status).toBe("NOT_CONFIGURED");
+  });
+  it("accepts common responses without the optional phishing extension", () => {
+    expect(parseApiResponse(result()).phishing_details).toBeUndefined();
+  });
+  it.each([-0.01, 1.01, NaN, Infinity, -Infinity])("rejects invalid ML probability %s", (value) => {
+    const details = phishingDetails();
+    details.ml.probability_phishing = value;
+    expect(() => parseApiResponse({ ...result(), phishing_details: details })).toThrow();
+  });
+  it("rejects unknown threat lookup status instead of presenting it as checked", () => {
+    const details = phishingDetails();
+    details.threat_intelligence.status = "SAFE";
+    expect(() => parseApiResponse({ ...result(), phishing_details: details })).toThrow();
   });
   it("sends only contract fields and never fixture metadata", async () => {
     const fetcher = vi

@@ -1,7 +1,7 @@
-"""Local Scam Assistant integration; other detectors remain unbound for this release.
+"""Scam Assistant/Job response adapters, reused by the canonical HTTP orchestration.
 
-Minimal shared entrypoint authorized by NK on 12/12. Long can extend routing here
-without changing HTTP callers. No persistence, URL fetch, Job/Voice execution.
+The HTTP lifecycle in api.analysis adds Phishing and persistence after extraction.
+Standalone adapter callers can still use analyze_request without those stages.
 """
 
 from typing import Literal, cast
@@ -66,8 +66,10 @@ async def analyze_voice_request(
             )
             return response
         method = getattr(context.provider, "transcribe_audio", None)
-        if not callable(method):
-            response.limitations_vi.append("Dịch vụ nhận dạng lời nói chưa sẵn sàng.")
+        if not callable(method) or not context.external_ai_allowed:
+            response.limitations_vi.append(
+                "Dịch vụ nhận dạng lời nói chưa sẵn sàng hoặc quyền gửi audio ngoài đang tắt."
+            )
             return response
         try:
             extracted = await method(file, context)
@@ -116,9 +118,11 @@ async def analyze_voice_request(
         return content_response
 
 
-def response_for(result: ModuleResult, context: AnalysisContext) -> AnalysisResponse:
+def response_for(
+    result: ModuleResult, context: AnalysisContext, *, phishing_checked: bool = False
+) -> AnalysisResponse:
     # A URL needs Phishing routing, not just Scam Assistant. Never SAFE while absent.
-    missing_route = bool(result.entities.urls)
+    missing_route = bool(result.entities.urls) and not phishing_checked
     complete = result.coverage_complete and not missing_route
     hard = any(signal.hard for signal in result.signals)
     risk: Literal["DANGEROUS", "SUSPICIOUS", "SAFE", "UNKNOWN"] = (
@@ -134,9 +138,7 @@ def response_for(result: ModuleResult, context: AnalysisContext) -> AnalysisResp
         limits.append(
             "Có liên kết nhưng chưa kết nối module Phishing; chưa kiểm tra độ tin cậy của liên kết."
         )
-    limits.append(
-        "Chỉ đánh giá nội dung; chưa xác minh người gửi, giao dịch hoặc lưu kết quả trên máy chủ."
-    )
+    limits.append("Chỉ đánh giá nội dung; chưa xác minh người gửi hoặc giao dịch.")
     return AnalysisResponse(
         case_id=context.request_id,
         status="ANALYZED" if complete else "PARTIAL" if result.signals else "NEED_REVIEW",
@@ -189,14 +191,16 @@ def _no_signal_reasons(report: JobReport, text: str) -> tuple[list[str], list[st
     return reasons, NO_SIGNAL_ADVICE
 
 
-def job_response(report: JobReport, context: AnalysisContext, text: str = "") -> AnalysisResponse:
+def job_response(
+    report: JobReport, context: AnalysisContext, text: str = "", *, phishing_checked: bool = False
+) -> AnalysisResponse:
     """Map Long's standalone JobReport onto the shared HTTP contract (Job Scam only, no fusion).
 
     Added by TK on 12/12 at the user's request so the web Job tab can run; Long/NK own the
     final orchestration. Live official-source fetching stays off here (catalog checks only).
     """
     result = report.module_result
-    missing_route = bool(result.entities.urls)
+    missing_route = bool(result.entities.urls) and not phishing_checked
     complete = result.coverage_complete and not missing_route
     risk = report.risk_level
     if risk == "SAFE" and not (complete and result.analysis_mode == "REAL" and not result.signals):

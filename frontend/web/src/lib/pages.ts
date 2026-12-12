@@ -16,7 +16,6 @@ export const PAGES: PageDef[] = [
   { id: 'message', label: 'Tin nhắn & hình ảnh', icon: I.ChatBubbleTextFill, group: 'check' },
   { id: 'link', label: 'Liên kết & QR', icon: I.Qrcode, group: 'check' },
   { id: 'job', label: 'Tuyển dụng', icon: I.BriefcaseFill, group: 'check' },
-  { id: 'voice', label: 'Giọng nói & video', icon: I.Waveform, group: 'check' },
   { id: 'history', label: 'Lịch sử phân tích', icon: I.ClockFill, group: 'safety' },
   { id: 'community', label: 'Cảnh báo cộng đồng', icon: I.Person3Fill, group: 'safety' },
   { id: 'graph', label: 'ScamGraph', icon: I.CircleGridHexFill, group: 'safety' },

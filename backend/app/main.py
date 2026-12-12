@@ -1,242 +1,292 @@
-"""Single local HTTP entrypoint. Run from backend: uv run uvicorn app.main:app."""
+"""Canonical FastAPI application. Run from backend: uvicorn app.main:app."""
 
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import time
-from collections import deque
-from collections.abc import AsyncIterator
+from collections import OrderedDict, deque
+from collections.abc import AsyncIterator, MutableMapping
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, cast
-from uuid import uuid4
 
-from dotenv import dotenv_values
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import ValidationError
-from starlette.datastructures import UploadFile
-from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.schemas.http import AnalysisRequest, AnalysisResponse
-from app.services.ai_provider.provider import GeminiProvider
-from app.services.analysis import analyze_request
-from app.services.context import AnalysisContext
-from app.services.preprocessing.files import FileValidationError, UploadLike, cleanup_stale_files
+from app.api.analysis import router
 from app.services.preprocessing.privacy import mask_text
-from app.services.preprocessing.text import extract_entities
 
-ORIGINS = {"http://127.0.0.1:5173", "http://localhost:5173"}
-MAX_BODY = 11 * 1024 * 1024
-# Server-selected deterministic rules; semantic model cannot set this policy.
-REVIEWED_RULES = frozenset({"SA_OTP_REQUEST", "SA_PASSWORD_REQUEST", "SA_ADVANCE_FEE_REWARD"})
-
-
-def error_response(status: int, code: str, message: str) -> JSONResponse:
-    return JSONResponse(
-        status_code=status,
-        content={
-            "error": {"code": code, "message_vi": message},
-            "request_id": str(uuid4()),
-        },
-        headers={"Cache-Control": "no-store"},
-    )
+MAX_BODY_BYTES = 10 * 1024 * 1024 + 128 * 1024
+MAX_BODY = MAX_BODY_BYTES
+ORIGINS = {
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+}
 
 
-class LocalBoundary:
-    """Bound request bodies before multipart parsing; local origins only, no payload logs."""
+class RequestGuards:
+    """Bound incoming bytes, including chunked bodies, before multipart parsing.
 
-    def __init__(self, app: Any) -> None:
+    Rate limiting is per process and uses the socket peer, never a client-supplied
+    forwarded header. Deployments with a proxy need a separately reviewed policy.
+    """
+
+    def __init__(self, app: Any, *, limit: int = 20) -> None:
         self.app = app
+        self.limit = limit
+        self.peers: OrderedDict[str, deque[float]] = OrderedDict()
+        self.upload_slots = asyncio.Semaphore(4)
 
-    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
-        if scope["type"] != "http":
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] == "http":
+            origin = dict(scope.get("headers", [])).get(b"origin", b"").decode("latin1")
+            if origin and origin not in ORIGINS:
+                response = JSONResponse(
+                    {
+                        "error": {
+                            "code": "ORIGIN_DENIED",
+                            "message_vi": "Nguồn truy cập chưa được cho phép.",
+                        }
+                    },
+                    status_code=403,
+                )
+                await response(scope, receive, send)
+                return
+            original_send = send
+
+            async def safe_send(message: Any) -> None:
+                if message["type"] == "http.response.start":
+                    message["headers"] = [
+                        *message.get("headers", []),
+                        (b"cache-control", b"no-store"),
+                        (b"x-content-type-options", b"nosniff"),
+                    ]
+                await original_send(message)
+
+            send = safe_send
+        if scope["type"] != "http" or scope["path"].rstrip("/") != "/api/v1/analyze":
             await self.app(scope, receive, send)
             return
-        headers = dict(scope["headers"])
-        origin = headers.get(b"origin", b"").decode("latin1")
-        if origin and origin not in ORIGINS:
-            await error_response(403, "ORIGIN_DENIED", "Nguồn truy cập chưa được cho phép.")(
-                scope, receive, send
+        try:
+            async with asyncio.timeout(0.05):
+                await self.upload_slots.acquire()
+        except TimeoutError:
+            response = JSONResponse(
+                {
+                    "error": {
+                        "code": "ANALYSIS_BUSY",
+                        "message_vi": "Hệ thống đang bận, thử lại sau.",
+                    }
+                },
+                status_code=503,
+                headers={"Retry-After": "1"},
             )
+            await response(scope, receive, send)
             return
-        if scope["method"] == "POST":
-            chunks, total = [], 0
-            while True:
-                message = await receive()
-                if message["type"] == "http.disconnect":
-                    return
-                chunk = message.get("body", b"")
-                total += len(chunk)
-                if total > MAX_BODY:
-                    await error_response(
-                        413, "BODY_TOO_LARGE", "Yêu cầu vượt giới hạn kích thước."
-                    )(scope, receive, send)
-                    return
-                chunks.append(chunk)
-                if not message.get("more_body", False):
-                    break
-            body = b"".join(chunks)
-            sent = False
-            original_receive = receive
+        try:
+            await self._bounded(scope, receive, send)
+        finally:
+            self.upload_slots.release()
 
-            async def bounded_receive() -> Any:
-                nonlocal sent
-                if not sent:
-                    sent = True
-                    return {"type": "http.request", "body": body, "more_body": False}
-                return await original_receive()
+    async def _bounded(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
 
-            receive = bounded_receive
+        async def reject(status: int, code: str, message: str) -> None:
+            headers = {"Retry-After": "60"} if status == 429 else None
+            response = JSONResponse(
+                {"error": {"code": code, "message_vi": message}},
+                status_code=status,
+                headers=headers,
+            )
+            await response(scope, receive, send)
 
-        async def safe_send(message: Any) -> None:
-            if message["type"] == "http.response.start":
-                message["headers"] = [
-                    *message.get("headers", []),
-                    (b"cache-control", b"no-store"),
-                    (b"x-content-type-options", b"nosniff"),
-                ]
-            await send(message)
+        now = time.monotonic()
+        peer = (scope.get("client") or ("unknown",))[0]
+        for key in list(self.peers):
+            if not self.peers[key] or self.peers[key][-1] <= now - 60:
+                del self.peers[key]
+        history = self.peers.setdefault(peer, deque())
+        self.peers.move_to_end(peer)
+        while history and history[0] <= now - 60:
+            history.popleft()
+        if len(history) >= self.limit:
+            await reject(429, "RATE_LIMITED", "Đã vượt giới hạn yêu cầu, hãy thử lại sau.")
+            return
+        history.append(now)
+        if len(self.peers) > 1024:
+            self.peers.popitem(last=False)
+        headers = dict(scope.get("headers", []))
+        try:
+            declared = int(headers.get(b"content-length", b"0"))
+            if declared < 0:
+                raise ValueError
+        except ValueError:
+            await reject(400, "INVALID_INPUT", "Độ dài yêu cầu không hợp lệ.")
+            return
+        if declared > MAX_BODY_BYTES:
+            await reject(413, "BODY_TOO_LARGE", "Yêu cầu vượt giới hạn dung lượng.")
+            return
+        body = bytearray()
+        size = 0
+        try:
+            async with asyncio.timeout(30):
+                while True:
+                    message = await receive()
+                    if message["type"] == "http.disconnect":
+                        return
+                    size += len(message.get("body", b""))
+                    if size > MAX_BODY_BYTES:
+                        await reject(413, "BODY_TOO_LARGE", "Yêu cầu vượt giới hạn dung lượng.")
+                        return
+                    body.extend(message.get("body", b""))
+                    if not message.get("more_body", False):
+                        break
+        except TimeoutError:
+            await reject(408, "REQUEST_TIMEOUT", "Gửi yêu cầu quá thời gian.")
+            return
 
-        await self.app(scope, receive, safe_send)
+        replayed = False
+
+        async def replay() -> dict[str, Any]:
+            nonlocal replayed
+            if replayed:
+                return cast(dict[str, Any], await receive())
+            replayed = True
+            return {"type": "http.request", "body": bytes(body), "more_body": False}
+
+        await self.app(scope, replay, send)
 
 
-def configured_provider() -> GeminiProvider | None:
-    # Only backend reads the root private environment. No interpolation.
-    values = {
-        **dotenv_values(Path(__file__).resolve().parents[2] / ".env", interpolate=False),
-        **os.environ,
-    }
-    if values.get("AI_PROVIDER") != "gemini" or not values.get("GEMINI_API_KEY"):
-        return None
-    return GeminiProvider(
-        api_key=values["GEMINI_API_KEY"],
-        model=values.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
-        privacy_filter=mask_text,
-    )
+def create_app(
+    *,
+    provider: Any = None,
+    from_env: bool = False,
+    load_environment: bool | None = None,
+    settings: MutableMapping[str, str] | None = None,
+    rate_limit: int = 20,
+) -> FastAPI:
+    if load_environment is None:
+        load_environment = from_env
+    if load_environment:
+        from dotenv import load_dotenv
 
+        load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False, interpolate=False)
+    config = (os.environ if load_environment else {}) if settings is None else settings
 
-def create_app(*, provider: Any = None, from_env: bool = False) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.provider = configured_provider() if from_env else provider
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        runtime = None
+        owned_provider = None
+        from app.services.preprocessing.files import cleanup_stale_files
+
         cleanup_stale_files()
+        if application.state.database_configured:
+            try:
+                from app.core.database import create_database_runtime
+                from app.database.repository import SQLAlchemyAnalysisRepository
+
+                runtime = create_database_runtime(config.get("DATABASE_URL", ""))
+                application.state.repository = SQLAlchemyAnalysisRepository(
+                    session_factory=runtime.session_factory,
+                )
+            except Exception:
+                application.state.repository = None
+        if provider is None and config.get("AI_PROVIDER", "rules_only").lower() == "gemini":
+            from app.services.ai_provider.provider import GeminiProvider
+
+            owned_provider = GeminiProvider(
+                api_key=config.get("GEMINI_API_KEYS") or config.get("GEMINI_API_KEY"),
+                model=config.get("GEMINI_MODEL"),
+                privacy_filter=mask_text,
+            )
+            application.state.provider = owned_provider
         try:
             yield
         finally:
-            close = getattr(app.state.provider, "aclose", None)
-            if callable(close):
-                await close()
-            app.state.provider = None
+            if owned_provider is not None:
+                await owned_provider.aclose()
+            if runtime is not None:
+                await runtime.close()
 
-    app = FastAPI(title="ShipCODE SENTINAL", lifespan=lifespan)
-    app.state.provider = provider
-    app.add_middleware(LocalBoundary)
-    app.add_middleware(
-        TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
+    application = FastAPI(
+        title="ShipCODE SENTINAL",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
     )
-    slots = asyncio.Semaphore(2)
-    recent: deque[float] = deque()
+    application.state.provider = provider
+    application.state.repository = None
+    application.state.database_configured = bool(config.get("DATABASE_URL"))
+    application.state.threat_configured = bool(
+        config.get("SAFE_BROWSING_API_KEY") or config.get("PHISHING_THREAT_DB_PATH")
+    )
+    application.state.external_ai_allowed = (
+        provider is not None or config.get("AI_PROVIDER", "").lower() == "gemini"
+    )
+    application.state.allow_external_media = (
+        config.get("ALLOW_EXTERNAL_MEDIA", "true" if provider is not None else "false").lower()
+        == "true"
+        and application.state.external_ai_allowed
+    )
+    application.state.analysis_slots = asyncio.Semaphore(4)
+    application.state.voice_slots = asyncio.Semaphore(1)
+    application.add_middleware(RequestGuards, limit=rate_limit)
+    application.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+    )
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:4173",
+            "http://127.0.0.1:4173",
+        ],
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+    )
 
-    @app.exception_handler(StarletteHTTPException)
-    async def http_error(request: Request, error: StarletteHTTPException) -> JSONResponse:
-        return error_response(
-            error.status_code, "REQUEST_REJECTED", "Yêu cầu chưa được hỗ trợ hoặc chưa hợp lệ."
+    @application.exception_handler(HTTPException)
+    async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
+        detail = (
+            exc.detail
+            if isinstance(exc.detail, dict)
+            else {
+                "code": "HTTP_ERROR",
+                "message_vi": "Yêu cầu chưa được xử lý.",
+            }
+        )
+        return JSONResponse({"error": detail}, status_code=exc.status_code)
+
+    @application.exception_handler(RequestValidationError)
+    async def validation_error(_: Request, __: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            {"error": {"code": "INVALID_INPUT", "message_vi": "Dữ liệu đầu vào không hợp lệ."}},
+            status_code=422,
         )
 
-    @app.exception_handler(Exception)
-    async def unexpected_error(request: Request, error: Exception) -> JSONResponse:
-        return error_response(500, "INTERNAL_ERROR", "Chưa hoàn tất xử lý. Vui lòng thử lại.")
-
-    @app.get("/api/v1/health")
-    async def health() -> dict[str, str]:
-        return {"status": "ok", "service": "ShipCODE SENTINAL"}
-
-    @app.post("/api/v1/analyze", response_model=AnalysisResponse)
-    async def analyze(request: Request) -> AnalysisResponse | JSONResponse:
-        now = time.monotonic()
-        while recent and now - recent[0] >= 60:
-            recent.popleft()
-        if len(recent) >= 20 or slots.locked():
-            return error_response(429, "RATE_LIMITED", "Vui lòng chờ một chút rồi thử lại.")
-        recent.append(now)
-        async with slots:
-            upload: UploadFile | None = None
-            form = None
-            try:
-                content_type = request.headers.get("content-type", "").split(";")[0].strip()
-                if content_type == "application/json":
-                    data = AnalysisRequest.model_validate(await request.json())
-                    if data.input_type not in {"text", "url", "job", "video"}:
-                        raise HTTPException(422)
-                elif content_type == "multipart/form-data":
-                    form = await request.form(max_files=1, max_fields=6, max_part_size=40_000)
-                    items = list(form.multi_items())
-                    if len({key for key, _ in items}) != len(items):
-                        raise HTTPException(422)
-                    file_part = form.get("file")
-                    if not isinstance(file_part, UploadFile):
-                        raise HTTPException(422)
-                    upload = file_part
-                    data = AnalysisRequest.model_validate({k: v for k, v in items if k != "file"})
-                    if data.input_type not in {"image", "qr", "audio", "video"}:
-                        raise HTTPException(422)
-                else:
-                    raise HTTPException(415)
-                # Job Scam route added by TK (12/12, user request): job text, or an image
-                # explicitly sent from the Job tab. Other modules stay unbound.
-                job_route = (
-                    data.input_type == "job" and data.module_hint in {None, "job_scam"}
-                ) or (data.input_type == "image" and data.module_hint == "job_scam")
-                voice_route = data.input_type == "audio" and data.module_hint in {
-                    None,
-                    "voice_scam",
+    @application.exception_handler(Exception)
+    async def unexpected_error(_: Request, __: Exception) -> JSONResponse:
+        return JSONResponse(
+            {
+                "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message_vi": "Tạm thời chưa xử lý được yêu cầu.",
                 }
-                if (
-                    not job_route
-                    and not voice_route
-                    and (
-                        data.input_type not in {"text", "image"}
-                        or data.module_hint not in {None, "scam_assistant"}
-                    )
-                ):
-                    return error_response(
-                        415,
-                        "UNSUPPORTED_MODALITY",
-                        "Hiện hỗ trợ tin nhắn, tin tuyển dụng, ảnh PNG/JPEG và audio WAV/MP3; "
-                        "module khác chưa được nối.",
-                    )
-                context = AnalysisContext(
-                    mask_text=mask_text,
-                    extract_entities=extract_entities,
-                    provider=app.state.provider,
-                    analysis_mode="REAL" if app.state.provider is not None else "RULES_ONLY",
-                    external_ai_allowed=app.state.provider is not None
-                    and (not voice_route or data.audio_processing == "external_ai"),
-                    reviewed_hard_rules=REVIEWED_RULES,
-                )
-                async with asyncio.timeout(60):
-                    # Starlette UploadFile implements read/filename/content_type;
-                    # its read-only content_type property needs this protocol cast.
-                    return await analyze_request(data, context, cast(UploadLike | None, upload))
-            except (ValidationError, ValueError, json.JSONDecodeError):
-                return error_response(
-                    422, "INVALID_INPUT", "Nội dung chưa hợp lệ; tối đa 10.000 ký tự."
-                )
-            except FileValidationError as error:
-                return error_response(error.http_status, error.code, error.message_vi)
-            except TimeoutError:
-                return error_response(
-                    504, "ANALYSIS_TIMEOUT", "Phân tích quá thời gian. Vui lòng thử lại."
-                )
-            finally:
-                if form is not None:
-                    await form.close()
+            },
+            status_code=500,
+        )
 
-    return app
+    application.include_router(router)
+    return application
 
 
 app = create_app(from_env=True)

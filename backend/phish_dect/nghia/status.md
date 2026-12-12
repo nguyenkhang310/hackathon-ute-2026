@@ -1,49 +1,74 @@
-# ShipCODE SENTINAL — Status của Trung Nghĩa
+# ShipCODE SENTINAL — Status Trung Nghĩa
 
-Cập nhật 12/12/2026. Owner: Trung Nghĩa. Source theo plan.md và docs/api.md; tài liệu cá nhân ở cùng thư mục được ignore, chỉ status.md chia sẻ team. Vị trí này do người dùng xác nhận thay cho backend/features-data/nghia/.
+Cập nhật 12/12/2026. Baseline main@09045db; hai nhóm commit Nghĩa 642fabe và 1ca4fab, merge 2352ba1 ghép origin/main@ecc8f7b, sau đó ghép tiếp origin/main@3b76723 (giải thích Job khi chưa có signal và giải thích Assistant có nguồn). User giao hoàn thiện độc lập Phishing/provider/DB và ghép HTTP/frontend; commit/push theo nhóm. SHA merge cuối được báo sau khi xác minh remote. Đây là báo cáo thực thi, không phải Gatekeeper PASS.
 
-## Trạng thái hiện hành
+## Kết quả theo task
 
-Đã nhận và merge commit Long **67df1a2** vào **main**, baseline tích hợp **07bf587**. Các nhận định cũ “chưa có Long/schema/context/lock” hết hiệu lực. Người dùng cho phép pull, xử lý conflict, commit và push; không deploy.
-
-| Task | Trạng thái | Đã thực hiện / giới hạn |
+| ID | Trạng thái | Phần đã kiểm chứng / giới hạn |
 | --- | --- | --- |
-| N-01 | PARTIAL | Provider dùng AnalysisBudget/AnalysisFailure thật; budget chung tính cả retry/rotation, tối đa 3 calls/case. Có trusted instruction analyze_job và analyze_voice. Pool key/cooldown, strict schema/privacy/tools-off giữ nguyên. 42 test provider offline. Image/audio vẫn UNSUPPORTED_MODALITY; chưa live Gemini với context mới. |
-| N-02 | PARTIAL | URL rules + helper trả shared ExtractedEntities; async detector trả ModuleResult thật. 19 test, 15 fixture synthetic. Giới hạn 100 URLs/64 signals: vượt signal trả PARTIAL, không mất toàn bộ module. QR decoder, PSL enrichment, ML/reputation chưa triển khai; không HTTP/DNS/redirect. |
-| N-03 | PARTIAL | SQLAlchemyAnalysisRepository(session_factory=...) với async save_analysis(case, signals, executions) -> None; một transaction, flush parent trước children, safe error/cancellation. Migration env asyncpg/NullPool và revision đã render SQL offline. 15 test metadata/fake transaction/offline migration. PostgreSQL insert/rollback/migrate thật NOT TESTED. |
-| N-04 | TODO | Chưa triển khai thêm tính năng ngoài Foundation và tích hợp hiện hành. |
+| N-01 | VERIFIED component + Gemini explanation live sau merge | Provider pool key, rotation/cooldown, strict schema, timeout/budget, OCR component và vision Windows. Explanation live 1 attempt/11,766 s sau merge; chưa live OCR/Job/Assistant trên adapter ghép mới. Task analyze_voice đã tắt; media/audio helper và enum tương thích còn giữ, HTTP audio/video 415. |
+| N-02 | VERIFIED local URL/QR/HTTP | URL validation/rules + PSL offline, QR PNG/JPEG local. 6 QR từ test dataset giải mã đúng, HTTP 200 và case tồn tại PostgreSQL. Camera điện thoại NOT TESTED. |
+| N-03 | VERIFIED PostgreSQL local | PostgreSQL 17.12/asyncpg, migration head 0001, một transaction, rollback/constraint/concurrency/cancellation. 9 DB integration tests; HTTP đã lưu 6 case QR thật. Không public history. |
+| N-04M | IMPLEMENTED / đánh giá nội bộ | Logistic Regression hostname-only, JSON runtime 4.347 bytes; model/dataset ignored. Chưa external/temporal validation. |
+| N-04T | IMPLEMENTED adapter / live BLOCKED key | Safe Browsing v5 + local verified expiring registry, timeout/cache/privacy. Missing key hiện NOT_CONFIGURED; không ảnh hưởng core local. |
+| N-04I | VERIFIED local HTTP/UI ba tab | Web Khang → API chung → Scam Assistant / Job assess+catalog / Hybrid Phishing → fusion giữ risk cao nhất → metadata DB → kết quả. Ba tab Chrome POST 200; QR HTTP/DB thật. Không bật Job live source fetching; không chứng minh chất lượng cả ba module ngoài thực tế. |
+| N-05 | DEFERRED | Visual Brand Detection và Redirect Analysis chưa triển khai; không fetch URL tùy ý. Cần task riêng/isolation cho redirect. |
 
-## Cách Long dùng phần Nghĩa
+## Luồng và file chính
 
-- `app.modules.phishing.detector.analyze(prepared, context)` nhận PreparedInput/AnalysisContext thật; bridge module_result_factory của Long đã chạy được. Module không tính risk cuối, không tự lưu DB.
-- `app.services.preprocessing.text.extract_entities(text) -> ExtractedEntities`: URL raw chỉ trong RAM, phone/account che toàn bộ số. Return là subtype schema chung, chỉ override repr để ẩn URLs vì base field của Long chưa repr=False; không tạo bộ fields khác. Không serialize helper vào public response/DB/log.
-- `GeminiProvider(api_key=config_key, model=config_model, privacy_filter=mask_text)` một instance/process; truyền nguyên comma-list key, không đưa comma-list cho một SDK client. Mỗi case dùng cùng `context.budget`/`ai_budget`; không tạo CallBudget mới ở shared path. Shutdown await provider.aclose(). Dev mặc định mock; fixture mock giới hạn, không dùng cho input thật.
-- `SQLAlchemyAnalysisRepository(session_factory=runtime.session_factory)` rồi `await repository.save_analysis(case, signals, executions)`. Input là ORM N-03 đã mask; có thể truyền UUID hoặc để repository sinh/bind case ID. FK khác case và execution trùng bị từ chối; lỗi lưu là AnalysisFailure(PERSISTENCE_UNAVAILABLE).
-- Migration `backend/migrations/env.py` dùng DATABASE_URL PostgreSQL asyncpg. Initial revision chưa áp dụng đã đồng bộ NO_SPEECH_DETECTED và signal code tối đa 80 với schema chung. Không sửa revision đã chạy ở môi trường khác; cần báo lại nếu có môi trường từng áp dụng.
+- app/main.py: một FastAPI app, lifespan provider/DB, CORS/Origin/Host local, admission 4 trước đọc body, 20 request/phút/socket-peer/process, no-store/nosniff; docs/OpenAPI tắt.
+- app/api/analysis.py: JSON text/url/job, multipart image/QR, generic safe errors, bounded upload, persistence masked; audio/video 415. Canonical routing/lifecycle: text/ảnh → Assistant; job/hint → Job assess; có URL thêm Phishing. QR URL thuần → Phishing; lời nhập kèm ảnh vẫn giữ Assistant; OCR một lần và cùng budget.
+- app/services/phishing_pipeline.py: rules + local ML + TI → policy D-11 → Gemini evidence explanation tùy chọn; không fetch URL, không gửi raw URL/text sang Gemini để giải thích.
+- app/modules/phishing/{rules,features,ml,training,threats,qr}.py: validation/PSL, canonical host features, JSON inference, train/evaluate, official TI adapter, QR decoder.
+- app/services/ai_provider/provider.py: task analyze_job/analyze_scam/explain_evidence, pool key theo shared context.budget (tối đa 3 attempts gồm retry), SDK tools tắt, strict output; không âm thầm đổi mock.
+- app/database/{models,repository}.py và migrations/: metadata-only; không raw input/prompt/image/QR. SQLAlchemyAnalysisRepository(session_factory).save_analysis(case,signals,executions) là async một transaction.
+- frontend/web/src/components/PhishingDetails.tsx + ResultCard/apiResponse/types: ML chưa hiệu chuẩn, rule count, TI status và Gemini explanation; risk giữ nguyên từ backend.
 
-## Kiểm chứng thực tế
+Shared schemas/analysis.py và context không đổi; public schemas/http.py khai báo optional phishing_details dạng JSON. Module detector analyze(PreparedInput,AnalysisContext)->ModuleResult vẫn độc lập. HTTP ghép dùng response adapters của team, giữ hard OTP floor và lỗi từng module; Long cần review lại chính sách chung trước release. Job lỗi không làm mất evidence module khác; thiếu bằng chứng UNKNOWN/NEED_REVIEW, thiếu coverage nhưng có kết quả hữu ích PARTIAL. DB lỗi không giữ SAFE. API/D-11 ghi rõ Phishing khác shared D-06: verified TI MATCH → DANGEROUS/hard=false; medium+ hoặc hai low hoặc ML positive → SUSPICIOUS; còn lại UNKNOWN, không SAFE, score null.
 
-Môi trường: Python 3.12.6; `uv sync --frozen` theo backend/uv.lock của Long thành công trong backend/.venv. Không sửa pyproject/lockfile.
+## Benchmark đúng phạm vi
 
-Từ thư mục backend:
+Nguồn UCI PhiUSIIL 2024, CC BY 4.0, dataset 967; nhãn gốc 1=legitimate/0=phishing. CSV SHA-256 a236549cd369cd80bd478ff8e1779cbf44c58d5c3f79f7a51a1adbed7d06d1c6. LegitPhish chưa xác minh đủ nên không dùng. Giữ 234.663/235.795 URL; train 167.072, validation 33.634, test 33.957; không trùng registrable domain.
+
+| Method | Precision | Recall | F1 | p95 warm CPU |
+| --- | ---: | ---: | ---: | ---: |
+| Rule medium+ OR hai low | 100,00% | 0,78% | 1,55% | 0,117 ms |
+| ML hostname | 81,53% | 62,55% | 70,79% | 1,171 ms |
+| Hybrid ML OR rule | 81,53% | 62,55% | 70,79% | 1,220 ms |
+
+ML/Hybrid [[TN,FP],[FN,TP]] = [[18484,1920],[5076,8477]]. Threshold 0,395 chọn validation; model_id url-logistic-f20b60497b9747ff. Latency 1.000 mẫu local ấm, không HTTP/network/UI; Hybrid chưa gồm TI/Gemini, chưa cải thiện hơn ML. Test 29.770 domain chưa gặp nhưng đã dùng lại sau audit v1; không untouched lockbox hoặc benchmark nguồn độc lập. Không dùng F1 v1 ~99,48% vì acquisition bias. Host-only không phát hiện malicious path trên domain lành. Sáu QR test chứa 3 legit/3 phishing; model bỏ sót 2 phishing: giữ ca này để minh họa giới hạn, không chấm accuracy từ 6 mẫu.
+
+Pretrained URLBERT candidate chỉ đọc card/config/metadata tại fd962a5cd04e20ceed46aa8a6e31a2b40d4c8916, chưa tải/chạy: không có A/B quality claim. Chọn baseline sklearn nhẹ vì kiểm soát pipeline/artifact và thời gian tích hợp.
+
+## Bằng chứng chạy thực tế
+
+Python 3.12.6; sau merge uv lock và uv sync --frozen --all-extras --group dev thành công, 63 packages resolved/62 audited. Giữ FastAPI/uvicorn/python-multipart/HTTPX/Pillow và các extras của hai phía; training extra optional, inference không cần sklearn.
+
+Tại backend, opt-in PHISHING_TEST_DATABASE_URL từ root .env trong process, không in credential:
 
 ```powershell
-.venv/Scripts/python.exe -B -m pytest app/modules tests app/services/ai_provider/test_provider.py app/database/test_repository.py -q -p no:cacheprovider
+.venv/Scripts/python.exe -B -m pytest app/modules tests app/services/ai_provider/test_provider.py app/database/test_repository.py app/database/test_postgres.py -q -p no:cacheprovider
 ```
 
-**933 passed, 2 skipped, 67 subtests passed, 29.00s, exit 0.** Hai skip là optional QR chưa cài. Đây là suite offline, không chứng minh API/web/PostgreSQL/Gemini live.
+**1.458 passed, 132 subtests passed in 69.43s, exit 0** sau ghép origin/main@3b76723; có 9 PostgreSQL integration thật. Một warning Starlette về httpx TestClient, không có failure. Không bỏ assertion hoặc skip lỗi. QA custom thêm 6 regression cho unreadable Job image, lỗi Job + URL và typed OTP+URL trên ảnh/QR; lần focused của QA phát hiện 4 lệch status, Manager sửa semantics rồi full suite qua toàn bộ. Ruff 10 file ảnh hưởng và mypy 6 source files sau merge trước exit 0; lần ghép mới Ruff 6 file/mypy 5 source files sạch. Frontend npm test: 42/42; npm run build gồm tsc/vite exit 0 trên UI đã pull. Conflict mới được ghép bằng cách giữ text cho giải thích Job, cờ phishing_checked cho coverage và bằng chứng đa module trong ResultCard; giữ bộ kiến thức có nguồn của Khang, không thêm network.
 
-- QA độc lập: unittest N-01/N-02/N-03 **76/76 OK**, 8.087s, exit 0 (phishing19/provider42/repository15).
-- Ruff check và format check **9 source/test/env files** thay đổi: exit 0. Scoped mypy models/repository/text/migration env **4 files** thành công; provider mypy thành công riêng. Không tuyên bố strict typing toàn repo.
-- Reviewer read-only đã tìm và đóng một lỗi MEDIUM: hơn64 signals gây ValidationError. Kiểm lại 1/64/65/100 URLs và regression; không có HIGH/blocker còn mở trong scope. Đây không phải Gatekeeper PASS.
-- Smoke Job Scam + context Long + helper Nghĩa + masker TK thật chạy rule-only, không raw phone/AI calls.
-- Secret/merge-marker scan 108 publishable text files: không có credential hiện có trong .env hay marker; security suite có scanner TK. .env/CSV/models/tài liệu cá nhân được ignore. Không stage git add toàn bộ.
+Chrome thật sau restart bản cuối gồm cả origin/main@3b76723: ba tab POST 200; text yêu cầu OTP kèm URL → DANGEROUS, tuyển dụng thu phí → SUSPICIOUS, URL IP synthetic → SUSPICIOUS. Ca mixed xác minh đồng thời thấy Căn cứ cảnh báo, Bằng chứng và ML của Phishing trên UI mới. Status PARTIAL công khai dependency thiếu; không dùng mock làm bằng chứng AI live. URL có ML/TI trên UI; desktop 1440×1100 padding sidebar 256px, mobile emulation 390×844, không overflow. Không coi emulation là phone camera test. QR 6/6 decode trùng URL gốc → HTTP 200 → kiểm 6 case thật tồn tại DB, không gọi ngoài. Model predictions được kiểm lại offline riêng trong evidence. Hai lần probe mixed đầu báo lỗi do harness so sánh chữ thường với heading innerText được CSS viết hoa; đã sửa normalize case và giữ các assertion hiển thị, không đổi product để che lỗi.
 
-## Đồng bộ và việc cần team làm
+Gemini live sau merge: gemini-3-flash-preview, evidence synthetic chỉ code/message/source, 1 attempt, 11,766 s, explanation schema hợp lệ, risk SUSPICIOUS giữ nguyên khi bật/tắt AI. .env vẫn mock/explanations=false; smoke bật riêng trong process, không sửa cấu hình dev. Trước merge có explanation live 11,531 s và text/OCR component từng smoke live; không lấy các lần cũ thay cho OCR/Job/Assistant live sau merge. ASR là lịch sử, đã dừng và không dùng cho release.
 
-- Commit Foundation Nghĩa **547def7**; merge TK **d6dde0c**, merge Long **07bf587**. Conflict .gitignore đã giữ cả secret-ignore TK và ignore cá nhân/dataset Nghĩa. Nhóm tích hợp tiếp theo có title `feat(nghia): integrate provider and async persistence with shared contracts`; SHA lấy bằng git log.
-- **Long:** pull main; nối startup/config/provider singleton, registry/orchestrator/fusion và repository. Đọc status này, không cần nhận source/key/dataset qua chat. Cập nhật root/docs links cũ tới đường dẫn status mới khi sửa tài liệu chung.
-- **TK:** caller canonical `analyze_voice`, Pydantic extra=forbid thay wire dict theo Long. Provider đã đăng ký TASK_INSTRUCTIONS_VI; legacy voice_scam_transcript_analysis vẫn không được nhận. ASR has_speech và media live vẫn chưa có; không dùng semantic has_speech_content thay ASR flag.
-- **DB:** driver URL local dự kiến trong .env đã đổi sang asyncpg, giữ credentials chỉ local. Người dùng chỉ cho cấu hình, chưa tạo/chạy database; không migrate online. Cần PostgreSQL thật được team cấp trước nghiệm thu transaction.
-- **Model:** không tải/train model hoặc gọi reputation API. Nếu được duyệt tải sau này, vị trí local là D:/hackathon/docs-nghia/models.
-- Chưa deploy; chưa có kết luận Gatekeeper độc lập cho lần tích hợp này.
+Reviewer read-only không còn finding xác nhận mở trong phạm vi tích hợp sau sửa vision Windows, response schema, SAFE khi DB lỗi, Job failure, QR provenance và public text privacy. Probe riêng xác minh hard OTP vẫn DANGEROUS khi Job lỗi và overall PARTIAL. Xác minh trước đó request thứ 5 trả 503 không đọc body, cancellation trả đủ slot. Sanity canonical model 4host×5biến thể không đổi probability; không phải accuracy proof. Skills repo-file-lifecycle, hackathon-guarded-data, hackathon-test-evidence, hackathon-threat-check được đọc thủ công theo task; auto-trigger NOT VERIFIED.
+
+## Long / Nguyên Khang cần nhận
+
+1. Dùng entrypoint app.main:app và optional phishing_details; UI tương thích response cũ. Long review canonical api/analysis.py và D-11: Job dùng assess/catalog, Assistant đã nối, Phishing thêm theo URL; giữ shared context/budget và không fetch Job source trực tiếp. Khang test UX/ảnh/điện thoại và phân biệt prototype history/community/graph.
+2. Model JSON/dataset không push: train theo root README hoặc chuyển riêng trong team. Máy khác không có artifact sẽ nhận ML unavailable/PARTIAL, không giả success. Không chuyển key/DB URL qua chat.
+3. Root .env riêng: Gemini model/pool key, DATABASE_URL PostgreSQL+asyncpg, PHISHING_MODEL_PATH; Safe Browsing key còn thiếu. Hướng dẫn tạo key và lệnh chạy/benchmark ở root README.
+4. Safe Browsing là nguồn cảnh báo, không ground truth của benchmark; không seed local registry bằng test labels để tăng điểm. Root-only privacy giảm coverage. API outage giữ local result.
+5. Còn NOT TESTED/BLOCKED: TI live, camera thật, production/HTTPS/proxy/CORS/retention, model external/temporal validation, live Gemini OCR/Job/Assistant sau merge và nghiệm thu toàn sản phẩm. Visual/Redirect chưa có, không gọi OCR là visual phishing chuyên dụng.
+
+## Kiến thức / phản biện
+
+- Vì sao F1 giảm từ ~99,5% xuống 70,79%? Bỏ dấu vết cách thu thập dataset; số mới khó hơn, vẫn còn bias. Không có bằng chứng model chính xác ngoài đời tới mức đó.
+- Threat Intelligence có chấm model không? Không. Benchmark dùng nhãn dataset; TI tra cứu độc lập, NO_MATCH không là SAFE.
+- Gemini lỗi có dừng sản phẩm không? Rules/ML local tiếp tục, giữ risk và báo stage unavailable; Gemini không có quyền đổi risk.
+- Vì sao dùng chung với Long? Một schema/context/budget/DB/HTTP cho nhiều detector, tránh kết quả và transaction mâu thuẫn; code module độc lập được ghép tại HTTP và Long vẫn review chính sách tích hợp trước release.

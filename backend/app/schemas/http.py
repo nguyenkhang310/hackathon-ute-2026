@@ -3,7 +3,7 @@
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, model_validator
+from pydantic import Field, JsonValue, model_validator
 
 from app.modules.voice_scam.contracts import VoiceReport
 from app.schemas.analysis import (
@@ -64,6 +64,7 @@ class AnalysisResponse(ContractModel):
     module_statuses: list[ModuleExecution]
     limitations_vi: list[str]
     voice_assessment: VoiceReport | None = None
+    phishing_details: dict[str, JsonValue] | None = None
 
     @model_validator(mode="after")
     def validate_safe(self) -> Self:

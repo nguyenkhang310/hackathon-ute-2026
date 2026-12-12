@@ -6,6 +6,7 @@ import type { AnalyzeResponse, Evidence } from '../lib/types'
 import { scamCatalog, scamExplanation } from '../lib/scamExplanation'
 import ScamExplanation from './ScamExplanation'
 import I from './icons'
+import PhishingDetails from './PhishingDetails'
 
 interface Props {
   ref?: Ref<HTMLElement>
@@ -88,6 +89,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
   const reasons = r.reasons_vi.slice(0, 3)
   const explanation = scamExplanation(r.signals)
   const hasExplanation = explanation.findings.length > 0
+  const showEvidence = !hasExplanation || r.signals.some(s => s.module !== 'scam_assistant')
   const recs = r.recommendations_vi.slice(0, 3)
   const statuses = r.module_statuses.length
     ? r.module_statuses
@@ -140,7 +142,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         )}
 
         {hasExplanation && <ScamExplanation explanation={explanation} />}
-        {!hasExplanation && reasons.length > 0 && (
+        {showEvidence && reasons.length > 0 && (
           <Section title={warn ? 'Điểm đáng ngờ' : 'Nhận xét'}>
             <ul className="overflow-hidden rounded-[14px] border border-line bg-white">
               {reasons.map((x) => (
@@ -157,7 +159,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </Section>
         )}
 
-        {!hasExplanation && evidence.length > 0 && (
+        {showEvidence && evidence.length > 0 && (
           <Section title="Bằng chứng">
             <div className="space-y-2">
               {evidence.map((ev, i) =>
@@ -204,6 +206,8 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
             <span className="font-mono text-[16px] break-all text-ink">{r.entities.urls.join(', ')}</span>
           </div>
         )}
+
+        {r.phishing_details && <PhishingDetails details={r.phishing_details} />}
 
         {recs.length > 0 && (
           <Section title="Nên làm gì">

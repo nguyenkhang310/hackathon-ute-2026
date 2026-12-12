@@ -13,6 +13,7 @@ from PIL import Image, PngImagePlugin
 
 from app.main import MAX_BODY, create_app
 from app.schemas.analysis import ExtractionResult
+from app.services import phishing_pipeline as pipeline
 from app.services.ai_provider.provider import GeminiProvider
 from app.services.ai_provider.vision import image_bytes
 from app.services.context import AnalysisContext, AnalysisFailure
@@ -22,6 +23,28 @@ from app.services.preprocessing.privacy import mask_text
 from app.services.preprocessing.text import extract_entities
 
 OTP = "Ngân hàng yêu cầu gửi mã OTP cho tôi để xác minh tài khoản."
+
+
+@pytest.fixture(autouse=True)
+def offline_phishing(monkeypatch):
+    """Exercise real routing/rules while isolating model files and external services."""
+    monkeypatch.setenv("PHISHING_GEMINI_EXPLANATIONS", "false")
+    monkeypatch.setattr(
+        pipeline,
+        "predict_local",
+        lambda _: {
+            "status": "ok",
+            "probability_phishing": 0.05,
+            "threshold": 0.5,
+            "predicted_phishing": False,
+            "model_id": "synthetic-http-test",
+        },
+    )
+
+    async def not_configured(_):
+        return {"status": "NOT_CONFIGURED"}
+
+    monkeypatch.setattr(pipeline, "lookup_threat", not_configured)
 
 
 def png():
@@ -92,13 +115,78 @@ def test_provider_failure_keeps_rule_warnings_and_never_returns_safe(provider):
     assert plain["risk_level"] == "UNKNOWN" and plain["status"] == "NEED_REVIEW"
 
 
-def test_safe_requires_complete_and_no_missing_url_detector():
+def test_safe_requires_complete_and_url_routes_to_phishing_without_claiming_safe():
     with TestClient(create_app(provider=FakeProvider())) as client:
         plain = send(client, "Chiều nay mình hẹn nhau uống cà phê nhé.").json()
         url = send(client, "Đây là địa chỉ https://example.invalid/hello").json()
     assert plain["status"] == "ANALYZED" and plain["risk_level"] == "SAFE"
-    assert url["risk_level"] == "UNKNOWN" and url["status"] == "NEED_REVIEW"
-    assert any("Phishing" in limitation for limitation in url["limitations_vi"])
+    assert url["risk_level"] == "UNKNOWN" and url["status"] == "PARTIAL"
+    assert set(url["modules_run"]) == {"scam_assistant", "phishing"}
+    assert url["phishing_details"]["threat_intelligence"]["status"] == "NOT_CONFIGURED"
+
+
+def test_hard_scam_with_url_keeps_dangerous_without_positive_phishing_evidence():
+    provider = FakeProvider()
+    with TestClient(create_app(provider=provider)) as client:
+        response = send(client, OTP + " https://example.invalid/path?token=private-url-token")
+    data = response.json()
+    assert response.status_code == 200
+    assert data["risk_level"] == "DANGEROUS" and data["status"] == "PARTIAL"
+    assert set(data["modules_run"]) == {"scam_assistant", "phishing"}
+    assert any(signal["hard"] for signal in data["signals"])
+    assert data["risk_score"] is None
+    assert "private-url-token" not in response.text
+    assert "private-url-token" not in str(provider.contents)
+
+
+def test_image_url_runs_phishing_keeps_budget_and_masks_private_url():
+    class URLProvider(FakeProvider):
+        async def extract_image_text(self, file, context):
+            await super().extract_image_text(file, context)
+            return ExtractionResult(
+                text=OTP + " https://example.invalid/path?token=private-image-token",
+                complete=True,
+                analysis_mode="REAL",
+            )
+
+    provider = URLProvider()
+    with TestClient(create_app(provider=provider)) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            data={"input_type": "image"},
+            files={"file": ("message.png", png(), "image/png")},
+        )
+    data = response.json()
+    assert response.status_code == 200
+    assert set(data["modules_run"]) == {"scam_assistant", "phishing"}
+    assert data["risk_level"] == "DANGEROUS"
+    assert provider.contexts[0] is provider.contexts[1]
+    assert provider.contexts[0].budget.calls_used == 2
+    assert all(not path.exists() for path in provider.files)
+    assert all(context.validated_file is None for context in provider.contexts)
+    assert "private-image-token" not in response.text
+    assert "private-image-token" not in str(provider.contents)
+
+
+def test_unreadable_job_image_without_typed_context_returns_review_and_cleans_file():
+    provider = FakeProvider(complete=False)
+    with TestClient(create_app(provider=provider)) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            data={"input_type": "image", "module_hint": "job_scam"},
+            files={"file": ("message.png", png(), "image/png")},
+        )
+    result = response.json()
+    assert response.status_code == 200
+    assert result["risk_level"] == "UNKNOWN" and result["status"] == "NEED_REVIEW"
+    assert set(result["modules_run"]) == {"scam_assistant", "job_scam"}
+    assert result["signals"] == []
+    assert result["entities"]["urls"] == []
+    assert all(item["status"] == "PARTIAL" for item in result["module_statuses"])
+    assert provider.contents == []
+    assert provider.contexts[0].budget.calls_used == 1
+    assert provider.files and all(not path.exists() for path in provider.files)
+    assert all(context.validated_file is None for context in provider.contexts)
 
 
 @pytest.mark.parametrize("fail,complete", [(False, True), (True, True), (False, False)])
@@ -143,19 +231,30 @@ def test_invalid_input_never_echoes_payload(payload):
     assert OTP not in response.text and "/etc/passwd" not in response.text
 
 
-# "job" is now routed to Job Scam (tests/test_http_job.py).
-@pytest.mark.parametrize("kind", ["url", "video"])
-def test_unbound_modules_are_explicitly_unsupported(kind):
+def test_video_remains_explicitly_unsupported():
     with TestClient(create_app()) as client:
         response = client.post(
             "/api/v1/analyze",
             json={
-                "input_type": kind,
+                "input_type": "video",
                 "text": "Nội dung tuyển dụng.",
-                **({"url": "https://example.invalid"} if kind == "url" else {}),
             },
         )
     assert response.status_code == 415
+
+
+def test_valid_url_only_is_supported_without_provider_calls():
+    provider = FakeProvider()
+    with TestClient(create_app(provider=provider)) as client:
+        response = client.post(
+            "/api/v1/analyze", json={"input_type": "url", "url": "https://example.invalid"}
+        )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["modules_run"] == ["phishing"]
+    assert data["risk_level"] == "UNKNOWN" and data["risk_score"] is None
+    assert data["phishing_details"]["ml"]["predicted_phishing"] is False
+    assert not provider.contexts
 
 
 def test_malformed_json_origin_rate_limit_and_oversized_body():

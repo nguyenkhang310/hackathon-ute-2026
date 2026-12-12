@@ -28,10 +28,13 @@ export const SCREENS: ScreenConfig[] = [
     fieldLabel: 'Nội dung tuyển dụng',
     placeholder: 'Dán nội dung tuyển dụng tại đây…',
   },
-  { id: 'voice', nav: 'Giọng nói & video', kind: 'media', fieldLabel: 'Ghi âm hoặc video' },
 ]
 
-export const screenById = (id: ScreenId) => SCREENS.find((s) => s.id === id)!
+// Keep old history readable without advertising the discontinued module.
+const LEGACY_VOICE_SCREEN: ScreenConfig = {
+  id: 'voice', nav: 'Giọng nói (đã dừng)', kind: 'media', fieldLabel: 'Nội dung cũ',
+}
+export const screenById = (id: ScreenId) => id === 'voice' ? LEGACY_VOICE_SCREEN : SCREENS.find((s) => s.id === id)!
 
 export interface Draft {
   text: string
