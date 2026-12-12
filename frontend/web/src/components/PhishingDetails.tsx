@@ -44,17 +44,17 @@ export default function PhishingDetails({ details }: { details: Details }) {
   return <section className="mt-5" aria-label="Chi tiết kiểm tra liên kết">
     {!!details.url_findings?.length && <UrlFindings findings={details.url_findings} />}
     <div className="phishing-evidence-summary">
-      <div><span>Model ML chạy local</span><strong>{hasEstimate ? percent(ml.probability_phishing!) : 'Chưa có kết quả mô hình'}</strong><small>{hasEstimate ? 'Ước lượng chưa hiệu chuẩn' : 'Vẫn giữ bằng chứng từ quy tắc'}</small></div>
-      <div><span>Quy tắc</span><strong>{rules.status === 'unavailable' ? 'Chưa chạy được' : `${rules.signal_count} dấu hiệu`}</strong><small>{rules.status === 'partial' ? 'Chỉ kiểm tra được một phần' : 'Đối chiếu ngay trên URL'}</small></div>
-      <div><span>Nguồn cảnh báo</span><strong className={ti.status === 'MATCH' ? 'text-danger-ink' : ''}>{TI_LABEL[ti.status]}</strong><small>Không có trong danh sách ≠ an toàn</small></div>
+      <div><span>Quy tắc URL</span><strong>{rules.status === 'unavailable' ? 'Chưa kiểm tra' : `${rules.signal_count} dấu hiệu`}</strong></div>
+      <div><span>Mô hình local</span><strong>{!hasEstimate ? 'Chưa có kết quả mô hình' : ml.predicted_phishing ? 'Nghi phishing' : 'Chưa phát hiện'}</strong></div>
+      <div><span>Nguồn cảnh báo</span><strong className={ti.status === 'MATCH' ? 'text-danger-ink' : ''}>{TI_LABEL[ti.status]}</strong></div>
     </div>
-    {details.explanation_vi && <p className="mt-3 rounded-xl bg-info-bg px-4 py-3 text-[14px] leading-relaxed"><span className="font-medium text-navy">Giải thích: </span>{details.explanation_vi}</p>}
     <details className="model-details mt-3 rounded-[14px] border border-line bg-white" data-model-details>
       <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-[14px] font-medium text-ink">Chi tiết mô hình<I.ChevronDown className="chev size-3 text-muted transition-transform duration-300" /></summary>
       <div className="px-4 pb-4 text-[13px]">
+        {details.explanation_vi && <p className="mb-2 text-muted">{details.explanation_vi}</p>}
         <p className="text-muted">Ước lượng ML không phải điểm rủi ro cuối cùng. Khi có nhiều URL, hiển thị ước lượng cao nhất.</p>
         {ml.model_id && <p className="mt-2 break-all">Model: {ml.model_id}</p>}
-        {hasEstimate && ml.threshold !== null && <p className="mt-1">Ngưỡng phân loại: {percent(ml.threshold)} · {ml.predicted_phishing ? 'Nghi phishing' : 'Chưa phát hiện phishing'}</p>}
+        {hasEstimate && ml.threshold !== null && <p className="mt-1">Ước lượng chưa hiệu chuẩn {percent(ml.probability_phishing!)} · Ngưỡng phân loại {percent(ml.threshold)}</p>}
         {details.evaluation ? <Evaluation report={details.evaluation} /> : <p className="mt-3 text-muted">Chưa có benchmark khớp model đang chạy.</p>}
         <div className="mt-4 border-t border-line pt-3"><p className="font-medium">Nguồn và trạng thái</p><p className="mt-1 text-muted">{ti.provider ?? 'Chưa có nguồn'} · {TI_LABEL[ti.status]}</p>
           {ti.threat_types.length > 0 && <p>{ti.threat_types.join(', ')}</p>}

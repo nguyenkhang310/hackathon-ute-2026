@@ -25,6 +25,7 @@ type Phase = "idle" | "loading" | "result" | "error";
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function historyTitle(req: AnalyzeRequest) {
+  if (req.input_type === "job" && req.url) return new URL(req.url).hostname;
   if (req.url) return req.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
   if (req.text) return req.text.length > 110 ? `${req.text.slice(0, 110)}…` : req.text;
   return req.file?.name ?? "Nội dung";
@@ -59,6 +60,7 @@ export default function AnalysisScreen({
 
   const samples = SAMPLES.filter((s) => s.screen === config.id && config.id !== "voice");
   const busy = phase === "loading";
+  const jobUrl = config.id === "job" && draft.jobMode === "url";
 
   // Revoke object URLs no longer shown by the form or the result.
   useEffect(() => {
@@ -97,7 +99,7 @@ export default function AnalysisScreen({
   const focusPrimary = () => formRef.current?.querySelector<HTMLElement>("[data-primary]")?.focus();
 
   const canSubmit =
-    config.kind === "textImage"
+    jobUrl ? !!draft.url.trim() : config.kind === "textImage"
       ? !!draft.text.trim() || !!draft.file
       : config.kind === "link"
         ? draft.linkMode === "url"
@@ -150,6 +152,19 @@ export default function AnalysisScreen({
       fixtureId: draft.fixtureId,
       simulateFailure: draft.failOnce,
     };
+    if (jobUrl) {
+      try {
+        const pasted = draft.url.trim();
+        if (!/^https:\/\/\S+$/i.test(pasted)) throw new Error("invalid");
+        const url = new URL(pasted);
+        if (url.protocol !== "https:" || !url.hostname.includes(".") || url.username || url.password)
+          throw new Error("invalid");
+        return { ...common, input_type: "job", url: url.href };
+      } catch {
+        setFieldError("Dán một URL HTTPS dẫn thẳng tới bài tuyển dụng.");
+        return null;
+      }
+    }
     if (config.kind === "textImage") {
       const text = draft.text.trim();
       if (draft.file)
@@ -266,6 +281,7 @@ export default function AnalysisScreen({
           text: s.text ?? "",
           url: s.url ?? "",
           linkMode: s.linkMode ?? "url",
+          jobMode: config.id === "job" && s.url && !selected ? "url" : "content",
           file: selected,
           fixtureId: s.id,
           failOnce,
@@ -281,7 +297,7 @@ export default function AnalysisScreen({
         setLoadingSample(false);
       }
     },
-    [toast],
+    [config.id, toast],
   );
 
   return (
@@ -305,6 +321,14 @@ export default function AnalysisScreen({
         onLinkMode={(linkMode) => {
           setDraft((d) => ({ ...d, linkMode }));
           setFieldError(null);
+        }}
+        onJobMode={(jobMode) => {
+          const pasted = draft.text.trim();
+          const moveUrl = jobMode === "url" && !draft.url && /^https:\/\/\S+$/i.test(pasted);
+          setDraft(d => ({ ...d, jobMode, fixtureId: null, ...(moveUrl ? { url: pasted, text: "" } : {}) }));
+          setFieldError(null);
+          setResult(null);
+          setPhase("idle");
         }}
         onFile={handleFile}
         onRemoveFile={() => {
@@ -358,6 +382,13 @@ export default function AnalysisScreen({
           file={result.file}
           onReset={startOver}
           onEdit={editAgain}
+          onPasteJobContent={() => {
+            setDraft(d => ({ ...d, jobMode: "content" }));
+            setResult(null);
+            setPhase("idle");
+            setFieldError(null);
+            requestAnimationFrame(editAgain);
+          }}
           onCopy={copy}
           onViewImage={viewImage}
         />

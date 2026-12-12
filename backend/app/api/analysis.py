@@ -42,7 +42,7 @@ class TextRequest(BaseModel):
     def validate_content(self) -> Self:
         if self.module_hint == "voice_scam":
             raise ValueError("unsupported hint")
-        if self.input_type == "url":
+        if self.input_type == "url" or (self.input_type == "job" and self.url is not None):
             if self.url is None or not self.url.strip() or self.text is not None:
                 raise ValueError("url required")
             validate_url(self.url)
@@ -253,6 +253,7 @@ async def _finish(
     extraction: ExtractionResult | None = None,
     *,
     posting_note: str | None = None,
+    posting_method: Literal["HTML", "JSONLD", "GEMINI", "UNREADABLE"] | None = None,
 ) -> dict[str, Any]:
     result = await _analyze(prepared, context)
     if "scam_assistant" in result.get("modules_run", ()):
@@ -354,6 +355,12 @@ async def _finish(
             ]
             if result["risk_level"] == "UNKNOWN":
                 result["status"] = "NEED_REVIEW"
+    if isinstance(result.get("job_details"), dict):
+        result["job_details"]["read_method"] = posting_method or (
+            "IMAGE" if prepared.input_type == "image" else "CONTENT"
+        )
+        if posting_note:
+            result["job_details"]["read_note_vi"] = public_text(posting_note, context)
     for field in ("reasons_vi", "recommendations_vi", "limitations_vi"):
         result[field] = list(dict.fromkeys(public_text(v, context) for v in result[field]))
     await _persist(request, prepared, result)
@@ -366,15 +373,24 @@ async def _finish(
 async def _job_posting_link(
     request: Request, fields: TextRequest, context: AnalysisContext, url: str
 ) -> dict[str, Any]:
-    from app.modules.job_scam.posting_page import read_posting
+    from app.modules.job_scam.posting_page import (
+        GEMINI_FALLBACK_ERRORS,
+        is_job_text,
+        public_fallback_url,
+        read_posting,
+    )
     from app.modules.job_scam.sources import SourceFailure
 
-    context.analysis_mode = "RULES_ONLY"
-    context.provider = None  # Do not send text from the fetched site to Gemini.
+    method: Literal["HTML", "JSONLD", "GEMINI", "UNREADABLE"] = "UNREADABLE"
     try:
         page = await read_posting(url, context.budget.seconds_remaining())
         extracted = page.text
-        note = f"Đã đọc nội dung bài đăng công khai từ {page.host}."
+        method = "JSONLD" if page.structured else "HTML"
+        note = (
+            f"Đã đọc dữ liệu tuyển dụng có cấu trúc từ {page.host}."
+            if page.structured
+            else f"Đã đọc nội dung bài đăng công khai từ {page.host}."
+        )
         if page.truncated:
             note += " Chỉ kiểm tra 10.000 ký tự đầu."
     except SourceFailure as exc:
@@ -387,6 +403,34 @@ async def _job_posting_link(
             str(exc),
             "Chưa đọc được nội dung tuyển dụng từ link này. Hãy dán nội dung hoặc ảnh chụp.",
         )
+        reader = getattr(context.provider, "read_job_posting", None)
+        if (
+            fields.url is not None
+            and str(exc) in GEMINI_FALLBACK_ERRORS
+            and context.analysis_mode == "REAL"
+            and context.external_ai_allowed
+            and callable(reader)
+        ):
+            try:
+                safe_url = await public_fallback_url(url)
+                candidate = await reader(safe_url, context)
+                if not isinstance(candidate, str) or not is_job_text(candidate):
+                    raise AnalysisFailure("EXTRACTION_FAILED")
+                extracted = candidate[:10_000]
+                method = "GEMINI"
+                note = (
+                    "Gemini đã truy xuất đúng URL. Đối chiếu đoạn trích với bài gốc trước khi dùng."
+                )
+            except SourceFailure:
+                pass  # URL contains a query, is not a public posting link or failed DNS checks.
+            except AnalysisFailure as failure:
+                note = (
+                    "Gemini chưa sẵn sàng hoặc hết hạn mức. Hãy dán nội dung hoặc ảnh chụp."
+                    if failure.code in {"PROVIDER_UNAVAILABLE", "BUDGET_EXCEEDED"}
+                    else "Gemini chưa đọc được bài. Hãy dán nội dung hoặc ảnh chụp."
+                )
+    context.analysis_mode = "RULES_ONLY"
+    context.provider = None  # No second AI call for content analysis or URL explanation.
     return await _finish(
         request,
         PreparedInput(
@@ -403,11 +447,12 @@ async def _job_posting_link(
         ExtractionResult(
             text=extracted,
             complete=False,  # Extracted HTML does not verify all content or the sender.
-            analysis_mode="RULES_ONLY",
+            analysis_mode="REAL" if method == "GEMINI" else "RULES_ONLY",
             error_code=None if extracted else "EXTRACTION_FAILED",
             limitations_vi=[note],
         ),
         posting_note=note,
+        posting_method=method,
     )
 
 
@@ -574,7 +619,7 @@ async def analyze(request: Request) -> dict[str, Any]:
                     )
                 if fields.input_type == "url" and fields.module_hint not in {None, "phishing"}:
                     raise _failure(415, "UNSUPPORTED_MODALITY", "Gợi ý module không phù hợp URL.")
-                text = fields.url if fields.input_type == "url" else fields.text
+                text = fields.url if fields.url is not None else fields.text
                 entities = extract_entities(text or "")
                 prepared = PreparedInput(
                     input_type=fields.input_type,

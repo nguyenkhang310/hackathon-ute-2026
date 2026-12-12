@@ -8,6 +8,7 @@ import { jobHeadline } from '../lib/jobScore'
 import ScamExplanation from './ScamExplanation'
 import I from './icons'
 import PhishingDetails from './PhishingDetails'
+import JobDetails from './JobDetails'
 
 interface Props {
   ref?: Ref<HTMLElement>
@@ -17,6 +18,7 @@ interface Props {
   embedded?: boolean
   onReset?: () => void
   onEdit?: () => void
+  onPasteJobContent?: () => void
   onCopy: (text: string) => void
   onViewImage: (f: SelectedFile) => void
 }
@@ -78,8 +80,9 @@ function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
   return lines.join('\n')
 }
 
-export default function ResultCard({ ref, response: r, screen, file, embedded, onReset, onEdit, onCopy, onViewImage }: Props) {
+export default function ResultCard({ ref, response: r, screen, file, embedded, onReset, onEdit, onPasteJobContent, onCopy, onViewImage }: Props) {
   const job = jobHeadline(r)
+  const compactJob = screen.id === 'job' && !!r.job_details?.information_gap
   const tone = job?.tone ?? RISK[r.risk_level]
   const Icon = tone.icon
   const warn = r.risk_level === 'SUSPICIOUS' || r.risk_level === 'DANGEROUS'
@@ -102,9 +105,9 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
   const explanation = scamExplanation(r.signals)
   const hasExplanation = explanation.findings.length > 0
   const onlyPhishing = r.modules_run.length === 1 && r.modules_run[0] === 'phishing' && !!r.phishing_details
-  const showEvidence = !onlyPhishing && (!hasExplanation || r.signals.some(s => s.module !== 'scam_assistant'))
-  const visibleReasons = showEvidence ? reasons : r.status === 'PARTIAL' ? reasons.slice(-1) : []
-  const recs = r.recommendations_vi.slice(0, 3)
+  const showEvidence = !compactJob && !onlyPhishing && (!hasExplanation || r.signals.some(s => s.module !== 'scam_assistant'))
+  const visibleReasons = showEvidence ? reasons : !compactJob && !onlyPhishing && r.status === 'PARTIAL' ? reasons.slice(-1) : []
+  const recs = r.recommendations_vi.slice(0, onlyPhishing ? 1 : 3)
   const statuses = r.module_statuses.length
     ? r.module_statuses
     : r.modules_run.map((module) => ({ module, status: 'OK' as const, error_code: null }))
@@ -132,9 +135,12 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-medium text-muted">Kết quả{r.analysis_mode === 'MOCK' ? ' · Ví dụ có sẵn' : ''}</p>
           <h2 id={headingId} className={`text-[20px] leading-snug font-medium sm:text-[22px] ${tone.title}`}>
-            {job?.label ?? (r.receipt_assessment && r.risk_level === 'UNKNOWN' ? 'Chứng từ cần đối chiếu' : tone.label)}
+            {compactJob && r.risk_level === 'UNKNOWN'
+              ? r.job_details?.read_method === 'UNREADABLE' ? 'Chưa đọc được bài' : 'Cần xác minh nhà tuyển dụng'
+              : compactJob ? RISK[r.risk_level].label
+              : job?.label ?? (r.receipt_assessment && r.risk_level === 'UNKNOWN' ? 'Chứng từ cần đối chiếu' : tone.label)}
           </h2>
-          {job && <p className="text-[13px] text-muted">{job.note}</p>}
+          {job && !compactJob && <p className="text-[13px] text-muted">{job.note}</p>}
         </div>
         <button type="button" onClick={copy} className="btn btn-glass hidden sm:inline-flex">
           <I.DocOnDoc className="size-4" />
@@ -143,7 +149,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
       </div>
 
       <div className="px-2 pb-2 sm:px-3">
-        {r.status === 'PARTIAL' && (
+        {r.status === 'PARTIAL' && !compactJob && !onlyPhishing && (
           <p className="mt-3 flex items-center gap-2.5 rounded-2xl bg-warn-bg px-4 py-3 text-[15px] font-medium text-warn-ink">
             <I.ExclamationmarkTriangleFill className="size-4 shrink-0 text-amber" />
             Một phần nội dung chưa được kiểm tra.
@@ -237,7 +243,9 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </Section>
         )}
 
-        {screen.id === 'link' && r.entities.urls.length > 0 && (
+        {compactJob && <JobDetails response={r} onPaste={onPasteJobContent} />}
+
+        {screen.id === 'link' && !r.phishing_details?.url_findings?.length && r.entities.urls.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] bg-white px-4 py-3 border border-line">
             <I.Globe className="size-4 text-sky" />
             <span className="text-[15px] font-medium text-muted">Tên miền</span>
@@ -245,9 +253,14 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </div>
         )}
 
-        {r.phishing_details && <PhishingDetails details={r.phishing_details} />}
+        {r.phishing_details && (compactJob ? (
+          <details className="mt-4 rounded-[14px] border border-line bg-white p-4">
+            <summary className="cursor-pointer text-[16px] font-medium">Kiểm tra liên kết · {r.phishing_details.rules.signal_count} dấu hiệu từ rule</summary>
+            <PhishingDetails details={r.phishing_details} />
+          </details>
+        ) : <PhishingDetails details={r.phishing_details} />)}
 
-        {jobBasis.length > 0 && (
+        {!compactJob && jobBasis.length > 0 && (
           <Section title="Nguồn đối chiếu">
             <ul className="space-y-2 text-[15px]">
               {jobBasis.map(criterion => (
@@ -266,7 +279,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </Section>
         )}
 
-        {recs.length > 0 && (
+        {!compactJob && recs.length > 0 && (
           <Section title="Nên làm gì">
             <ol className={`grid gap-2 ${recs.length === 3 ? 'md:grid-cols-3' : recs.length === 2 ? 'md:grid-cols-2' : ''}`}>
               {recs.map((x, i) => (

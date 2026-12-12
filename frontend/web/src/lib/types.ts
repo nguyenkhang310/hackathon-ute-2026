@@ -124,11 +124,16 @@ export interface JobScorecard {
   band_vi: string;
   index_note_vi: string;
   headline_vi: string;
+  read_method?: "CONTENT" | "IMAGE" | "HTML" | "JSONLD" | "GEMINI" | "UNREADABLE";
+  read_note_vi?: string;
+  information_gap?: { missing_percent: number; fields: { label_vi: string; present: boolean }[] };
   criteria?: {
     code: string;
     label_vi: string;
     status: "HIT" | "CLEAR";
     evidence: string | null;
+    advice_vi?: string;
+    points?: number;
     basis: { title: string; url: string }[];
   }[];
 }

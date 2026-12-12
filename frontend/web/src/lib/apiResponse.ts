@@ -101,11 +101,19 @@ const jobDetails = z
     band_vi: z.string().max(80),
     index_note_vi: z.string().max(500),
     headline_vi: z.string().max(1000),
+    read_method: z.enum(["CONTENT", "IMAGE", "HTML", "JSONLD", "GEMINI", "UNREADABLE"]).optional(),
+    read_note_vi: z.string().max(500).optional(),
+    information_gap: z.object({
+      missing_percent: z.number().int().min(0).max(100),
+      fields: z.array(z.object({ label_vi: z.string().max(100), present: z.boolean() })).length(5),
+    }).optional().catch(undefined),
     criteria: z.array(z.object({
       code: z.string().max(100),
       label_vi: z.string().max(300),
       status: z.enum(["HIT", "CLEAR"]),
       evidence: z.string().max(320).nullable(),
+      advice_vi: z.string().max(600).optional(),
+      points: z.number().int().optional(),
       basis: z.array(z.object({
         title: z.string().max(350),
         url: z.string().url().startsWith("https://").max(2048),

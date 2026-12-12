@@ -3,6 +3,7 @@
 Rules-only (no provider configured), so no AI call is made. Synthetic text only.
 """
 
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -11,7 +12,9 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.modules.job_scam import posting_page
+from app.modules.job_scam.sources import SourceFailure
 from app.services import phishing_pipeline as pipeline
+from app.services.ai_provider.provider import JOB_URL_MODEL, GeminiProvider
 
 FEE = "Tuyển CTV đóng gói hàng tại nhà. Đóng 200.000đ phí giữ chỗ để được nhận việc ngay."
 NORMAL = (
@@ -218,6 +221,96 @@ def test_job_link_content_reaches_current_rules_and_sources(
         assert any("Công an tỉnh Vĩnh Long" in source["title"] for source in criterion["basis"])
     else:
         assert not body["signals"]
+
+
+COMPLETE_JOB = (
+    "Công ty: Nội thất Mẫu Việt\nVị trí: Nhân viên kho\n"
+    "Mô tả công việc: Kiểm đếm hàng và cập nhật tồn kho mỗi ca.\n"
+    "Địa điểm: 10 đường Mẫu, TP.HCM\nLương: 9-12 triệu/tháng\n"
+    "Gửi CV qua email nhansu@mauviet.invalid."
+)
+
+
+@pytest.mark.parametrize(
+    ("content", "missing", "risk"),
+    [
+        ("Tuyển gấp vài bạn, inbox nhé.", 100, "UNKNOWN"),
+        (COMPLETE_JOB, 0, "UNKNOWN"),
+        (COMPLETE_JOB + "\nỨng viên phải đóng 500k phí hồ sơ để nhận việc.", 0, "SUSPICIOUS"),
+    ],
+)
+def test_job_information_gap_does_not_override_evidence(
+    content: str, missing: int, risk: str
+) -> None:
+    status, body = analyze({"input_type": "job", "text": content})
+    assert status == 200 and body["risk_level"] == risk
+    assert body["risk_score"] is None
+    assert body["job_details"]["information_gap"]["missing_percent"] == missing
+    if risk == "SUSPICIOUS":
+        assert body["job_details"]["risk_index"] >= 60
+
+
+@pytest.mark.parametrize("retrieved", ["same", "wrong", "error"])
+def test_explicit_job_url_uses_one_gemini_fallback_and_requires_exact_retrieval(
+    monkeypatch: pytest.MonkeyPatch, retrieved: str
+) -> None:
+    from google.genai import types
+
+    url = "https://viec-lam.invalid/tin/1"
+    calls = []
+
+    async def blocked(_url: str, _seconds: float) -> posting_page.PostingPage:
+        raise SourceFailure("SOURCE_ACCESS_DENIED")
+
+    async def validate(value: str) -> str:
+        assert value == url
+        return value
+
+    async def generate(**kwargs: Any) -> types.GenerateContentResponse:
+        calls.append(kwargs)
+        assert kwargs["model"] == JOB_URL_MODEL and kwargs["contents"] == url
+        assert (
+            len(kwargs["config"].tools) == 1 and kwargs["config"].tools[0].url_context is not None
+        )
+        return types.GenerateContentResponse(
+            candidates=[
+                types.Candidate(
+                    finish_reason="STOP",
+                    content=types.Content(parts=[types.Part(text=COMPLETE_JOB)]),
+                    url_context_metadata=types.UrlContextMetadata(
+                        url_metadata=[
+                            types.UrlMetadata(
+                                retrieved_url="https://other.invalid/tin/1"
+                                if retrieved == "wrong"
+                                else url,
+                                url_retrieval_status="URL_RETRIEVAL_STATUS_ERROR"
+                                if retrieved == "error"
+                                else "URL_RETRIEVAL_STATUS_SUCCESS",
+                            )
+                        ]
+                    ),
+                )
+            ]
+        )
+
+    monkeypatch.setattr(posting_page, "read_posting", blocked)
+    monkeypatch.setattr(posting_page, "public_fallback_url", validate)
+    aio = SimpleNamespace(models=SimpleNamespace(generate_content=generate))
+    provider = GeminiProvider(
+        api_key="fixture-only",
+        model=JOB_URL_MODEL,
+        privacy_filter=lambda text: text,
+        client=SimpleNamespace(aio=aio),
+    )
+    with TestClient(create_app(provider=provider)) as client:
+        response = client.post("/api/v1/analyze", json={"input_type": "job", "url": url})
+    assert response.status_code == 200 and len(calls) == 1
+    body = response.json()
+    assert body["risk_level"] == "UNKNOWN"
+    assert body["job_details"]["read_method"] == ("GEMINI" if retrieved == "same" else "UNREADABLE")
+    assert body["job_details"]["information_gap"]["missing_percent"] == (
+        0 if retrieved == "same" else 100
+    )
 
 
 def test_clean_post_says_what_was_checked_and_flags_personal_email_as_advice_only() -> None:

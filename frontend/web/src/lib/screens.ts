@@ -26,7 +26,7 @@ export const SCREENS: ScreenConfig[] = [
     kind: 'textImage',
     textInputType: 'job',
     fieldLabel: 'Nội dung tuyển dụng',
-    placeholder: 'Dán link bài tuyển dụng hoặc nội dung tin…',
+    placeholder: 'Dán mô tả công việc, mức lương và cách ứng tuyển…',
   },
   { id: 'voice', nav: 'Giọng nói', kind: 'media', fieldLabel: 'Bản ghi WAV hoặc MP3' },
 ]
@@ -37,6 +37,7 @@ export interface Draft {
   text: string
   url: string
   linkMode: 'url' | 'qr'
+  jobMode?: 'content' | 'url'
   file: SelectedFile | null
   /** Known preview sample currently filled in; cleared on any edit. */
   fixtureId: string | null
@@ -44,4 +45,4 @@ export interface Draft {
   audioExternalAi?: boolean
 }
 
-export const EMPTY_DRAFT: Draft = { text: '', url: '', linkMode: 'url', file: null, fixtureId: null, failOnce: false, audioExternalAi: false }
+export const EMPTY_DRAFT: Draft = { text: '', url: '', linkMode: 'url', jobMode: 'content', file: null, fixtureId: null, failOnce: false, audioExternalAi: false }

@@ -48,10 +48,12 @@ không phải mô hình phát hiện ảnh biên lai giả. Xem cách chạy bot
 - `GET /api/v1/health`: liveness; không gọi Gemini, không trả secrets hoặc hứa DB đã ready.
 - `POST /api/v1/analyze`: entrypoint duy nhất; nhận JSON hoặc multipart tùy input, trả `AnalysisResponse` khi phân tích có kết quả/trạng thái nghiệp vụ.
 
-Với JSON `input_type=job`, `text` có thể là một link HTTPS duy nhất tới bài đăng công khai.
-Backend thử đọc HTML trước khi chạy Job Scam, rồi trả bằng chứng và `job_details` như khi dán chữ.
-`limitations_vi` ghi tên miền đã đọc hoặc lý do cần dán chữ/ảnh. Bài tải từ URL chạy rule,
-vẫn cần người dùng xác minh nhà tuyển dụng. Đọc [phạm vi và cách thử](../backend/app/modules/job_scam/README.md#dán-link-bài-tuyển-dụng-trên-web).
+Với JSON `input_type=job`, gửi `text` khi dán nội dung hoặc `url` khi dán link bài công khai.
+Backend thử đọc HTML/dữ liệu `JobPosting`. Nếu bài chưa đọc được, chế độ `url` có thể dùng Gemini
+URL Context một lần cho link HTTPS công khai đủ điều kiện khi server bật Gemini.
+Payload cũ gửi một link duy nhất bằng `text` vẫn thử đọc trực tiếp. Bài đọc qua URL được chấm
+rule local; `job_details.read_method` cho biết đường đọc. Xem
+[phạm vi và cách thử](../backend/app/modules/job_scam/README.md#dán-link-bài-tuyển-dụng-trên-web).
 - P0 chưa có upload endpoint riêng, public history, tải file hay đọc case bằng ID. `file_id` là handle nội bộ sau khi server kiểm file; client không tự truyền đường dẫn/handle.
 - UI công khai chưa cần account. Thêm history/private case sau này phải có auth + ownership, không dùng case ID khó đoán thay phân quyền.
 
@@ -70,8 +72,8 @@ vẫn cần người dùng xác minh nhà tuyển dụng. Đọc [phạm vi và 
 | Field | Quy tắc |
 | --- | --- |
 | input_type | JSON chỉ `text`, `url`, `job` |
-| text | Bắt buộc, không rỗng sau trim với text/job; tối đa TEXT_MAX_CHARS (mặc định 10000 ký tự) |
-| url | Bắt buộc với url, một chuỗi tối đa 2048 ký tự; chỉ phân tích http/https; không tự truy cập |
+| text | Bắt buộc với `input_type=text`; với `job` gửi đúng một trong `text` hoặc `url`. Text không rỗng, tối đa TEXT_MAX_CHARS (10.000 ký tự mặc định) |
+| url | Tối đa 2.048 ký tự. `input_type=url` phân tích HTTP/HTTPS. `input_type=job` chỉ thử đọc bài từ HTTPS công khai |
 | module_hint | null hoặc `phishing`, `scam_assistant`, `voice_scam`, `job_scam`; không vô hiệu hóa routing bắt buộc; không ép Voice chạy khi không có audio |
 | source | `web` hoặc `manual`, chỉ metadata, không cấp quyền |
 | language | `vi` |
@@ -332,6 +334,8 @@ muốn hiển thị đầy đủ cần đọc các field sau:
 | `wage` | Object phân tích lương hoặc `null` khi không có mức lương rõ ràng để quy đổi; `wage.explanation_vi` là dòng giải thích cần hiển thị nếu có |
 | `floors_vi` | Các sàn/trần đã áp dụng cho chỉ số, không phải luật nâng `risk_level` |
 | `verify_steps_vi`, `not_checked_vi` | Bước người dùng nên tự xác minh và những điều hệ thống chưa kiểm chứng |
+| `read_method`, `read_note_vi` | Trường HTTP bổ sung. Nguồn là `CONTENT\|IMAGE\|HTML\|JSONLD\|GEMINI\|UNREADABLE`, kèm ghi chú tùy chọn |
+| `information_gap` | `missing_percent` bằng 20 × số mục chưa thấy, cùng `fields[]` gồm `{label_vi, present}`. Kiểm tên đơn vị, mô tả công việc, địa điểm, lương, cách ứng tuyển. Chưa đọc được gì ngoài link thì 100%. Độc lập với `risk_index` và việc xác minh doanh nghiệp |
 
 Mỗi phần tử `criteria` có `code`, `group`, `label_vi`, `status: HIT|CLEAR`, `points`
 (điểm thực cộng/trừ), `max_points` (trọng số cấu hình), `detected_by[]`
