@@ -40,7 +40,27 @@ adversarial, replay; không có TTS).
   + head, không gồm tạo stress fixture. Báo cáo bằng evaluator chung, ngưỡng FPR ≤ 15% trên
   calibration/raw.
 
-## Chạy (từ root repo, profile Modal của Trung Khang)
+## Pipeline tự chạy (deploy + spawn, không phụ thuộc máy local)
+
+`modal run -d` chỉ giữ app sống: khi client local bị tắt, lời gọi nó đang chờ bị **hủy**
+(đã gặp thật ở `ap-ozzYpK9AIHonY4Sdqfxfrp`). Vì vậy deploy app rồi `spawn` controller:
+
+```powershell
+$env:VSASV_VOLUME_NAME = 'tk-vsasv'; $env:VSASV_HF_SECRET = 'huggingface-secret'
+$env:VSASV_PROTOCOL_DIR = 'D:\hackathon\docs-nghia\voice-data\protocol'  # ngoài repo
+modal deploy backend/app/modules/voice_scam/benchmarking/tamarillo/modal_app.py
+python backend/app/modules/voice_scam/benchmarking/tamarillo/launch.py <pilot-sha> <run-id> <spent-usd>
+python backend/app/modules/voice_scam/benchmarking/tamarillo/launch.py --status <call-id>
+modal app logs tk-tamarillo -f --timestamps
+modal volume get tk-vsasv /tamarillo/pipeline/<run-id>/progress.json -
+modal volume get tk-vsasv /tamarillo/artifacts/tamarillo-voice-deepfake-guard-base <thu-muc-local>
+```
+
+Chạy lại cùng `<run-id>` sẽ resume: stage đã xong được ghi trong `controller.json`, dữ liệu,
+feature cache, `head/last.pt`, artifact và scores đều tái sử dụng. Dừng khẩn:
+`launch.py --cancel <call-id>` rồi `modal app stop tk-tamarillo`.
+
+## Chạy từng phần (từ root repo, profile Modal của Trung Khang)
 
 ```powershell
 $env:VSASV_VOLUME_NAME = 'tk-vsasv'
