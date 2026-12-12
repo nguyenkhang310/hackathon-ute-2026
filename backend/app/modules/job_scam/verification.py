@@ -31,9 +31,8 @@ class CompanyReference(ContractModel):
     @model_validator(mode="after")
     def validate_reference(self) -> "CompanyReference":
         date.fromisoformat(self.checked_at)
-        if public_host(self.source_url) not in {
-            d for root in self.official_domains for d in (root, "www." + root)
-        }:
+        # The source page may live on a subdomain the company owns (tuyendung.<domain>).
+        if not _within(public_host(self.source_url), set(self.official_domains)):
             raise ValueError("Reference must cite the registered official domain")
         for item in self.careers_urls:
             public_host(item)
