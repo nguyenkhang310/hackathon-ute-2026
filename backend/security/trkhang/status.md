@@ -4,11 +4,34 @@ Chỉ **Trung Khang/agent của người này** cập nhật file. Task/acceptan
 
 | Task | Trạng thái | Bằng chứng / dependency / người nhận tích hợp |
 | --- | --- | --- |
+| TK-J01 | DOING | Nguồn + kiểm chứng Job Scam. Đợt 1: kiểm lại 2 nguồn FPT/Vietcombank (đúng), sửa 4 lỗi thật trong `verification.py`, thêm 17 test hồi quy. Chưa bổ sung nguồn mới (mục "TK-J01") |
+| TK-J02 | TODO | Privacy/entity (`local.py`) + kiểm tra ảnh (`image.py`). Probe nhanh `local.mask_text` với các mẫu từng làm lộ STK/CCCD ở `privacy.py`: không lộ, ổn định |
+| TK-J03 | TODO | Review dữ liệu và nghiệm thu cùng Long |
 | TK-01 | REVIEW | `files.py` + `privacy.py` (+ `RedactingFilter` cho log) xong; hardening bằng fuzz đã tìm và sửa 5 lỗi (mục Hardening). Chờ Long gọi trong L-02/L-04 |
 | TK-02 | **DỪNG** (2026-12-12) | Trung Khang quyết định bỏ Voice Scam khỏi sản phẩm (lý do và việc dọn ở mục "TK-02 đã dừng"). Đợt 1 đã xóa; đợt 2 chờ Nghĩa/Long gỡ tham chiếu |
 | TK-03 | PARTIAL | Có test cho SEC-01, 02, 06 (che log), 08, 10 (quét secret) ở mức helper. Test SEC-03/04 cũ gắn với Voice đã xóa; corpus `prompt_injection_cases.json` giữ lại cho module khác/LLM Gateway. SEC-05, 07, 09 và tích hợp API chờ L-02/L-04 |
 
 Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay trạng thái ghi branch/commit, lệnh và kết quả thực tế; không sửa status người khác.
+
+## TK-J01 — Nguồn và kiểm chứng doanh nghiệp/tin tuyển dụng
+
+- **Ngày / nhánh:** 2026-12-12 / `main` (theo quy ước mới trong AGENTS.md).
+- **Kiểm lại nguồn trong `references.json` (đọc trực tiếp trang chính thức, 2026-12-12):**
+  - FPT — `https://fpt.com/vi/co-hoi-nghe-nghiep` (HTTP 200) có link "Tìm việc làm tại FPT" tới `https://tuyendung.fpt.com.vn`. Đúng với danh mục. Trang không nêu tên miền email tuyển dụng, nên `email_domains` rỗng là đúng.
+  - Vietcombank — bài cảnh báo giả mạo tuyển dụng ngày 25/07/2024 (HTTP 200) ghi "Website tuyển dụng Vietcombank: https://tuyendung.vietcombank.com.vn" và "liên hệ với ứng viên ... thông qua email với tên miền duy nhất: vietcombank.com.vn ... Tất cả các tên miền khác đều là giả mạo". Đúng với danh mục.
+- **Lỗi thật đã sửa trong `verification.py`** (mỗi lỗi có test hồi quy; đã chạy test mới trên code cũ: đúng 4 test của 4 lỗi fail):
+
+| Lỗi | Hậu quả | Test |
+| --- | --- | --- |
+| Link ứng tuyển ở tên miền con của công ty (`jobs.<domain>`) bị coi là khác kênh chính thức | **Báo nhầm tin thật** thành `JOB_APPLICATION_DOMAIN_MISMATCH` | `test_official_subdomain_application_link_is_not_a_mismatch` |
+| Email ở tên miền con (`hr.<domain>`) bị coi là khác tên miền | **Báo nhầm tin thật** thành `JOB_CONTACT_DOMAIN_MISMATCH` | `test_official_email_domain_or_subdomain_is_not_a_mismatch` |
+| Một JobPosting có URL lỗi làm bỏ qua cả trang | Tin chính thức có thật không được tìm thấy | `test_malformed_posting_url_does_not_hide_valid_posting_on_same_page` |
+| JSON-LD `@type` dạng mảng (`["JobPosting", ...]`) không được đọc | Tin chính thức không được tìm thấy | `test_json_ld_type_list_is_read_as_job_posting` |
+
+- **Không nới lỏng phía chống giả mạo:** tên miền con chỉ khớp khi kết thúc bằng `.<domain đăng ký>`. Test giữ nguyên MISMATCH cho `employer.example.org.evil.example`, `xemployer.example.org`, `employer-example.org`, `employer.example.com`, `javascript:`.
+- **Lý do chấp nhận tên miền con:** chỉ chủ tên miền tạo được tên miền con, nên kẻ gian không giả được. Giới hạn: không kiểm việc giả mạo người gửi email (spoofing), vì đó là phần của mail server, ngoài phạm vi.
+- **Kiểm tra:** `uv run --frozen pytest app/modules/job_scam -q` → **174 passed** (trước: 157); toàn backend `uv run --frozen --all-extras pytest -q` → **757 passed, 26 subtests passed**, không skip; ruff/format/mypy `app/modules/job_scam` sạch. Long báo 797 tests + 67 subtests trên máy Long: chưa đối chiếu được chênh lệch.
+- **Chưa làm:** bổ sung nguồn chính thức mới (mỗi nguồn phải đọc được trang thật trên tên miền chính thức, có ngày); test với nguồn LIVE (mới chỉ MOCK transport).
 
 ## Cách chạy test (dùng `uv` và lock của Long)
 
