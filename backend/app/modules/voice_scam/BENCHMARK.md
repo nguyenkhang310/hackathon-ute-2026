@@ -214,6 +214,9 @@ validate/reselect cohort, không tự bỏ kiểm tra audio. Dùng Volume smoke 
 `e19fdd7e1b7a4f152b00e477954f9f32a46b4d92106f53fec00b15fb602c44c7`.
 Volume mới rỗng tái tạo đúng SHA-256 và 8 audio trong app `ap-KJA2ojJL3bY89k21Jzojiq`.
 Container CPU khác đọc dữ liệu đã commit và kiểm đủ 8 WAV trong app `ap-mkfP2FpxEMhTqRD4EJV1t2`.
+Sau khi thêm trường rate/duration, app `ap-Ffz1rRnDzdVUGcp87A15S8` tái tạo từ Volume rỗng
+và app `ap-QUPkZTanjgIBsYvbRUzeTc` kiểm lại đủ 8 mẫu. SHA-256 của định dạng manifest cập nhật:
+`c93a3bd7d377b63e6450447023eeb8b40e54bda33876ea6abed12fde0dccf35c`.
 Chạy verify sau smoke và dùng SHA-256 từ output smoke của bạn:
 
 ```powershell
@@ -298,6 +301,7 @@ $env:VSASV_VOLUME_NAME = '<volume-ca-nhan>'
 $env:VSASV_HF_SECRET = '<secret-ca-nhan>'
 modal run -d backend/app/modules/voice_scam/benchmarking/prepare_shared.py --mode protocol --target 8000
 modal run -d backend/app/modules/voice_scam/benchmarking/prepare_shared.py --mode pilot --target 8000
+New-Item -ItemType Directory -Force docs-nghia/voice-data/protocol | Out-Null
 modal volume get <volume-ca-nhan> /vsasv-shared-v1/dataset_manifest.jsonl docs-nghia/voice-data/protocol/dataset_manifest.jsonl
 modal volume get <volume-ca-nhan> /vsasv-shared-v1/dataset_info.json docs-nghia/voice-data/protocol/dataset_info.json
 ```
@@ -373,8 +377,12 @@ thư mục artifact bất biến và một writer. `volume.commit()` sau khi ho�
 
 ```powershell
 $artifact = '<duong-dan-artifact-tu-output>'
-modal volume get $env:VSASV_VOLUME_NAME "/$artifact" docs-nghia/voice-data/artifacts
+$localArtifacts = 'docs-nghia/voice-data/artifacts'
+New-Item -ItemType Directory -Force $localArtifacts | Out-Null
+modal volume get $env:VSASV_VOLUME_NAME "/$artifact" $localArtifacts
 ```
+
+Modal CLI đặt thư mục run theo tên cuối của `$artifact` bên trong `$localArtifacts`.
 
 Nếu Modal báo `AUTH_REQUIRED` hoặc `ACCESS_NOT_GRANTED`, kiểm tra Secret và quyền gated
 trên đúng profile. Nếu sai SHA-256, tải lại cặp protocol từ cùng một lần bàn giao.
@@ -411,3 +419,14 @@ EER, ROC-AUC, coverage từng lớp, latency p50/p95. Báo cáo đánh dấu fin
 Báo riêng VC/adversarial/replay so với bonafide, chung threshold; không suy TTS. CSV legacy
 vẫn được hỗ trợ. JSONL có pilot PROVISIONAL bị từ chối toàn bộ, không tự bỏ row để nâng điểm.
 Evaluator sẵn sàng không có nghĩa bốn model đã benchmark hoặc đạt chất lượng tiếng Việt.
+
+Baseline AASIST-L có thể xuất JSONL v2 trên Windows với optional Voice env và FFmpeg.
+Từ `backend/`, dùng thư mục `$audioRoot` chứa manifest và thư mục con `audio/` đúng hash:
+
+```powershell
+app/modules/voice_scam/.venv/Scripts/python.exe -B -m app.modules.voice_scam.benchmarking.score_manifest --manifest "$audioRoot/dataset_manifest.jsonl" --baseline-audio-root $audioRoot --output "$audioRoot/aasist-scores.jsonl"
+.venv/Scripts/python.exe -B -m app.modules.voice_scam.benchmarking.score_manifest --manifest "$audioRoot/dataset_manifest.jsonl" --scores "$audioRoot/aasist-scores.jsonl" --output "$audioRoot/aasist-report.json"
+```
+
+Đã chạy hai bước trên với các mẫu VSASV smoke và checkpoint AASIST-L thật. Raw, telephone
+và MP3 đều có coverage 2/2 ở pilot evaluation smoke. Cỡ mẫu này xác minh pipeline xuất điểm.
