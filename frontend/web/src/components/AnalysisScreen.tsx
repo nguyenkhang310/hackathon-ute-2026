@@ -46,6 +46,7 @@ export default function AnalysisScreen({
   const [result, setResult] = useState<{
     response: AnalyzeResponse;
     file: SelectedFile | null;
+    audioContentRequested: boolean;
   } | null>(null);
   const [failure, setFailure] = useState("Chưa thể kiểm tra lúc này.");
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -210,9 +211,9 @@ export default function AnalysisScreen({
     abortRef.current = ctrl;
     try {
       const response = await analysisClient.analyze(req, ctrl.signal);
-      setResult({ response, file: fileSnapshot });
+      setResult({ response, file: fileSnapshot, audioContentRequested: req.audio_processing === "external_ai" });
       setPhase("result");
-      setAnnounce(`Đã có kết quả: ${RISK[response.risk_level].label}.`);
+      setAnnounce(config.id === "voice" ? "Đã kiểm tra bản ghi." : `Đã có kết quả: ${RISK[response.risk_level].label}.`);
       if (settings.saveHistory)
         addHistory({ screen: config.id, title: historyTitle(req), response });
     } catch (e) {
@@ -303,6 +304,16 @@ export default function AnalysisScreen({
 
   return (
     <section hidden={!active} aria-label={config.nav} className="w-full min-w-0">
+      {config.id === "voice" && (
+        <div className="voice-intro mb-5 flex items-start gap-3 px-1">
+          <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-navy text-white">
+            <I.Waveform className="size-6" />
+          </span>
+          <div>
+            <h2 className="text-[23px] font-semibold tracking-tight text-navy">DeepVoice</h2>
+          </div>
+        </div>
+      )}
       <AnalysisForm
         config={config}
         draft={draft}
@@ -332,8 +343,9 @@ export default function AnalysisScreen({
           setPhase("idle");
         }}
         onFile={handleFile}
+        onAudioExternalAi={(audioExternalAi) => setDraft((d) => ({ ...d, audioExternalAi }))}
         onRemoveFile={() => {
-          setDraft((d) => ({ ...d, file: null, fixtureId: null }));
+          setDraft((d) => ({ ...d, file: null, fixtureId: null, audioExternalAi: false }));
           setFieldError(null);
           setAnnounce("Đã xóa tệp.");
         }}
@@ -343,13 +355,6 @@ export default function AnalysisScreen({
         onCancel={() => abortRef.current?.abort()}
         onPickSample={pickSample}
       />
-
-      {config.kind === "media" && <div className="mt-3 px-2 text-[13px] text-muted">
-        <p>Phân tích âm thanh thử nghiệm; chưa xác minh giọng thật/giả tiếng Việt.</p>
-        <label className="mt-2 flex cursor-pointer items-start gap-2"><input type="checkbox" className="mt-1" checked={!!draft.audioExternalAi} disabled={busy}
-          onChange={e => setDraft(d => ({ ...d, audioExternalAi: e.target.checked }))} />
-          Đồng ý gửi bản ghi tới Gemini để đọc lời nói và tìm dấu hiệu lừa đảo.</label>
-      </div>}
 
       <div aria-live="polite" className="sr-only">
         {announce}
@@ -381,6 +386,7 @@ export default function AnalysisScreen({
           response={result.response}
           screen={config}
           file={result.file}
+          audioContentRequested={result.audioContentRequested}
           onReset={startOver}
           onEdit={editAgain}
           onPasteJobContent={() => {
@@ -394,7 +400,7 @@ export default function AnalysisScreen({
           onViewImage={viewImage}
         />
       )}
-      {phase === "result" && result && <AgentSuggestion response={result.response} />}
+      {phase === "result" && result && config.id !== "voice" && <AgentSuggestion response={result.response} />}
     </section>
   );
 }

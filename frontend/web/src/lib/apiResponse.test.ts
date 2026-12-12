@@ -159,7 +159,7 @@ describe("Phishing presentation", () => {
 });
 
 describe("Job result without warning signals", () => {
-  it("shows one observation and verification step, with the index in details", () => {
+  it("lists the fields and checks actually recorded for a zero-index post", () => {
     const response = parseApiResponse({
       ...result(), status: "PARTIAL", category: "UNKNOWN", risk_level: "UNKNOWN",
       analysis_mode: "RULES_ONLY", signals: [], modules_run: ["job_scam"],
@@ -169,7 +169,14 @@ describe("Job result without warning signals", () => {
       job_details: {
         risk_index: 0, band: "LOW", band_vi: "Thấp",
         index_note_vi: "Không phải xác suất lừa đảo.", headline_vi: "Chỉ số rủi ro 0/100",
-        read_method: "CONTENT", criteria: [],
+        read_method: "CONTENT", criteria: [
+          { code: "FEE", label_vi: "Đòi phí", status: "CLEAR", evidence: null, points: 0, basis: [] },
+          { code: "TOPUP", label_vi: "Nạp tiền", status: "CLEAR", evidence: null, points: 0, basis: [] },
+          { code: "CREDENTIAL", label_vi: "Xin OTP", status: "CLEAR", evidence: null, points: 0, basis: [] },
+          { code: "IN_PERSON", label_vi: "Phỏng vấn trực tiếp", status: "HIT", evidence: "Phỏng vấn trực tiếp tại văn phòng", points: -5, basis: [] },
+          { code: "TAX_VERIFIED", label_vi: "Mã số thuế khớp", status: "HIT", evidence: "MST 0123456789: Công ty Mẫu (đang hoạt động)", points: -5, basis: [] },
+        ],
+        wage: { quote: "Lương 10 triệu/tháng", explanation_vi: "Lương 10 triệu/tháng: đã quy đổi để tham khảo." },
         information_gap: { missing_percent: 20, fields: [
           { label_vi: "Tên nhà tuyển dụng", present: true },
           { label_vi: "Mô tả công việc", present: true },
@@ -185,6 +192,17 @@ describe("Job result without warning signals", () => {
     expect(html).toContain("Chưa thấy dấu hiệu lừa đảo");
     expect(html).toContain("Chưa xác minh bài đăng và người tuyển");
     expect(html).toContain("trang tuyển dụng từ website chính thức");
+    expect(html).toContain("Thông tin trong bài tuyển dụng");
+    expect(html).toContain("Tên nhà tuyển dụng");
+    expect(html).toContain("Cách ứng tuyển");
+    expect(html).toContain("Chưa thấy");
+    expect(html).toContain("Yêu cầu đóng phí hoặc đặt cọc");
+    expect(html).toContain("Nạp tiền để làm nhiệm vụ");
+    expect(html).toContain("Tin nêu phỏng vấn trực tiếp tại văn phòng");
+    expect(html).toContain("Nguồn tra cứu: “MST 0123456789");
+    expect(html).toContain("Lương 10 triệu/tháng: đã quy đổi để tham khảo.");
+    expect(html).not.toContain("Yêu cầu chuyên môn hợp lý");
+    expect(html).not.toContain("Doanh nghiệp có website chính thức");
     expect(html).toContain("<summary");
     expect(html).toContain("0/100");
     expect(html).not.toContain("Rủi ro thấp");
@@ -416,8 +434,8 @@ describe("API boundary", () => {
     expect(() => parseApiResponse({ ...result(), signals: [], risk_level: "SAFE", voice_assessment: voice })).toThrow();
   });
   it.each([
-    [0.4, "SPOOF_LIKE", "Có dấu hiệu giọng tổng hợp"],
-    [-0.5, "BONAFIDE_LIKE", "Chưa thấy dấu hiệu giọng tổng hợp"],
+    [0.4, "SPOOF_LIKE", "Có dấu hiệu giả giọng"],
+    [-0.5, "BONAFIDE_LIKE", "Chưa thấy dấu hiệu giả giọng"],
   ] as const)("renders real Ishiki pilot observations without inventing probability: %s", (score, decision, message) => {
     const voice = {
       model: "Ishiki Compact", status: "SCORED_PILOT", authenticity: "UNKNOWN", vietnamese_validated: false,
@@ -455,6 +473,93 @@ describe("API boundary", () => {
     expect(body.get("audio_processing")).toBe(consent ?? "local_only");
     expect(body.get("module_hint")).toBe("voice_scam");
     expect(body.has("fixtureId")).toBe(false);
+  });
+  it.each([false, true])("keeps local Voice output compact and reports requested ASR failure: requested=%s", (requested) => {
+    const response = parseApiResponse({ ...result(), status: "NEED_REVIEW", risk_level: "UNKNOWN",
+      signals: [], modules_run: ["voice_scam"], reasons_vi: ["Internal acoustic diagnostic"],
+      recommendations_vi: ["Gọi lại qua số đã biết trước khi cung cấp OTP"],
+      limitations_vi: ["CPU debug information"],
+      voice_assessment: { model: "Ishiki Compact", status: "NEED_REVIEW", authenticity: "UNKNOWN", vietnamese_validated: false,
+        duration_seconds: 5, elapsed_seconds: 2, error_code: "MODEL_ENV_UNAVAILABLE",
+        limitations_vi: ["CPU debug information"] },
+    });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("voice"), file: null, audioContentRequested: requested,
+      onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Chưa thể kiểm tra giọng nói");
+    expect(html).toContain("Chi tiết kết quả");
+    for (const hidden of ["CPU debug information", "Internal acoustic diagnostic", "Nên làm gì", "OTP", "Chưa có bản chép lời",
+      "Thử nghiệm âm thanh", "Xem chi tiết", "MODEL_ENV_UNAVAILABLE"]) expect(html).not.toContain(hidden);
+    expect(html.includes("Chưa phân tích được lời nói")).toBe(requested);
+    expect(html).not.toMatch(/<details[^>]*\sopen(?:\s|=|>)/u);
+  });
+  it("shows completed Voice content warnings when the server withholds transcript", () => {
+    const response = parseApiResponse({ ...result(), modules_run: ["voice_scam", "scam_assistant"] });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("voice"), file: null, audioContentRequested: true,
+      onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Nội dung lời nói");
+    expect(html).toContain("Nguy cơ cao");
+    expect(html).toContain("Không gửi mã");
+    expect(html).not.toContain("Chưa phân tích được lời nói");
+    expect(html).not.toContain("Đọc lời nói đã nhận dạng");
+  });
+  it("keeps a bonafide-like acoustic result separate from a dangerous transcript", () => {
+    const response = parseApiResponse({ ...result(), transcript_masked_vi: "Gửi mã OTP cho tôi",
+      voice_assessment: {
+        model: "Ishiki Compact", status: "SCORED_PILOT", authenticity: "UNKNOWN", vietnamese_validated: false,
+        duration_seconds: 5, elapsed_seconds: 2, error_code: null, limitations_vi: [],
+        pilot_detection: { score: -0.5, threshold: -0.1677, decision: "BONAFIDE_LIKE", analyzed_seconds: 4.0375,
+          scope: "first_window_64600", calibration_scope: "pilot_development", manifest_sha256: "a".repeat(64) },
+      },
+    });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("voice"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Chưa thấy dấu hiệu giả giọng");
+    expect(html).toContain("Nội dung lời nói");
+    expect(html).toContain("Gửi mã OTP cho tôi");
+    expect(html).toContain("Nên làm gì");
+    expect(html).toContain("Không gửi mã");
+    expect(html).toContain("Nguy cơ cao");
+    expect(html).not.toContain("<details open");
+    expect(html).not.toMatch(/\d+(?:[.,]\d+)?%/);
+  });
+  it("keeps transcript warnings when the acoustic worker is unavailable", () => {
+    const response = parseApiResponse({ ...result(), status: "PARTIAL", transcript_masked_vi: "Gửi mã OTP",
+      voice_assessment: { model: "Ishiki Compact", status: "NEED_REVIEW", authenticity: "UNKNOWN", vietnamese_validated: false,
+        duration_seconds: 3, elapsed_seconds: 1, error_code: "MODEL_ENV_UNAVAILABLE", limitations_vi: [] },
+    });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("voice"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Chưa thể kiểm tra giọng nói");
+    expect(html).toContain("Nguy cơ cao");
+    expect(html).toContain("Gửi mã OTP");
+    expect(html).not.toContain("Có dấu hiệu giả giọng");
+  });
+  it.each([false, true])("shows explicit optional consent and honest loading feedback: busy=%s", (busy) => {
+    const noop = () => {};
+    const html = renderToStaticMarkup(createElement(AnalysisForm, {
+      config: screenById("voice"), draft: { ...EMPTY_DRAFT,
+        file: { file: new File(["test"], "voice.wav", { type: "audio/wav" }), url: "blob:test", duration: 5 } },
+      active: true, busy, loadingSample: false, canSubmit: true, fieldError: null,
+      samples: [], formRef: null, submitRef: null,
+      onText: noop, onUrl: noop, onLinkMode: noop, onJobMode: noop, onFile: noop,
+      onAudioExternalAi: noop, onRemoveFile: noop, onViewImage: noop, onClear: noop,
+      onSubmit: noop, onCancel: noop, onPickSample: noop,
+    }));
+    expect(html).toContain("Gửi bản ghi tới Gemini để phân tích nội dung");
+    expect(html).not.toMatch(/<input[^>]*type="checkbox"[^>]*\schecked/);
+    expect(html).toContain(`aria-busy="${busy}"`);
+    expect(html).not.toContain("Ví dụ");
+    if (busy) {
+      expect(html).toContain("Đang phân tích bản ghi");
+      expect(html).toContain("Hủy");
+      expect(html).not.toMatch(/\d+%/);
+    } else expect(html).toContain("Kiểm tra giọng nói");
   });
   it("maps evidence, severity, mode and contributors without inventing a score", () => {
     const parsed = parseApiResponse(result());

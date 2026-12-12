@@ -18,6 +18,15 @@ function png(w = 220, h = 120) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
 
+function wav(seconds = 3, rate = 16000) {
+  // synthetic tone, not a voice recording
+  const n = seconds * rate, b = Buffer.alloc(44 + n * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(8000 * Math.sin((2 * Math.PI * 220 * i) / rate)), 44 + i * 2);
+  return b;
+}
+
 const browser = await chromium.launch({ headless: !HEADED, slowMo: HEADED ? 250 : 0 });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] });
 const page = await ctx.newPage();
@@ -131,9 +140,21 @@ await test("Tuyển dụng: chế độ Dán link (tên miền không tồn tạ
   expect(/Dán nội dung|ảnh chụp|chưa đọc/i.test(t), "no guidance for unreadable link: " + t.slice(0, 160));
 });
 
-await test("Giọng nói: trang và đồng ý gửi Gemini hiển thị", async () => {
+await test("Giọng nói: chọn bản ghi, Gemini tắt mặc định, kết quả âm học hiển thị", async () => {
   await go("voice");
-  await page.getByText("Đồng ý gửi bản ghi tới Gemini").waitFor();
+  const view = active();
+  const consent = view.getByRole("checkbox", { name: /Gửi bản ghi tới Gemini/ });
+  expect(await consent.isDisabled(), "consent should stay disabled until a file is chosen");
+  await view.locator("input[type=file]").setInputFiles({ name: "tone.wav", mimeType: "audio/wav", buffer: wav() });
+  expect(!(await consent.isChecked()), "external AI must be off by default");
+  await view.getByRole("button", { name: "Kiểm tra giọng nói" }).click();
+  // Without the local model the card must say so honestly, never invent a model or score.
+  await view.locator(".voice-details").waitFor({ timeout: 60000 });
+  await view.getByText("Chi tiết kết quả").click();
+  const details = await view.locator(".voice-details").innerText();
+  await page.screenshot({ path: `${OUT}/voice-result.png` });
+  if (/Điểm thô/.test(details)) expect(/Ishiki Compact/.test(details), "scored result must name Ishiki Compact");
+  else expect(/Chưa chạy/.test(details) && !/AASIST-L/.test(details), "unscored result must not name a model: " + details);
 });
 
 await test("Lịch sử: tìm kiếm + mở chi tiết + đóng", async () => {

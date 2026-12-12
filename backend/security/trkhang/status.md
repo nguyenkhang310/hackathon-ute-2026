@@ -288,3 +288,20 @@ NK cần biết: các file trang này đã được TK sửa trong đợt này.
   dùng `pytest.importorskip`); ruff sạch; web vitest 88/88, build OK; Playwright: AI Defense 27/27,
   chức năng toàn app 27/27, bố cục 98 tổ hợp trang×kích thước 0 tràn/0 lỗi JS.
 - Chưa test: Gemini thật, ghi âm Voice thật, QR có mã thật (chỉ test ảnh không có QR).
+
+**Cập nhật 13/12 — tích hợp `origin/Long_fix` (d64fb4e) vào main (người dùng duyệt):**
+- Merge `--no-ff`, 25 file (Voice UI/benchmark, Job zero-index summary, demo scripts, DEMO_GUIDE,
+  PRESENTATION_OUTLINE); hai phía không chung file nào, không conflict. Giữ nguyên app/Expo trên main.
+- Sửa thêm trong đợt: `VoiceDetails` không hiện tên model mặc định ("AASIST-L") khi chưa chấm điểm
+  và báo lỗi phía máy chủ đúng nghĩa; Job nhận "làm tại …" là địa điểm (ca đối chứng trong
+  DEMO_GUIDE bị báo thiếu địa điểm); test UI Voice cập nhật theo nhãn đồng ý mới.
+- Bằng chứng: backend 2111 pass/8 skip; Ishiki benchmarking 80/80 (Modal 1.7.0 + Torch CPU,
+  môi trường tạm `uv run --with`); web 97/97 + build; extension 8/8; Playwright AI Defense 27/27,
+  chức năng 27/27, bố cục 0 tràn/0 lỗi JS, app 12/12.
+- Suy luận thật (artifact `docs-nghia/` verify-files PASS, venv worker torch CPU, HTTP local_only,
+  VOICE_MODEL_ID=ishiki-deepfake-0.5-compact): bonafide_01 −1,106 BONAFIDE_LIKE; voice_conversion_01
+  2,159 SPOOF_LIKE; scenarios/bao_tai_nan 1,785 SPOOF_LIKE; bonafide_02 0,261 SPOOF_LIKE (false positive
+  đã biết, giữ ngưỡng −0,1677). Đều 200/REAL/Ishiki Compact/SCORED_PILOT, authenticity UNKNOWN.
+  Im lặng → SILENT_OR_TOO_QUIET; bytes giả → 415; xin external_ai khi server chưa cho phép → chỉ âm học.
+  Một lượt Gemini ASR (mẫu TTS tự tạo) → SUSPICIOUS + SA_FAMILY_EMERGENCY, scam_assistant PARTIAL.
+- Chưa test: OCR Gemini, Safe Browsing live, Telegram, PostgreSQL (session setup khác đang làm), Expo máy thật.

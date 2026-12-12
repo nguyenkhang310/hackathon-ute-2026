@@ -410,7 +410,7 @@ def _information_gap(
             label_vi="Địa điểm làm việc",
             present=bool(
                 re.search(
-                    r"\b(?:dia diem|dia chi|lam viec tai|duong|khu cong nghiep)"
+                    r"\b(?:dia diem|dia chi|lam (?:viec )?tai|duong|khu cong nghiep)"
                     r"\s*[:–-]?\s*[^\n.!?]{5,}"
                     r"|\blam viec (?:tu xa|tai nha)\b",
                     view,

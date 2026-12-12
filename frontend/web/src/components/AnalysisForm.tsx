@@ -23,6 +23,7 @@ interface Props {
   onLinkMode: (m: Draft["linkMode"]) => void;
   onJobMode: (m: "content" | "url") => void;
   onFile: (f: File) => void;
+  onAudioExternalAi?: (enabled: boolean) => void;
   onRemoveFile: () => void;
   onViewImage: () => void;
   onClear: () => void;
@@ -127,6 +128,7 @@ export default function AnalysisForm(p: Props) {
   const filePreview = (kind: "image" | "media") =>
     draft.file && (
       <FilePreview
+        key={draft.file.url}
         kind={kind}
         selected={draft.file}
         busy={busy}
@@ -211,9 +213,19 @@ export default function AnalysisForm(p: Props) {
       );
   } else {
     body = draft.file ? (
-      <div className="rounded-[14px] bg-canvas p-2.5">{filePreview("media")}</div>
+      <div className="voice-selected rounded-[16px] bg-canvas p-4 sm:p-5">{filePreview("media")}</div>
     ) : (
-      dropzone("Chọn bản ghi giọng nói", "WAV, MP3 · 2–60 giây · tối đa 10 MB", I.Waveform)
+      <button type="button" data-primary onClick={openPicker} disabled={busy} {...errorProps}
+        className="voice-dropzone group flex w-full flex-col items-center rounded-[16px] border border-dashed border-navy/25 bg-canvas px-4 py-9 text-center transition-colors hover:border-navy/50 hover:bg-info-bg disabled:opacity-60 sm:py-11">
+        <span className="voice-wave mb-5" aria-hidden="true">
+          {[16, 28, 44, 24, 52, 36, 60, 40, 26, 48, 32, 18, 30].map((height, i) => (
+            <span key={i} style={{ height }} />
+          ))}
+        </span>
+        <span className="text-[18px] font-medium text-navy">Chọn bản ghi âm</span>
+        <span className="mt-1 text-[14px] text-muted">hoặc kéo thả tệp vào đây</span>
+        <span className="mt-4 text-[13px] text-muted">WAV, MP3 · 2–60 giây · tối đa 10 MB</span>
+      </button>
     );
   }
 
@@ -222,7 +234,8 @@ export default function AnalysisForm(p: Props) {
       <div
         ref={p.formRef}
         {...dnd}
-        className="composer card relative p-2 sm:p-3"
+        aria-busy={busy}
+        className={`composer card relative p-2 sm:p-3 ${media ? "voice-composer" : ""}`}
       >
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 pt-1 pl-3">
           {config.id === "job" ? (
@@ -248,13 +261,13 @@ export default function AnalysisForm(p: Props) {
               {config.fieldLabel}
             </label>
           ) : (
-            <p className="text-[16px] font-medium text-subtle">{config.fieldLabel}</p>
+            <p className="text-[15px] font-medium text-subtle">{media ? "Bản ghi của bạn" : config.fieldLabel}</p>
           )}
-          <SamplePopover
+          {p.samples.length > 0 && <SamplePopover
             samples={p.samples}
             disabled={busy || p.loadingSample}
             onPick={p.onPickSample}
-          />
+          />}
         </div>
 
         {body}
@@ -269,6 +282,24 @@ export default function AnalysisForm(p: Props) {
             <I.ExclamationmarkTriangleFill className="size-4 shrink-0" />
             {p.fieldError}
           </p>
+        )}
+
+        {media && (
+          <label className="mx-1 mt-4 flex min-h-12 cursor-pointer items-center gap-3 rounded-[14px] border border-line px-4 py-3 has-checked:border-navy/30 has-checked:bg-info-bg">
+            <input type="checkbox" checked={!!draft.audioExternalAi} disabled={busy || !draft.file}
+              onChange={(e) => p.onAudioExternalAi?.(e.target.checked)}
+              className="size-4 shrink-0 accent-navy" />
+            <span className="text-[14px] font-medium text-ink">Gửi bản ghi tới Gemini để phân tích nội dung</span>
+          </label>
+        )}
+
+        {media && busy && (
+          <div role="status" className="voice-processing mx-1 mt-4 flex items-center gap-3 rounded-[14px] bg-info-bg px-4 py-3">
+            <span className="voice-wave voice-wave-processing" aria-hidden="true">
+              {[12, 22, 16, 28, 18].map((height, i) => <span key={i} style={{ height, animationDelay: `${i * 100}ms` }} />)}
+            </span>
+            <p className="text-[14px] font-medium text-navy">Đang phân tích bản ghi</p>
+          </div>
         )}
 
         <div className="mt-2 flex flex-col gap-3 px-1 pb-0.5 sm:flex-row sm:items-center sm:justify-between">
@@ -340,7 +371,7 @@ export default function AnalysisForm(p: Props) {
                 </>
               ) : (
                 <>
-                  Kiểm tra
+                  {media ? "Kiểm tra giọng nói" : "Kiểm tra"}
                   <I.ArrowRight className="size-4" />
                 </>
               )}

@@ -128,6 +128,7 @@ export interface JobScorecard {
   read_method?: "CONTENT" | "IMAGE" | "HTML" | "JSONLD" | "GEMINI" | "UNREADABLE";
   read_note_vi?: string;
   information_gap?: { missing_percent: number; fields: { label_vi: string; present: boolean }[] };
+  wage?: { quote: string; explanation_vi: string } | null;
   criteria?: {
     code: string;
     label_vi: string;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseApiResponse } from "./apiResponse";
-import { clearJobObservation, jobHeadline } from "./jobScore";
+import { clearJobFindings, clearJobObservation, jobHeadline } from "./jobScore";
 
 const card = (over: Record<string, unknown> = {}) => ({
   version: "job-criteria-2026-12-12",
@@ -33,12 +33,30 @@ const response = (job_details: unknown, risk_level = "UNKNOWN") => ({
 
 describe("Job scorecard header", () => {
   it("does not call an unverified zero-index post low risk", () => {
-    const parsed = parseApiResponse(response(card({ risk_index: 0, read_method: "CONTENT" })));
+    const parsed = parseApiResponse(response(card({ risk_index: 0, read_method: "CONTENT",
+      information_gap: { missing_percent: 80, fields: [
+        { label_vi: "Tên nhà tuyển dụng", present: true },
+        { label_vi: "Mô tả công việc", present: false },
+        { label_vi: "Địa điểm làm việc", present: false },
+        { label_vi: "Mức lương", present: false },
+        { label_vi: "Cách ứng tuyển", present: false },
+      ] },
+      criteria: ["FEE", "TOPUP", "CREDENTIAL"].map(code => ({
+        code, label_vi: code, status: "CLEAR", evidence: null, basis: [],
+      })),
+    })));
     expect(clearJobObservation(parsed)).toBe(true);
     expect(jobHeadline(parsed)).toBeNull();
+    expect(clearJobFindings(parsed).present).toEqual(["Tên nhà tuyển dụng"]);
+    expect(clearJobFindings(parsed).missing).toContain("Cách ứng tuyển");
+    expect(clearJobFindings(parsed).notSeen).toContain("Yêu cầu đóng phí hoặc đặt cọc");
     expect(clearJobObservation({ ...parsed, risk_level: "SUSPICIOUS" })).toBe(false);
     expect(jobHeadline({ ...parsed, risk_level: "SUSPICIOUS" })).toBeNull();
     expect(clearJobObservation({ ...parsed, job_details: { ...parsed.job_details!, read_method: "UNREADABLE" } })).toBe(false);
+    expect(clearJobObservation({ ...parsed, job_details: { ...parsed.job_details!, criteria: [
+      ...parsed.job_details!.criteria!,
+      { code: "WAGE", label_vi: "Lương bất thường", status: "HIT", points: 5, evidence: "Lương rất cao", basis: [] },
+    ] } })).toBe(false);
   });
 
   it("replaces 'Chưa đủ dữ liệu' with the criteria index for a clean post", () => {

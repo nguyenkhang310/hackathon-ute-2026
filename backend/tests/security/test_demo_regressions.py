@@ -168,3 +168,17 @@ def test_unreadable_qr_says_so_in_the_main_reason():
     assert response.status_code == 200 and data["risk_level"] == "UNKNOWN"
     assert data["reasons_vi"] == ["Không đọc được mã QR trong ảnh."]
     assert "mã QR" in data["recommendations_vi"][0]
+
+
+def test_job_control_post_counts_lam_tai_as_a_location():
+    # DEMO_GUIDE control case: "làm tại văn phòng" must not be reported as a missing location.
+    text = (
+        "Công ty tuyển thực tập sinh Python, làm tại văn phòng TP.HCM, lương theo thỏa thuận. "
+        "Ứng viên không đóng bất kỳ khoản phí nào."
+    )
+    with TestClient(create_app(rate_limit=1000)) as client:
+        data = client.post("/api/v1/analyze", json={"input_type": "job", "text": text}).json()
+    fields = {f["label_vi"]: f["present"] for f in data["job_details"]["information_gap"]["fields"]}
+    assert fields["Địa điểm làm việc"] is True
+    assert "địa điểm làm việc" not in data["reasons_vi"][0].split("chưa thấy", 1)[-1]
+    assert data["signals"] == []

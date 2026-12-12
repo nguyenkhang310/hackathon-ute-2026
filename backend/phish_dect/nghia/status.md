@@ -487,3 +487,133 @@ Còn NOT TESTED: phone camera thật, Safe Browsing live MATCH qua adapter, exte
 - **Quét QR và chữ giống nhau xử lý ra sao?** QR giải mã local lấy URL rồi dùng cùng pipeline, không cần Gemini OCR. Unicode có heuristic hữu hạn mixed-script/confusable; chưa bắt mọi kiểu giả chữ hay xác nhận brand impersonation.
 
 Skills thực đọc thủ công theo task: `repo-file-lifecycle`, `frontend-design`, `hackathon-guarded-data`, `hackathon-test-evidence`, `hackathon-threat-check`; nội dung được áp dụng theo write-set. Auto-trigger NOT VERIFIED. Danh sách agent thực tế và phân biệt CUSTOM/BUILT-IN ở HANDOFF cá nhân; không chỉnh TOML/skill runtime trong đợt này.
+
+## Bàn giao DeepVoice UI — 13/12/2026, nhánh long_fix
+
+Theo yêu cầu mới của Nghĩa: hoàn thiện màn upload DeepVoice trước, giữ pipeline Modal
+detached đang chạy; **chỉ push long_fix, không push main**. Đã merge origin/long_fix
+bằng f327a6f và giữ thay đổi Job của Long. Đợt này không sửa backend runtime/dependency.
+
+- Write-set UI: `AnalysisScreen.tsx`, `AnalysisForm.tsx`, `ResultCard.tsx`,
+  `VoiceDetails.tsx`, `index.css`, `apiResponse.test.ts` trong `frontend/web/src/`.
+  Tái sử dụng audio preview và client API; thêm dropzone, waveform animation, loading/Hủy,
+  Gemini consent tắt mặc định và bỏ consent khi đổi/xóa tệp. Âm thanh và nội dung lời nói
+  tách riêng; điểm thô/ngưỡng nằm trong chi tiết thu gọn, không trình bày thành xác suất.
+- Tài liệu runtime và demo: `backend/app/modules/voice_scam/README.md`.
+  Hướng dẫn cá nhân ở `GUIDE.md` được ignore. Giữ nguyên thay đổi chưa commit của
+  `docs/PRESENTATION_OUTLINE.md` và dữ liệu riêng của nkhang.
+- `npm test -- --run`: **94 tests / 5 files passed**. `npm run build`: TypeScript + Vite
+  thành công; còn cảnh báo bundle trên 500 kB. Không chạy lại toàn backend do không sửa
+  backend runtime. Không nhận số backend cũ làm bằng chứng mới.
+- Browser Chromium thật qua API loopback: bonafide_01 và voice_conversion_01 trả
+  HTTP 200 / REAL / Ishiki Compact / SCORED_PILOT, lần lượt BONAFIDE_LIKE và SPOOF_LIKE,
+  khoảng 3 giây mỗi lượt. Đã kiểm loading/Hủy hiện đúng, file sai bị chặn, mặc định không
+  external AI, consent reset, chi tiết đóng sẵn, mobile 390 × 844 không tràn, không lỗi JS.
+  Ca opt-in chặn network có chủ đích; **Gemini ASR live NOT_TESTED trong đợt UI**.
+- Sáu audio có nhãn và SHA-256 đã kiểm ở `docs-nghia/voice-data/demo/`, không commit.
+  Lấy theo sample ID trong pilot evaluation development, không lọc theo điểm; dùng
+  demo tích hợp, không coi là accuracy độc lập hoặc final test. Máy mới không có audio
+  chỉ nhờ pull source. Bản local vẫn dùng head pilot H100, không giả nhận checkpoint full.
+  Bốn file còn lại đã qua HTTP thật, đều 200/REAL/SCORED_PILOT; model báo nhầm
+  `bonafide_02.wav` thành SPOOF_LIKE, giữ nguyên mẫu/kết quả để giải thích false positive.
+- Modal: batch H100 32, checkpoint/Volume commit mỗi 1.024 dòng đã có trong a5cf709;
+  giữ controller `ap-kpDFzGKwBfcsT7J4X72las`. Lúc 02:14 giờ VN, ba worker còn
+  PREPARE_DATA, tổng 48.374/65.000 đầu vào (50k gốc + 15k stress), chưa có full_report.
+  Nhãn controller PARALLEL_CPU_AND_H100 không phải bằng chứng GPU đã được cấp.
+- Skills đọc thủ công và áp dụng: `ui-ux-pro-max`, `frontend-design`,
+  `repo-file-lifecycle`, `modal-run-lifecycle`. Không spawn thêm agent trong đợt này.
+
+Demo: mở `http://127.0.0.1:5173/#/voice`, chọn WAV/MP3 2–60 giây, nghe lại rồi kiểm tra;
+mở chi tiết để xem score/ngưỡng. Detector tìm dấu hiệu tổng hợp, không cần giọng mẫu
+đăng ký và không xác thực danh tính. Muốn tạo clone của thành viên cần bản ghi do chính
+người đó cung cấp/đồng ý; đợt này chưa tạo clone hoặc cài thêm TTS.
+
+### Cập nhật giao diện DeepVoice và outline — 13/12/2026
+
+- Rút gọn màn Voice: bỏ phụ đề, badge Thử nghiệm, footer cũ; dùng “giả giọng”.
+  Kết quả chính nằm trong một thẻ; mục **Chi tiết kết quả** đóng sẵn, chỉ giữ model,
+  phạm vi, điểm/ngưỡng và giới hạn cần hiểu. Không đổ log CPU/thời gian xử lý lên UI.
+- Checkbox ghi rõ **Gửi bản ghi tới Gemini để phân tích nội dung**, tắt mặc định.
+  Không hiện khuyến nghị nội dung hoặc khối transcript trống khi chỉ kiểm âm thanh.
+  Nếu đã yêu cầu ASR nhưng không nhận được lời nói, báo ngắn gọn và giữ kết quả âm học.
+- `docs/PRESENTATION_OUTLINE.md`: giữ các chỉnh sửa outline đang có, bổ sung kịch bản
+  video quay màn hình theo UI mới; benchmark Ishiki vẫn là pilot (F1 85,40%,
+  AUC 0,9319, VC recall 99,29%, FPR 14,50%). Không tự thêm kết quả full 50k.
+- Kiểm chứng mới: `npm test -- --run` **96/96**, `npm run build` exit 0
+  (còn cảnh báo bundle >500 kB); `git diff --check` đạt. Chromium upload thật hai mẫu
+  `bonafide_01.wav` và `voice_conversion_01.wav` đều HTTP 200/REAL/SCORED_PILOT,
+  lần lượt BONAFIDE_LIKE và SPOOF_LIKE. Kiểm mở/đóng chi tiết, không khuyến nghị mặc định,
+  màn 390 px không tràn; ca bonafide không có lỗi JavaScript. Gemini ASR live chưa test lại.
+- Skills đọc thủ công: `frontend-design`, `ui-ux-pro-max` (tra UX progressive disclosure),
+  `repo-file-lifecycle`. Chỉ sửa file hiện có, không thêm dependency hoặc chạy lại training.
+  Push đợt này vào remote **Long_fix**, không main; không stage audio/model/dữ liệu nkhang.
+
+### Bàn giao demo portable cho máy Trung Khang — 13/12/2026
+
+- Source mới: `backend/demo_bundle.py` (stdlib; build ZIP theo allowlist, manifest
+  SHA-256 từng file, kiểm hash deployment/audio, verify ZIP và file đã giải nén).
+  Không đọc `.env`, không gói profile/cache/DB, không copy venv hoặc node_modules.
+  `.env.example` phải để trống key/mật khẩu trước khi dùng làm mẫu đóng gói.
+- `docs/DEMO_GUIDE.md`: cài Windows, cấu hình riêng, đường dẫn artifact, kịch bản demo
+  các chức năng trong PRESENTATION_OUTLINE, extension Load unpacked, Telegram một
+  poller, PostgreSQL mới và prompt merge vào cấu trúc repo của Khang. README Voice
+  trỏ đến guide chung, cập nhật nhãn UI và số test đã chạy; không tạo guide trùng.
+- ZIP riêng ở `docs-nghia/demo-handoff/shipcode-demo-artifacts.zip`, khoảng 332 MB
+  (decimal), gồm 26 payload file + manifest. Hash cuối trong `.zip.sha256`, metadata
+  trong `bundle_manifest.json`. Backbone Compact + **head pilot đã học và threshold**,
+  model URL RF, 6 audio có provenance/CC-BY-NC-4.0, fixture tự tạo và benchmark.
+  Không có dataset huấn luyện 8k/50k, AASIST weights, secret hoặc DB người dùng.
+- Snapshot source Git riêng `shipcode-demo-source.zip` cho phép chạy trong thư mục
+  mới nếu merge chưa kịp; không chứa `.git`, dependency cài sẵn hay artifact private.
+  Dùng source từ commit đã bàn giao, không giải nén đè cấu trúc repo mới của Khang.
+- Kiểm chứng thực tế từ `backend/`:
+  `.venv/Scripts/python.exe -B -m pytest app/modules/voice_scam/tests tests/test_http.py tests/test_http_job.py -q`
+  → **374 passed, 5 skipped**, 75,24 giây. Hai skip thiếu quyền tạo symlink Windows;
+  ba skip thiếu NumPy/training trong backend venv. Không coi test skip là PASS.
+- Worker riêng xác minh Torch **2.11.0+cpu**, NumPy **2.5.5**, safetensors **0.8.0**.
+  Giải nén sang `docs-nghia/demo-handoff/portable-check/`, kiểm đủ hash, đặt lại ba
+  đường dẫn Ishiki tới bản giải nén và gửi 6 audio qua TestClient HTTP thật, không mock
+  acoustic/decoder: đều **200/REAL/Ishiki Compact/SCORED_PILOT**; 3 VC đều SPOOF_LIKE,
+  bonafide_01/03 BONAFIDE_LIKE, bonafide_02 false positive giữ nguyên. `local_only`, không
+  provider external; silence trả SILENT_OR_TOO_QUIET, bytes giả WAV bị từ chối.
+  Report riêng: `docs-nghia/demo-handoff/portable-smoke-results.json`.
+- ZIP kiểm đúng hash/size/inventory; negative checks từ chối traversal, duplicate entry,
+  digest sai và entry dư. `ruff check demo_bundle.py` đạt. Frontend `npm test -- --run`
+  **96/96**, `npm run build` đạt (cảnh báo bundle >500 kB); extension `node --test
+  frontend/extension/contract.test.mjs` **8/8**. AI Defense demo in-process chạy thật
+  với dữ liệu tổng hợp: BLOCK/REDACT/FLAG, approve/reject/replay/409 và log đúng luồng.
+- **NOT TESTED trong đợt này:** máy Khang thực tế, GPU/full50k checkpoint mới, live
+  Gemini OCR/ASR/Safe Browsing, Telegram poller, DB mới và Expo điện thoại vật lý.
+  Không dừng Modal/job hoặc dịch vụ demo đang hoạt động để đóng gói.
+- Skills đọc thủ công: `repo-file-lifecycle`, `hackathon-test-evidence`. Không spawn
+  agent mới. Chỉ commit source/docs, push remote **Long_fix**, giữ main nguyên vẹn.
+
+
+### Voice demo scenarios + frontend clarity — 13/12/2026
+
+- Bỏ thông báo lần chạy đầu lặp lại; ghi điểm thô/ngưỡng điểm, không đổi threshold
+  Ishiki pilot -0.16770941019058228. Không diễn giải score thành xác suất.
+- Sửa UI dùng modules_run/scam_assistant để nhận kết quả nội dung kể cả API không
+  trả transcript; giữ thông báo ASR lỗi khi thực sự không có kết quả nội dung.
+- `backend/demo_voice.py` tạo 6 kịch bản giả định bằng Gemini TTS Kore, không clone
+  danh tính; resume theo hash. Audio/manifest/kết quả API nằm ignored dưới
+  `docs-nghia/voice-data/scenarios/`, thêm vào artifact bundle (34 payload file).
+- Test thực chạy: frontend 97/97, build đạt (cảnh báo chunk >500 kB); Ishiki local
+  26/26. Sáu WAV gọi HTTP local đều 200/SCORED_PILOT/SPOOF_LIKE. Hai lượt external:
+  tai nạn SUSPICIOUS/SA_FAMILY_EMERGENCY; mượn tiền UNKNOWN, không hứa cảnh báo.
+- Mọi file đều TTS, kể cả control nội dung bình thường; không dùng làm benchmark.
+  Máy Khang chưa kiểm thử. Không sửa pipeline training của session khác.
+
+
+### Push bổ sung + gói voice riêng — 13/12/2026
+
+- User yêu cầu push toàn bộ thay đổi còn lại lên Long_fix. Gồm ba file pipeline
+  Ishiki đang có: prefetch đọc audio có giới hạn, recovery chia phần timeout thành
+  ba subpart, giữ hai feature cache đã hoàn thành và kiểm hash manifest trước merge.
+- Test pipeline thực chạy: 63/63. Backend venv thiếu Modal SDK; dùng Python backend
+  cộng site-packages Python 3.12 hệ thống có Modal, không cài dependency hoặc chạy GPU.
+  Lượt đầu với backend venv riêng thất bại 28 test vì thiếu modal (35 test đạt).
+- ZIP riêng `docs-nghia/demo-handoff/shipcode-voice-scenarios.zip`: 6 WAV + manifest
+  + smoke_results + README, kiểm hash audio và CRC ZIP. Không chứa model hoặc secret.
+- Không khởi động/hủy job Modal trong đợt đóng gói. Test này không chứng minh remote
+  recovery đã chạy end-to-end. Giữ audio/weights/ZIP trong ignore, source push Long_fix.

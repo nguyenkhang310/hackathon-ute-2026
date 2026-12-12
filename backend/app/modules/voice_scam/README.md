@@ -22,6 +22,9 @@ Có thể đổi bằng cấu hình server `VOICE_ISHIKI_CHECKPOINT`, `VOICE_ISH
 và reload probe; sai hash thì từ chối. Không tải model hoặc thực thi mã tải về khi inference.
 Máy mới phải nhận đủ artifact đúng hash; chỉ pull source chưa đủ để chạy model.
 
+Đóng gói/chuyển máy, cài worker Windows và demo đầy đủ các kênh:
+[hướng dẫn demo chung](../../../../docs/DEMO_GUIDE.md).
+
 Worker dùng môi trường riêng `backend/app/modules/voice_scam/.venv` có Torch CPU, NumPy
 và `safetensors==0.8.0` (xem `requirements-local.txt`); không cài Torch vào backend venv.
 FFmpeg phải có trong PATH. Từ hai terminal PowerShell:
@@ -38,14 +41,23 @@ cd frontend/web
 npm run dev -- --host 127.0.0.1
 ```
 
-Mở `http://127.0.0.1:5173/`, chọn chức năng giọng nói, tải WAV/MP3 và chọn xử lý local.
-Giao diện hiện tên model, dấu hiệu theo ngưỡng pilot và thời lượng đã xét; điểm/ngưỡng nằm
-trong phần chi tiết. ASR chỉ chạy khi người dùng chọn `external_ai` và server cho phép.
+Mở `http://127.0.0.1:5173/#/voice`, kéo thả hoặc chọn WAV/MP3 (2–60 giây, tối đa
+10 MB), nghe lại rồi bấm **Kiểm tra giọng nói**. Màn hình có animation khi phân tích và
+nút Hủy; không hiển thị phần trăm tiến độ giả. Kết quả tách hai phần:
 
-Mẫu kiểm tra đã có tại `docs-nghia/voice-data/smoke/baseline-c93a3bd/audio/`:
-`1a2a879906be88fc3e9c2bbf.wav` là bonafide, `347eeea2a357d75c8d3eaa09.wav` là
-voice conversion theo manifest nguồn. Đây là mẫu kiểm tra đường chạy, không phải benchmark
-độc lập. Giữ cả trường hợp sai để giải thích giới hạn, không dùng vài mẫu để công bố accuracy.
+- **Âm thanh:** dấu hiệu giả giọng theo Ishiki pilot, tên model và thời lượng đã xét.
+  Điểm thô/ngưỡng và giới hạn nằm trong **Chi tiết kết quả**, mặc định thu gọn.
+- **Nội dung lời nói:** transcript và cảnh báo nội dung nếu có. Ô **Gửi bản ghi tới
+  Gemini để phân tích nội dung** mặc định tắt; chỉ gửi audio khi người dùng tích và server
+  cho phép. Chọn tệp khác hoặc xóa tệp sẽ bỏ consent của tệp trước.
+
+Trên máy Nghĩa đã tải 6 mẫu có nhãn vào `docs-nghia/voice-data/demo/`:
+`bonafide_01.wav` đến `bonafide_03.wav`, `voice_conversion_01.wav` đến
+`voice_conversion_03.wav`. `demo_manifest.json` giữ source revision, sample ID, nhãn và
+SHA-256 đã đối chiếu. Chọn 3 mẫu đầu mỗi lớp theo sample ID trong pilot evaluation,
+thời lượng 3–8 giây, không lọc theo điểm model. Đây là mẫu development để demo đường
+chạy, không phải benchmark độc lập hoặc final test; không dùng 6 mẫu để công bố accuracy.
+Audio/manifest riêng không nằm trong Git; máy khác phải nhận dữ liệu qua kênh được phép.
 
 Đã chạy inference thật CPU Windows và HTTP integration, khoảng 8–9 giây/request ở máy
 kiểm thử, gồm decode và khởi động worker. Chỉ xét **4,0375 giây đầu**, repeat-pad đoạn ngắn;
@@ -54,16 +66,28 @@ chưa đo lại chất lượng toàn cohort trên CPU. Pilot còn yếu với M
 
 Kết quả trả `SCORED_PILOT`, `authenticity=UNKNOWN`, `vietnamese_validated=false` và
 `pilot_detection`; không tự biến thành kết luận SAFE. Chi tiết contract xem [API.md](API.md).
-Sau khi merge thay đổi team: 163 test backend liên quan đạt, 1 skip symlink Windows;
-frontend 90 test và build đạt. Lệnh backend từ `backend/`:
+Đợt bàn giao portable ngày 13/12: **374 test backend Voice/shared HTTP đạt, 5 skip**
+(hai quyền symlink Windows, ba thiếu môi trường NumPy/training trong backend venv).
+Đây không phải bằng chứng các test skip đã đạt. Frontend checkpoint `825269d`:
+**96 test / 5 file** và build TypeScript/Vite đạt. Lệnh backend từ `backend/`:
 
 ```powershell
-.venv/Scripts/python.exe -B -m pytest app/modules/voice_scam/tests/test_ishiki_local.py app/modules/voice_scam/tests/test_assets.py app/modules/voice_scam/tests/test_worker.py app/modules/voice_scam/tests/test_boundary.py tests/test_http.py tests/test_http_job.py -q
+.venv/Scripts/python.exe -B -m pytest app/modules/voice_scam/tests tests/test_http.py tests/test_http_job.py -q
 ```
 
 Frontend từ `frontend/web/`: `npm test -- --run`, rồi `npm run build`.
-Upload HTTP thật trên server local trả 200/REAL: mẫu bonafide 8,03 giây, mẫu voice conversion
-8,22 giây. Browser thao tác bằng tay chưa được kiểm chứng trong lượt này.
+Upload HTTP thật trước đó trả 200/REAL: mẫu bonafide 8,03 giây, mẫu voice conversion
+8,22 giây. Browser Chromium tự động trong đợt UI mới cũng gửi file qua API thật:
+`bonafide_01.wav` trả `BONAFIDE_LIKE`, `voice_conversion_01.wav` trả `SPOOF_LIKE`,
+đều `SCORED_PILOT`, khoảng 2–3 giây mỗi lượt tại máy kiểm thử. Đây là smoke latency,
+không phải p95 hoặc độ chính xác trên dữ liệu độc lập. Gemini ASR live chưa kiểm lại
+trong đợt UI; test consent chủ động chặn request trước khi gửi audio ra ngoài.
+Browser smoke còn kiểm file sai định dạng, loading/Hủy, consent mặc định tắt và reset
+khi đổi tệp, chi tiết đóng sẵn, viewport điện thoại 390 × 844 không tràn ngang và không
+có lỗi JavaScript. Bằng chứng riêng: `docs-nghia/voice-data/demo/ui-smoke-report.json`.
+Kiểm tiếp 4 file còn lại bằng HTTP local: đều 200/REAL/SCORED_PILOT; có một false
+positive ở `bonafide_02.wav`. Giữ nguyên cả 6 mẫu và kết quả trong
+`additional-demo-results.json`; không suy ra accuracy từ demo nhỏ này.
 
 Khi full checkpoint hoàn thành: tải vào vị trí riêng, kiểm hash/revision/preprocessing và
 threshold đi cùng checkpoint, kiểm regression rồi cập nhật manifest deployment trong

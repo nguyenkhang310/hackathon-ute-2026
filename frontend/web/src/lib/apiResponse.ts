@@ -126,6 +126,10 @@ const jobDetails = z
       missing_percent: z.number().int().min(0).max(100),
       fields: z.array(z.object({ label_vi: z.string().max(100), present: z.boolean() })).length(5),
     }).optional().catch(undefined),
+    wage: z.object({
+      quote: z.string().max(320),
+      explanation_vi: z.string().max(1000),
+    }).nullable().optional().catch(undefined),
     criteria: z.array(z.object({
       code: z.string().max(100),
       label_vi: z.string().max(300),
