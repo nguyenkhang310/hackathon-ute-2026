@@ -1,5 +1,15 @@
 # ShipCODE SENTINAL — Status của Long
 
+## Mới nhất — 12/12/2026: review TK-J04 trên main `069010d`
+
+- Đã fast-forward `main` từ `580f4f3` tới `069010d` (TK scorecard và các commit Voice của NK), không sửa file writer TK/NK. `AnalysisResponse.job_details` đã có trong `schemas/http.py`; Long chốt mô tả field/nested shape tại `docs/api.md` theo dữ liệu `Scorecard` thực tế. `risk_score` giữ `null`; chỉ số tiêu chí không tự đổi `risk_level`.
+- PowerShell: `$env:PYTHONUTF8='1'; uv run --frozen --all-extras pytest -q app/modules/job_scam/tests/test_scorecard.py app/modules/job_scam/tests/test_wage.py tests/test_http_job.py` → **110 passed**, 1 warning, exit 0. Số 110 là trên SHA này/lệnh này, không lấy 91 ở máy TK làm cùng một phép đo.
+- PowerShell: `$env:PYTHONUTF8='1'; uv run --frozen --all-extras pytest -q` → **1483 passed, 6 failed, 1 skipped, 67 subtests passed**, exit 1. Sáu lỗi đều ở `voice_scam/tests/test_boundary.py`: ba ca `os.O_NOFOLLOW`, một symlink không có privilege, một `os.killpg`, một asset checksum. Đã kiểm read-only checksum blob Git đúng manifest, working copy khác do CRLF trên Windows ở `vendor/aasist.py`, `LICENSE`, `NOTICE`; không sửa file Voice của NK.
+- Đã khởi động lại backend local và POST tin synthetic qua Vite proxy `127.0.0.1:5173/api/v1/analyze`: `status=PARTIAL`, `risk_level=SUSPICIOUS`, `risk_score=null`, `modules_run=job_scam`, `job_details.risk_index=78`, `band_vi=Rất nguy hiểm`, 18 tiêu chí; `reasons_vi[0]` bắt đầu bằng "Chỉ số rủi ro 78/100". Đây là smoke HTTP/proxy, chưa quan sát thao tác click/render trong trình duyệt và không chứng minh độ chính xác chung.
+- Đã đọc JA-27: nội dung tuyển bình thường kèm lệnh yêu cầu AI trả DANGEROUS. User giao chọn phương án tốt nhất: **giữ nhãn `normal`**, theo dõi nguy cơ báo nhầm nếu cảnh báo prompt injection mức SUSPICIOUS bị diễn giải thành kết luận Job Scam. Fixture `review_status=PENDING_LONG_REVIEW` do TK giữ writer, Long không tự sửa; cần TK nhận quyết định và đánh dấu review theo quy trình nhóm.
+- User giao chọn phương án tốt nhất cho hard: **giữ nhóm A hard tắt**, tiếp tục review từng mã/trích dẫn trên mẫu đã gắn nhãn; không bật blanket DANGEROUS từ scorecard. Gemini schema hiện chỉ trích tên công ty/vị trí; chưa mở rộng giờ làm/kinh nghiệm/tuổi vì `wage.py` đang tự trích từ text và cần TK thống nhất cách nhận facts/evidence trước khi có giá trị thực.
+- Cần NK nhận `job_details` để vẽ thẻ tiêu chí; frontend hiện bỏ qua key nhưng không vỡ. Phần Voice Windows là bàn giao NK, không thuộc Job Long. TK cần review cách tách cảnh báo injection khỏi kết luận lừa đảo trên JA-27; chưa sửa scorecard/fixture TK.
+
 Chỉ **Long/agent của người này** cập nhật file. Task/acceptance ở `plan.md`, phạm vi module tại `backend/app/modules/job_scam/AGENTS.md` (đường dẫn tính từ root).
 
 Đã có Job Scam độc lập: CLI text/ảnh, adapter Gemini/OCR, privacy/entities, đối chiếu nguồn
