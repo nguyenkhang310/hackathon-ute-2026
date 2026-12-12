@@ -483,3 +483,124 @@ def controller(
     finally:
         if leases.get(lock_key) == claim:
             leases.pop(lock_key, None)
+
+
+@app.function(
+    image=image,
+    volumes={"/data": volume},
+    gpu="H100",
+    cpu=(4, 4),
+    memory=(12288, 12288),
+    timeout=7200,
+    max_containers=1,
+    retries=0,
+)
+def full_gpu(run_id: str, source_sha: str, pilot_id: str, deadline: int, epochs: int):
+    from pathlib import Path
+
+    from app.modules.voice_scam.wav2vec2.full_training import train_full
+    from app.modules.voice_scam.wav2vec2.pilot_cached import DeadlineReached
+    from app.modules.voice_scam.wav2vec2.run_state import Progress, safe_id
+
+    for name in (run_id, pilot_id):
+        safe_id(name)
+    if not re.fullmatch(r"[a-f0-9]{64}", source_sha):
+        raise ValueError("Invalid frozen manifest SHA-256")
+    volume.reload()
+    root = Path("/data")
+    output = root / "wav2vec2/artifacts/wav2vec2" / run_id
+    try:
+        return train_full(root, output, source_sha, pilot_id, deadline, epochs, volume.commit)
+    except DeadlineReached:
+        return Progress(output / "progress.json", volume.commit).emit(
+            "FINISHED", "STOPPED_DEADLINE"
+        )
+
+
+@app.function(
+    image=cpu_image,
+    volumes={"/data": volume},
+    cpu=(0.25, 0.25),
+    memory=(512, 512),
+    timeout=24600,
+    max_containers=1,
+    retries=0,
+)
+def full_controller(
+    run_id: str,
+    source_sha: str,
+    pilot_id: str,
+    data_call_id: str,
+    billed_start: float,
+    claim_id: str,
+    epochs: int = 2,
+):
+    import time
+    from pathlib import Path
+
+    from app.modules.voice_scam.wav2vec2.run_state import (
+        TRAINING_DEADLINE,
+        Progress,
+        atomic_json,
+        limits,
+        read_json,
+        safe_id,
+    )
+
+    for name in (run_id, pilot_id):
+        safe_id(name)
+    if not re.fullmatch(r"[a-f0-9]{64}", source_sha):
+        raise ValueError("Invalid frozen manifest SHA-256")
+    lock_key = f"controller:{VOLUME_NAME}"
+    claim = {"run_id": run_id, "claim_id": claim_id}
+    if not leases.put(lock_key, claim, skip_if_exists=True) and leases.get(lock_key) != claim:
+        return {"status": "DUPLICATE", "existing": leases.get(lock_key)}
+    volume.reload()
+    root = Path("/data")
+    output = root / "wav2vec2/artifacts/wav2vec2" / run_id
+    progress = Progress(
+        output / "controller_progress.json", volume.commit, {"manifest_sha256": source_sha}
+    )
+    try:
+        progress.emit("VERIFY_FULL_AUDIO", data_call_id=data_call_id, gpu_requested=False)
+        validated = modal.FunctionCall.from_id(data_call_id).get()
+        verified_sha = validated.get("source_manifest_sha256")
+        if (
+            validated["status"] != "FULL_AUDIO_VERIFIED"
+            or validated["verified"] != 50000
+            or not isinstance(verified_sha, str)
+            or not re.fullmatch(r"[a-f0-9]{64}", verified_sha)
+            or validated.get("parent_manifest_sha256", verified_sha) != source_sha
+        ):
+            volume.reload()
+            return progress.emit("FINISHED", "BLOCKED_DATA", integrity=validated)
+        volume.reload()
+        verified = read_json(root / "vsasv-full-v1" / verified_sha / "full_integrity.json")
+        if verified != validated:
+            raise ValueError("Data result differs from the committed audio integrity receipt")
+        # Reserve CPU/egress overhead and bound the actual GPU invocation.
+        seconds, cap = limits(billed_start, TRAINING_DEADLINE, requested=11)
+        if seconds < 4200:
+            reason = (
+                "STOPPED_DEADLINE" if TRAINING_DEADLINE - time.time() < 4500 else "STOPPED_BUDGET"
+            )
+            return progress.emit("FINISHED", reason, gpu_seconds_available=seconds)
+        receipt = output / "full_gpu_call.json"
+        if receipt.exists():
+            call = modal.FunctionCall.from_id(read_json(receipt)["call_id"])
+        else:
+            progress.emit("FULL_PREFLIGHT", gpu_timeout_seconds=seconds, run_cost_cap_usd=cap)
+            deadline = min(TRAINING_DEADLINE - 300, int(time.time()) + seconds - 60)
+            call = full_gpu.with_options(timeout=seconds).spawn(
+                run_id, verified_sha, pilot_id, deadline, epochs
+            )
+            atomic_json(receipt, {"call_id": call.object_id, "cutoff_epoch": deadline})
+            volume.commit()
+        result = call.get()
+        volume.reload()
+        return progress.emit("FINISHED", result["status"], result=result)
+    except Exception as error:
+        return progress.emit("FINISHED", "FAILED", error_type=type(error).__name__)
+    finally:
+        if leases.get(lock_key) == claim:
+            leases.pop(lock_key, None)

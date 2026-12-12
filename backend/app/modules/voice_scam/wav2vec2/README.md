@@ -10,6 +10,29 @@
 
 ## Job tự điều phối ngày 12/12
 
+### Full 50.000 mẫu
+
+Lượt Full dùng đúng revision VSASV và giữ 8.000 mẫu pilot. Bộ ban đầu có
+50.000 dòng metadata với SHA-256 `970025d1dcbfeb392689dea6b8fd3ec0fd827f2ce24433e351b0fb69fe539093`.
+CPU kiểm từng WAV, tiếp tục từ receipt đã commit và ghi cả mẫu bị loại.
+Theo phê duyệt của Nguyên Khang, CPU chỉ thay mẫu lỗi bằng mẫu hợp lệ
+cùng split, nhãn và loại tấn công. Mỗi lần thay có ID gốc và ID mới trong
+`replacement_map.jsonl`. Nếu thiếu nguồn thay đúng nhóm, pipeline báo
+`BLOCKED_SAME_GROUP` và giữ kết quả pilot.
+
+Job này cấp H100 chỉ khi cohort Full đủ 50.000 WAV xác minh. Train sử
+dụng 35.000 mẫu và warm-start từ checkpoint pilot. Dùng 5.000 mẫu để chọn
+epoch và 2.500 mẫu để chốt ngưỡng. 7.500 mẫu final test giữ riêng, chỉ
+kiểm tính toàn vẹn audio. Mọi artifact Full nằm trên Volume riêng.
+
+```bash
+modal app logs ap-6Ddbi4Lbe8oGBr59VwyDWm -f --timestamps
+modal app logs ap-7swULUN0i15kQNbD4pjHCG -f --timestamps
+modal app logs ap-7IHjTRiKPUyBfv3xMmMNGF -f --timestamps
+```
+
+### Pilot 8.000 mẫu
+
 App pilot `ap-uLnfFFW7hFjhMRigvFznL2` chạy dưới deployment riêng
 `shipcode-nk-wav2vec2-autonomous`. Function call
 `fc-01M9NF3FMSJF96D3NNZ58FWSR5` đã được submit bằng `spawn()`. Controller CPU
