@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.analysis import router
+from app.api.phishing import router as phishing_router
 from app.services.preprocessing.privacy import mask_text
 
 MAX_BODY_BYTES = 10 * 1024 * 1024 + 128 * 1024
@@ -72,7 +73,11 @@ class RequestGuards:
                 await original_send(message)
 
             send = safe_send
-        if scope["type"] != "http" or scope["path"].rstrip("/") != "/api/v1/analyze":
+        if scope["type"] != "http" or scope["path"].rstrip("/") not in {
+            "/api/v1/analyze",
+            "/api/v1/phishing/graph",
+            "/api/v1/phishing/redirects",
+        }:
             await self.app(scope, receive, send)
             return
         try:
@@ -123,6 +128,7 @@ class RequestGuards:
         if len(self.peers) > 1024:
             self.peers.popitem(last=False)
         headers = dict(scope.get("headers", []))
+        body_limit = 32 * 1024 if scope["path"].startswith("/api/v1/phishing/") else MAX_BODY_BYTES
         try:
             declared = int(headers.get(b"content-length", b"0"))
             if declared < 0:
@@ -130,7 +136,7 @@ class RequestGuards:
         except ValueError:
             await reject(400, "INVALID_INPUT", "Độ dài yêu cầu không hợp lệ.")
             return
-        if declared > MAX_BODY_BYTES:
+        if declared > body_limit:
             await reject(413, "BODY_TOO_LARGE", "Yêu cầu vượt giới hạn dung lượng.")
             return
         body = bytearray()
@@ -142,7 +148,7 @@ class RequestGuards:
                     if message["type"] == "http.disconnect":
                         return
                     size += len(message.get("body", b""))
-                    if size > MAX_BODY_BYTES:
+                    if size > body_limit:
                         await reject(413, "BODY_TOO_LARGE", "Yêu cầu vượt giới hạn dung lượng.")
                         return
                     body.extend(message.get("body", b""))
@@ -245,6 +251,10 @@ def create_app(
     )
     application.state.analysis_slots = asyncio.Semaphore(4)
     application.state.voice_slots = asyncio.Semaphore(1)
+    application.state.redirect_slots = asyncio.Semaphore(1)
+    application.state.redirect_enabled = (
+        config.get("PHISHING_REDIRECT_ENABLED", "false").lower() == "true"
+    )
     application.add_middleware(RequestGuards, limit=rate_limit, origins=origins)
     application.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
@@ -289,6 +299,7 @@ def create_app(
         )
 
     application.include_router(router)
+    application.include_router(phishing_router)
     return application
 
 

@@ -10,6 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
+from app.modules.phishing.investigations import request_graph
 from app.modules.phishing.presentation import model_evaluation, url_finding
 from app.modules.phishing.rules import URLValidationError, analyze_url, validate_url
 from app.schemas.analysis import PreparedInput, Signal
@@ -271,6 +272,7 @@ async def analyze_phishing(prepared: PreparedInput, context: AnalysisContext) ->
     ):
         risk = "SUSPICIOUS"
     details: dict[str, Any] = {
+        "graph": request_graph(valid),
         "url_findings": [url_finding(raw) for raw in valid],
         "ml": ml,
         "rules": {"status": rules_status, "signal_count": rule_count},
