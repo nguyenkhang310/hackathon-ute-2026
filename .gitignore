@@ -10,3 +10,6 @@ coverage/
 *.log
 *.pem
 *.key
+
+# Personal Backend Features & Data notes for Trung Nghia; shared contracts stay in docs/.
+/backend/features-data/nghia/*.md

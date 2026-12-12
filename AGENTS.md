@@ -46,3 +46,65 @@ Repo đang ở giai đoạn chuẩn bị thư mục cho hackathon web + app. Ch�
 - Không đưa secret, token, mật khẩu hoặc dữ liệu người dùng vào repo hay frontend.
 - Khi có code, chạy kiểm tra phù hợp; bàn giao cách chạy, kết quả và phần chưa kiểm chứng.
 - Không tự commit, push hoặc deploy khi người dùng chưa yêu cầu.
+
+## Nguyên tắc phát triển sản phẩm trong 24 giờ
+
+- Mục tiêu: giải quyết đúng vấn đề của người dùng bằng sản phẩm web + app chạy thật, dễ sử dụng, có giá trị khác biệt và đủ ổn định để demo. Không suy diễn tiêu chí chấm hay cam kết đạt giải.
+- Agile tinh gọn, phát triển tăng trưởng và lặp: Phân tích đề → Thiết kế → Foundation → MVP → Kiểm thử/củng cố bảo mật → Nâng cao → Release/demo. Kiểm thử và bảo mật là hoạt động xuyên suốt, không đợi đến cuối.
+- Foundation phải có cấu trúc, stack, cách chạy, contract, kết nối các thành phần, dữ liệu thử, cấu hình và xử lý lỗi cơ bản; sớm chứng minh một luồng web/app → API → dữ liệu khi phù hợp.
+- MVP tối đa 3 tính năng chính; ưu tiên luồng nghiệp vụ hoàn chỉnh và có thể demo. Chỉ mở rộng sau khi luồng lõi chạy được. Cắt tính năng phụ khi thiếu thời gian; giữ thời gian tích hợp, nghỉ luân phiên, kiểm thử, triển khai và diễn tập.
+- Chọn công nghệ theo yêu cầu đề, khả năng team và khả năng triển khai trong thời gian thi. Tái sử dụng thành phần có sẵn được phép. Không ép AI/RAG, microservices, thư viện, cloud hay công nghệ phức tạp nếu không có giá trị rõ ràng.
+- Tuân thủ thể lệ về AI, mã chuẩn bị trước, nguồn dữ liệu và nộp bài; điều chưa xác minh phải đánh dấu. Không tiết lộ ý tưởng nội bộ, mã nguồn, token, dữ liệu hoặc tài liệu cuộc thi cho bên ngoài khi chưa được phép.
+
+## Quy trình mỗi task và phối hợp
+
+1. Đọc đề, brief, API contract, tài liệu thiết kế/kế hoạch liên quan và các AGENTS.md áp dụng. Đọc code thực tế trước khi sửa; không dùng suy đoán thay cho source.
+2. Xác định mục tiêu, tiêu chí nghiệm thu, dependency, file được phép sửa, phần không làm và cách test. Nếu chưa có stack/contract được chốt hoặc có xung đột ownership thì báo blocker và phối hợp người phụ trách; tiếp tục việc độc lập nếu có.
+3. Triển khai nhỏ, code đơn giản, dễ hiểu, ưu tiên tận dụng module chung; đặt tên rõ ràng, hạn chế trùng lặp và abstraction không cần thiết. Không tự thay đổi shared entrypoint, database chung, schema, dependency hay contract của đồng đội.
+4. Kiểm thử ngay: ca đúng, sai, biên, quyền truy cập, lỗi tích hợp và hồi quy có liên quan. Đọc lại diff, chạy lint/typecheck/build/test phù hợp với stack.
+5. Bàn giao kết quả và cập nhật trạng thái task/tài liệu thực tế; không ghi PASS nếu chưa chạy hoặc không có bằng chứng. Nêu phần cần đồng đội tích hợp.
+6. Đồng bộ ngắn tại các mốc Foundation, MVP và trước release để cả bốn thành viên hiểu sản phẩm.
+
+- Một task có mã, một người chịu trách nhiệm, dependency và tiêu chí nghiệm thu rõ; phân loại P0 (lõi), P1 (củng cố), P2 (nâng cao). Agent chỉ là công cụ, thành viên chịu trách nhiệm cuối cùng.
+- Khi làm song song, phân chia quyền sở hữu tới file; mỗi file chỉ có một writer tại một thời điểm. Không reset, clean, xóa file hoặc ghi đè thay đổi chưa commit của người khác. Nhánh/worktree và commit/push/deploy theo yêu cầu người dùng và quy ước team.
+- Không biến tài liệu thành thủ tục nặng: brief ghi quyết định sản phẩm, API ghi contract, tài liệu thiết kế ghi quyết định kỹ thuật, task board ghi trạng thái. Tránh sao chép các nguồn này sang nhiều file.
+- Nếu cần dùng agent/skill, chỉ sử dụng công cụ đã được xác minh và trong phạm vi được phép; không cấp quyền rộng hơn mức cần thiết. Không để agent tự thêm tính năng hoặc thay đổi đề bài.
+
+## Thiết kế và tài liệu phục vụ phản biện
+
+- Khi nhận đề, chốt actor, user journey, use case, quy tắc nghiệp vụ, các trạng thái và luồng lỗi; thiết kế API, dữ liệu, quyền truy cập và giao diện trước các vùng phụ thuộc nhau.
+- Duy trì nguồn sự thật cho kiến trúc, API, schema, task và các giả định. Ghi rõ thiết kế dự kiến hay đã triển khai; cập nhật khi code thay đổi.
+- Chuẩn bị 5 biểu đồ trọng tâm ở dạng dễ chỉnh sửa (Mermaid/PlantUML hoặc tương đương): Use Case tổng quát (actor/tính năng), Sequence (luồng chính và nhánh lỗi), Collaboration/Communication (đối tượng và thông điệp đánh số), ERD (entity/PK/FK/quan hệ/cardinality hoặc mô hình dữ liệu tương ứng), System Architecture (web/app/API/auth/data/dịch vụ, trust boundary và triển khai). Thêm Activity Diagram nếu hữu ích.
+- Không vẽ sơ đồ giả chức năng chưa có hoặc khẳng định thiết kế đã chạy. Dùng biểu đồ có thể giải thích trong demo; giữ bản nguồn, đối chiếu với contract/code.
+- Chứng minh giá trị bằng luồng demo và dữ liệu thử phù hợp; ghi nguồn/sự cho phép của dữ liệu; phân biệt dữ liệu giả lập với dữ liệu thật. Không làm số liệu hiệu năng/độ chính xác/tác động xã hội không có bằng chứng.
+
+## Bảo mật và độ tin cậy
+
+- Xem xét rủi ro theo nghiệp vụ và OWASP API Security/cheat sheets: xác thực, phân quyền theo vai trò và theo từng tài nguyên (không tin user ID/role do client tự khai), validation phía server, giới hạn kích thước/tần suất, SQL parameterized hoặc ORM dùng an toàn, kiểm soát upload/URL/webhook nếu có.
+- Áp dụng quản lý secret bằng cấu hình môi trường, không log dữ liệu nhạy cảm; chỉ cho phép origin/permission cần thiết; HTTPS khi triển khai phù hợp; xử lý lỗi không tiết lộ nội bộ. Không tự tạo cơ chế auth thay thế phần chung.
+- Dữ liệu cần constraint và quan hệ nhất quán; cân nhắc transaction, chống trùng, idempotency, concurrency và migration khi nghiệp vụ yêu cầu. Không dùng dữ liệu cá nhân thật để test nếu không được phép.
+- Khi tích hợp API/AI bên ngoài: timeout, giới hạn chi phí, kiểm tra kết quả, xử lý lỗi/fallback nếu phù hợp; không gửi dữ liệu nhạy cảm không cần thiết; coi đầu ra AI là dữ liệu không đáng tin, không cho phép bỏ qua quyền truy cập.
+- Kiểm thử bảo mật chỉ với môi trường/team được cấp phép: ca chưa đăng nhập, sai role/owner, dữ liệu sai, truy vấn an toàn, giới hạn đăng nhập/request, secret và dependency. Test nhỏ có kiểm soát, không tấn công hệ thống ngoài phạm vi, không tạo lưu lượng DoS/DDoS. Nmap là công cụ khảo sát, không phải lỗ hổng; rate limit không chứng minh chống DDoS hoàn toàn.
+- Ghi rủi ro, kiểm soát, test thực tế và giới hạn. Không khẳng định an toàn tuyệt đối hay không còn lỗ hổng.
+
+## Definition of Done và “Làm tới đâu, hiểu tới đó”
+
+Một task hoàn thành khi tiêu chí nghiệm thu đã đạt, tích hợp phù hợp với contract, có kiểm thử thực tế hoặc ghi rõ phần chưa xác minh, tài liệu liên quan được cập nhật, không có lỗi nghiêm trọng còn mở và người phụ trách có thể giải thích. Phân biệt DONE, BLOCKED, PARTIAL, NOT TESTED. Không bỏ qua lỗi, xóa assertion hay sửa test chỉ để có màu xanh.
+
+Sau mỗi task, agent báo cáo ngắn gọn bằng tiếng Việt:
+1. Task giải quyết vấn đề gì và giá trị của nó?
+2. File tạo/sửa, vai trò từng file?
+3. Luồng nghiệp vụ và dữ liệu từ input đến output; lỗi được xử lý ra sao?
+4. Tại sao chọn giải pháp này, có trade-off gì?
+5. Test nào đã chạy, lệnh và kết quả quan sát được?
+6. Hạn chế, lỗi, phần chưa test, dependency và việc cần bàn giao?
+7. Kiến thức cần nắm và 2–3 câu hỏi phản biện kèm cách trả lời đúng thực tế?
+
+Không giải thích từng dòng trừ khi người dùng yêu cầu; ưu tiên hiểu toàn hệ thống, không chỉ task của mình.
+
+## Release và trình bày
+
+- Tách mốc tích hợp và code freeze trước deadline. Ưu tiên xử lý lỗi chặn demo; sau freeze chỉ sửa lỗi quan trọng được thống nhất.
+- Chuẩn bị lệnh chạy, cấu hình mẫu không secret, dữ liệu demo reset an toàn, hướng dẫn triển khai và rollback phù hợp; kiểm tra bản chạy thực tế web/app, đường dẫn demo, mạng và dịch vụ.
+- Có demo chính và demo dự phòng (video/screenshot/local nếu phù hợp). Ghi trung thực cái đã chạy, cái còn hạn chế; không dùng mock như bằng chứng tích hợp thật.
+- Trình bày: vấn đề → người dùng → giải pháp → demo → kiến trúc/luồng dữ liệu → bảo mật & kết quả test → giá trị, hạn chế và hướng phát triển. Mỗi thành viên nắm toàn bộ câu chuyện và có thể trả lời câu hỏi kỹ thuật liên quan.
