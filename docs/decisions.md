@@ -67,6 +67,8 @@ Phishing ML P0: **rule-only**, không cài torch/transformers/scikit-learn hay t
 
 ## D-06 — Risk Fusion P0 — ĐÃ CHỌN, CHƯA HIỆU CHỈNH THỐNG KÊ
 
+**Bổ sung 12/12/2026:** các quy tắc dưới là shared fusion thiết kế ban đầu. Hybrid Phishing HTTP đã có policy riêng tại D-11, được dùng cho URL/QR trong đợt Nghĩa triển khai độc lập theo user. Không diễn giải D-06 thành hành vi đã tích hợp đầy đủ mọi module.
+
 Risk score P0 luôn **null**; dùng rule định tính, không bịa trọng số/độ chính xác.
 
 1. Chuẩn hóa/dedup theo `code + masked evidence chuẩn hóa`; giữ module/source contributors, severity mạnh nhất và hard hợp lệ. Không nhân số lượng cùng một câu thành nhiều bằng chứng độc lập.
@@ -160,3 +162,18 @@ response. Các task API/orchestrator/Fusion/persistence chung vẫn theo plan, c
 Trade-off: chủ động chạy/test module, đổi lại phải duy trì adapter/privacy nhỏ của riêng Job và
 coverage nguồn ban đầu hẹp. Tham khảo ScamShield/LinkedIn theo README ở mức xử lý có bằng chứng,
 không suy ra kiến trúc nội bộ hay số đo tương đương. Primary sources kiểm tra ngày 12/12/2026.
+
+## D-11 — Hybrid Phishing HTTP — ĐÃ TRIỂN KHAI LOCAL, CHƯA NGHIỆM THU TOÀN SẢN PHẨM
+
+Theo yêu cầu Nghĩa ngày 12/12/2026, ghép giao diện Khang với backend chung và hoàn thiện Phishing độc lập, bàn giao Long hợp nhất sau. Source `services/phishing_pipeline.py`, HTTP `api/analysis.py` và startup `main.py`; không tạo backend/DB riêng.
+
+- Dedup `code+masked evidence`. TI verified MATCH → DANGEROUS, source reputation/hard=false; ML positive hoặc rule medium+ hoặc hai low → SUSPICIOUS; còn lại UNKNOWN. Không SAFE, score null. Đây là policy định tính, không xác suất đã hiệu chuẩn; khác D-06 về một low và authority của reputation. Shared Job fusion chưa đổi; cần Long review khi hợp nhất.
+- Rules đọc full URL offline; ML Logistic Regression dùng 21 feature hostname, bỏ `www`, scheme/path/query/userinfo/port để giảm acquisition bias. Bỏ v1 F1~99,48% vì học dấu vết thu thập; không quảng bá số đó. Đổi lại v2 không nhận diện malicious path trên domain lành.
+- UCI PhiUSIIL 2024, CC BY 4.0, label gốc 1=legitimate/0=phishing. Domain-disjoint train/validation/test; threshold chọn validation. Test 33.957 URL/29.770 domain: precision 81,53%, recall 62,55%, F1 70,79%; hybrid bằng ML trong lần này. Đây là đánh giá nội bộ một nguồn; test đã được dùng lại sau audit, không untouched lockbox/external benchmark. Không dùng LegitPhish chưa rõ provenance.
+- Model runtime JSON nhỏ, validate checksum/schema, không pickle, remote code hoặc network lúc import. Artifact/dataset ignored; đồng đội cần train hoặc nhận artifact riêng trong team. Pretrained BERT candidate mới được đọc card, chưa download/inference nên không so A/B quality.
+- TI: Google Safe Browsing v5 endpoint cố định, timeout 3 giây, không redirect/proxy env, tuân cacheDuration kể cả negative. Chỉ gửi root/`www` công khai; bỏ URL nhạy cảm, không fetch URL đích. Local registry chỉ verified entry còn hạn; không dùng tập benchmark làm threat list. Chưa có key nên live TI NOT TESTED. Phi thương mại dùng Safe Browsing; thương mại cân nhắc Web Risk, cần adapter riêng.
+- Gemini giải thích evidence code/message/source, không raw URL/text hoặc quyết định risk. Opt-in `PHISHING_GEMINI_EXPLANATIONS`; lỗi AI giữ local decision. Ảnh OCR cần `ALLOW_EXTERNAL_MEDIA`; không gọi OCR là Visual Brand Detection.
+- QR PNG/JPEG giải mã local rồi cùng pipeline; URL dataset → QR là test decoder/integration, không benchmark camera. Phone camera, Visual Phishing/brand registry, Redirect Analysis trong môi trường cô lập chưa triển khai.
+- HTTP admission 4 trước đọc body, rate-limit 30/phút/process; DB một transaction metadata đã mask. Không public history/auth API. Job HTTP mới content detector; Scam Assistant chưa nối. Không tuyên bố ba module end-to-end đầy đủ.
+
+Các điểm O-03/O-04 đã có PostgreSQL local/QR được kiểm thực tế tại máy Nghĩa, không đại diện hosting/team. Voice/audio O-07 dừng; giữ shim/enum tương thích, không mở lại ASR. Bằng chứng và hướng dẫn tại status Nghĩa/README, không có secret hoặc raw URL dataset trong tài liệu chung.

@@ -1,8 +1,8 @@
 # ShipCODE SENTINAL — API contract v1
 
-**Trạng thái:** đặc tả đã chốt; đã có schema nội bộ/module tối thiểu và Job Scam chạy ở cấp module, chưa có HTTP endpoint/AnalysisResponse thực thi. **Writer:** Long. Đổi field/enum phải cập nhật tài liệu, Pydantic, fixture, test và caller liên quan cùng một thay đổi.
+**Trạng thái:** có HTTP `app.main:app`, Hybrid Phishing và persistence PostgreSQL chạy local; Job HTTP hiện chỉ nối content detector, chưa nối đầy đủ source verification/shared fusion. Scam Assistant chưa nối. **Writer tích hợp:** Long; lượt Nghĩa ghép HTTP/frontend được người dùng giao trực tiếp. Đổi field/enum phải cập nhật tài liệu, validation, fixture, test và caller liên quan cùng một thay đổi.
 
-Phần đã hiện thực: `backend/app/schemas/analysis.py` (`PreparedInput`, `ExtractedEntities`, `Entities`, `Signal`, `ModuleResult`) và `backend/app/services/context.py` (`AnalysisContext`, provider protocol, safe failure, budget). Context inject `mask_text`, `extract_entities`, `provider`, mode/deadline/budget; có `prepared_entities` dùng lại kết quả preprocessing. `reviewed_hard_rules` là cấu hình server sau review, mặc định rỗng; không nhận từ HTTP. PreparedInput là kiểu nội bộ, **không** dùng thay request schema công khai. SDK/helpers thật và HTTP handler còn phải tích hợp; xem README Job Scam và status Long.
+Phần đã hiện thực: `backend/app/schemas/analysis.py` (`PreparedInput`, `ExtractedEntities`, `Entities`, `Signal`, `ModuleResult`) và `backend/app/services/context.py` (`AnalysisContext`, provider protocol, safe failure, budget). Context inject `mask_text`, `extract_entities`, `provider`, mode/deadline/budget; có `prepared_entities` dùng lại kết quả preprocessing. `reviewed_hard_rules` là cấu hình server sau review, mặc định rỗng; không nhận từ HTTP. PreparedInput là kiểu nội bộ, **không** dùng thay request schema công khai. HTTP Phishing đã ghép helper/provider/repository thật; Job adapter độc lập và shared fusion đầy đủ còn cần Long hợp nhất, xem README Job Scam và status từng người.
 
 **Cập nhật phạm vi 12/12/2026:** Voice/audio dừng, Trung Khang cùng Long làm Job Scam độc lập theo plan mục 3.4/8. Các enum/type `voice_scam`, `audio`, task `analyze_voice` và mô tả ASR bên dưới giữ cho tương thích/lịch sử; không có cam kết hỗ trợ hiện tại và không phải việc mới của TK. Routing/audio không bật cho tới quyết định mở lại và nghiệm thu riêng. Không đổi field/enum runtime trong đợt phân công này.
 
@@ -36,9 +36,9 @@ Phần đã hiện thực: `backend/app/schemas/analysis.py` (`PreparedInput`, `
 
 Từ chối field lạ, binary/base64, URL scheme không hỗ trợ và JSON có input_type file. Không nhận risk/severity/hard/provider/key do client tự khai. Hint mâu thuẫn loại input đã biết (ví dụ Voice với text) trả 422; nếu loại input hợp lệ nhưng extraction không đủ dữ liệu thì NEED_REVIEW, không tạo nội dung để đáp ứng hint.
 
-### Multipart: image, QR, audio
+### Multipart: image, QR
 
-Form fields: `input_type` = `image`, `qr` hoặc `audio`; một `file`; `text` ngữ cảnh tùy chọn theo cùng giới hạn; `module_hint` tùy chọn; `source=web`; `language=vi`. QR truyền ảnh; video chưa hỗ trợ (415). Không nhận một JSON body và multipart file như thể cùng một transport.
+Form fields: `input_type` = `image` hoặc `qr`; một `file`; `text` ngữ cảnh tùy chọn theo cùng giới hạn; `module_hint` tùy chọn; `source=web`; `language=vi`. QR giải mã local. Audio/video trả 415; hint Voice bị từ chối. Ảnh OCR chỉ bật khi Gemini được cấu hình và server đặt `ALLOW_EXTERNAL_MEDIA=true`; mặc định tắt. Không nhận một JSON body và multipart file như thể cùng một transport.
 
 Server kiểm số file, size trong khi đọc, extension/MIME/nội dung, pixels hoặc duration rồi tạo handle nội bộ. Không dùng filename người gửi làm đường dẫn. Temp phải xóa ở mọi đường thoát; TTL cleanup xử lý sau crash.
 
@@ -260,7 +260,7 @@ Detector dựng module/source/hard, không tin model tự điền. Evidence ph�
 | category | `PHISHING|GENERIC_SCAM|VOICE_SCAM|JOB_SCAM|MULTI|UNKNOWN` |
 | risk_level | `SAFE|SUSPICIOUS|DANGEROUS|UNKNOWN` |
 | risk_score | P0 luôn null; chưa có calibration để trả số |
-| analysis_mode | MOCK nếu bất kỳ bước cần thiết dùng mock; RULES_ONLY nếu không có call AI thật nhưng có rules; REAL nếu dùng AI thật, không có mock; vẫn phải đọc status/coverage |
+| analysis_mode | MOCK nếu bước cần thiết dùng mock; RULES_ONLY khi chỉ dùng rules; REAL khi inference ML local hoặc AI thật được dùng, không có mock; không đồng nghĩa Gemini đã được gọi; vẫn đọc status/coverage |
 | signals | Signals đã mask/dedup, giữ contributors |
 | reasons_vi / recommendations_vi | Mỗi mảng tối đa 3 câu ngắn, không đưa lời đảm bảo; evidence vẫn nằm trong signals |
 | modules_run | Module đã được gọi/attempt một lần; không liệt kê module chỉ xuất hiện trên UI |
@@ -270,6 +270,28 @@ Detector dựng module/source/hard, không tin model tự điền. Evidence ph�
 ANALYZED: mọi bước cần thiết cho case đã xử lý, vẫn có thể UNKNOWN nếu evidence không đủ. PARTIAL: mất một phần module/stage nhưng còn kết quả hữu ích. NEED_REVIEW: input hợp lệ nhưng chưa đủ evidence/không đọc được/không có bước cần thiết. ERROR: toàn bộ xử lý bị lỗi kiểm soát được và không có kết quả; UI cho retry. Lỗi hạ tầng/HTTP ngoài luồng phân tích dùng envelope mục 6.
 
 Mock có thể minh họa risk của **fixture giả lập đã biết**, nhưng không là kết luận cho file/input thật bất kỳ. Chưa có model trong chế độ gemini không được đổi nhãn thành mock âm thầm. Quy tắc fusion và điều kiện SAFE ở decisions D-06.
+
+### Hybrid Phishing đã triển khai — bổ sung 12/12/2026
+
+`AnalysisResponse` có thể có `phishing_details`; frontend cũ được phép bỏ qua. Backend hiện dựng response tại HTTP pipeline, chưa có một public Pydantic AnalysisResponse chung. Frontend kiểm Zod; HTTP tests kiểm contract. Shared `ModuleResult` không đổi.
+
+| Nhánh | Fields |
+| --- | --- |
+| ml | `status: ok/unavailable/invalid`, `probability_phishing: number|null`, `threshold: number|null` (hữu hạn, 0..1), `predicted_phishing: boolean|null`, `model_id: string|null` |
+| rules | `status: ok/partial/unavailable`, `signal_count: integer` |
+| threat_intelligence | `status: MATCH/NO_MATCH/UNAVAILABLE/SKIPPED_SENSITIVE/NOT_CONFIGURED`, `provider`, `checked_at`, `threat_types[]`, `limitations_vi[]` |
+| stages | Mảng `{name: rules/ml/threat_intelligence/gemini, status, detail_vi}` |
+| explanation_vi | Chuỗi tùy chọn, chỉ có khi Gemini giải thích thành công |
+
+Với nhiều URL, ML hiển thị ước lượng lớn nhất; không phải xác suất rủi ro toàn case và chưa hiệu chuẩn. Model hiện dùng hostname-only; rules vẫn đọc toàn URL trong RAM. Tối đa 10 URL/case; vượt hoặc thiếu ML/TI/extraction → PARTIAL. Không tự truy cập website/redirect.
+
+Policy riêng Hybrid Phishing tại `services/phishing_pipeline.py` (D-11): verified TI MATCH → DANGEROUS (`source=reputation`, `hard=false`); ML positive/rule medium trở lên/hai low khác nhau sau dedup → SUSPICIOUS; còn lại UNKNOWN. Không trả SAFE. `risk_score=null`. Đây là bổ sung phạm vi Phishing, chưa thay shared fusion của Long.
+
+Gemini mặc định tắt. Khi bật, nhận code/message/source của bằng chứng, không nhận URL hoặc text người dùng trong bước giải thích; không có quyền đổi risk. Timeout 15 giây và budget chung tính retry/rotation. Lỗi Gemini/TI không chặn rules/ML; DB lỗi trả PARTIAL + PERSISTENCE_UNAVAILABLE.
+
+Safe Browsing v5 chỉ nhận root/`www` thuộc registrable domain công khai theo PSL offline, không path/query/fragment/userinfo/port/IP hoặc subdomain khác. URL không phù hợp → SKIPPED_SENSITIVE. Chỉ so root làm giảm coverage; không cam kết phát hiện mọi URL chứa token. Local registry chỉ nhận entry có xác minh và hạn dùng; không đưa test dataset vào threat registry. NO_MATCH không chứng minh an toàn. Adapter đã test offline, chưa test Google live do chưa có key.
+
+Giới hạn HTTP hiện thực: 30 request/phút/socket-peer/process; tối đa 4 request nhận body đồng thời, request thứ 5 trả 503 trước khi đọc body. Body tối đa 10 MiB +128 KiB overhead, nhận trong 30 giây; analysis 60 giây. Không tin forwarded header; cần cấu hình lại theo deployment/proxy, không coi đây là chống DDoS hoàn chỉnh. Health là liveness, không xác minh readiness bằng inference/DB/API ngoài.
 
 Các fixture response dùng chung: [docs/examples](examples). Không có sample nào là kết quả thực thi.
 
@@ -297,6 +319,6 @@ Module hint chỉ thêm module phù hợp dữ liệu, không ghi đè kết qu�
 | 429 | Rate limit/budget endpoint; không gửi tiếp request model |
 | 500/503 | Lỗi hạ tầng ngoài kết quả phân tích, thông báo generic |
 
-Envelope: `{ "error": { "code": "SAFE_CODE", "message_vi": "Thông báo ngắn" }, "request_id": "opaque-id" }`. Không raw body, stack, path hay model prompt. Request validation handler phải loại nội dung input khỏi log/error mặc định.
+Envelope hiện thực: `{ "error": { "code": "SAFE_CODE", "message_vi": "Thông báo ngắn" } }`; `request_id` chưa được trả ở tất cả lỗi transport, client không được bắt buộc field này. Không raw body, stack, path hay model prompt. Request validation handler loại nội dung input khỏi lỗi mặc định.
 
 Không public history trong P0. DB lưu masked metadata; temp xóa ở mọi nhánh; API JSON và multipart đều có giới hạn. Không gửi credentials/PII không cần thiết sang Gemini. Ảnh qua vision/OCR và audio qua ASR có thể chứa PII trước extraction: không tuyên bố đã mask toàn bộ file; thông báo và xác minh quyền xử lý trước khi bật real provider.

@@ -4,6 +4,7 @@ import { MODULE_STATUS_LABEL, RISK, moduleLabel } from '../lib/labels'
 import type { ScreenConfig } from '../lib/screens'
 import type { AnalyzeResponse, Evidence } from '../lib/types'
 import I from './icons'
+import PhishingDetails from './PhishingDetails'
 
 interface Props {
   ref?: Ref<HTMLElement>
@@ -195,6 +196,8 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
             <span className="font-mono text-[14.5px] break-all text-ink">{r.entities.urls.join(', ')}</span>
           </div>
         )}
+
+        {r.phishing_details && <PhishingDetails details={r.phishing_details} />}
 
         {recs.length > 0 && (
           <Section title="Nên làm gì">

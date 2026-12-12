@@ -32,6 +32,7 @@ interface Props {
 export default function AnalysisForm(p: Props) {
   const { config, draft, busy } = p;
   const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const [dragging, setDragging] = useState(false);
 
@@ -246,6 +247,17 @@ export default function AnalysisForm(p: Props) {
                 Chọn tệp khác
               </button>
             )}
+            {config.kind === "link" && draft.linkMode === "qr" && (
+              <button
+                type="button"
+                onClick={() => cameraInput.current?.click()}
+                disabled={busy}
+                className="btn btn-glass"
+              >
+                <I.PhotoFill className="size-4" />
+                Chụp QR bằng camera
+              </button>
+            )}
           </div>
           <div className="flex items-center gap-2">
             {busy ? (
@@ -295,6 +307,12 @@ export default function AnalysisForm(p: Props) {
           </p>
         )}
 
+        {config.kind === "link" && draft.linkMode === "qr" && (
+          <p className="px-2 pt-2 text-[12.5px] text-muted">
+            Chụp rõ toàn bộ QR rồi bấm Kiểm tra. Có thể chọn ảnh từ thư viện; liên kết trong QR không được tự mở.
+          </p>
+        )}
+
         <input
           ref={fileInput}
           type="file"
@@ -305,6 +323,20 @@ export default function AnalysisForm(p: Props) {
             e.target.value = "";
           }}
         />
+
+        {config.kind === "link" && (
+          <input
+            ref={cameraInput}
+            type="file"
+            accept="image/png,image/jpeg"
+            capture="environment"
+            hidden
+            onChange={(e) => {
+              takeFile(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        )}
 
         {dragging && (
           <div className="pointer-events-none absolute inset-1 grid place-items-center rounded-[18px] border border-dashed border-navy/40 bg-white/95">

@@ -1,0 +1,244 @@
+"""Canonical FastAPI application. Run from backend: uvicorn app.main:app."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import time
+from collections import OrderedDict, deque
+from collections.abc import AsyncIterator, MutableMapping
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, cast
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api.analysis import router
+from app.services.preprocessing.privacy import mask_text
+
+MAX_BODY_BYTES = 10 * 1024 * 1024 + 128 * 1024
+
+
+class RequestGuards:
+    """Bound incoming bytes, including chunked bodies, before multipart parsing.
+
+    Rate limiting is per process and uses the socket peer, never a client-supplied
+    forwarded header. Deployments with a proxy need a separately reviewed policy.
+    """
+
+    def __init__(self, app: Any, *, limit: int = 30) -> None:
+        self.app = app
+        self.limit = limit
+        self.peers: OrderedDict[str, deque[float]] = OrderedDict()
+        self.upload_slots = asyncio.Semaphore(4)
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] != "http" or scope["path"].rstrip("/") != "/api/v1/analyze":
+            await self.app(scope, receive, send)
+            return
+        try:
+            async with asyncio.timeout(0.05):
+                await self.upload_slots.acquire()
+        except TimeoutError:
+            response = JSONResponse(
+                {
+                    "error": {
+                        "code": "ANALYSIS_BUSY",
+                        "message_vi": "Hệ thống đang bận, thử lại sau.",
+                    }
+                },
+                status_code=503,
+                headers={"Retry-After": "1"},
+            )
+            await response(scope, receive, send)
+            return
+        try:
+            await self._bounded(scope, receive, send)
+        finally:
+            self.upload_slots.release()
+
+    async def _bounded(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+
+        async def reject(status: int, code: str, message: str) -> None:
+            headers = {"Retry-After": "60"} if status == 429 else None
+            response = JSONResponse(
+                {"error": {"code": code, "message_vi": message}},
+                status_code=status,
+                headers=headers,
+            )
+            await response(scope, receive, send)
+
+        now = time.monotonic()
+        peer = (scope.get("client") or ("unknown",))[0]
+        for key in list(self.peers):
+            if not self.peers[key] or self.peers[key][-1] <= now - 60:
+                del self.peers[key]
+        history = self.peers.setdefault(peer, deque())
+        self.peers.move_to_end(peer)
+        while history and history[0] <= now - 60:
+            history.popleft()
+        if len(history) >= self.limit:
+            await reject(429, "RATE_LIMITED", "Đã vượt giới hạn yêu cầu, hãy thử lại sau.")
+            return
+        history.append(now)
+        if len(self.peers) > 1024:
+            self.peers.popitem(last=False)
+        headers = dict(scope.get("headers", []))
+        try:
+            declared = int(headers.get(b"content-length", b"0"))
+            if declared < 0:
+                raise ValueError
+        except ValueError:
+            await reject(400, "INVALID_INPUT", "Độ dài yêu cầu không hợp lệ.")
+            return
+        if declared > MAX_BODY_BYTES:
+            await reject(413, "BODY_TOO_LARGE", "Yêu cầu vượt giới hạn dung lượng.")
+            return
+        body = bytearray()
+        size = 0
+        try:
+            async with asyncio.timeout(30):
+                while True:
+                    message = await receive()
+                    if message["type"] == "http.disconnect":
+                        return
+                    size += len(message.get("body", b""))
+                    if size > MAX_BODY_BYTES:
+                        await reject(413, "BODY_TOO_LARGE", "Yêu cầu vượt giới hạn dung lượng.")
+                        return
+                    body.extend(message.get("body", b""))
+                    if not message.get("more_body", False):
+                        break
+        except TimeoutError:
+            await reject(408, "REQUEST_TIMEOUT", "Gửi yêu cầu quá thời gian.")
+            return
+
+        replayed = False
+
+        async def replay() -> dict[str, Any]:
+            nonlocal replayed
+            if replayed:
+                return cast(dict[str, Any], await receive())
+            replayed = True
+            return {"type": "http.request", "body": bytes(body), "more_body": False}
+
+        await self.app(scope, replay, send)
+
+
+def create_app(
+    *,
+    load_environment: bool = True,
+    settings: MutableMapping[str, str] | None = None,
+    rate_limit: int = 30,
+) -> FastAPI:
+    if load_environment:
+        from dotenv import load_dotenv
+
+        load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
+    config = os.environ if settings is None else settings
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        runtime = None
+        provider = None
+        if application.state.database_configured:
+            try:
+                from app.core.database import create_database_runtime
+                from app.database.repository import SQLAlchemyAnalysisRepository
+
+                runtime = create_database_runtime(config.get("DATABASE_URL", ""))
+                application.state.repository = SQLAlchemyAnalysisRepository(
+                    session_factory=runtime.session_factory,
+                )
+            except Exception:
+                application.state.repository = None
+        if config.get("AI_PROVIDER", "rules_only").lower() == "gemini":
+            from app.services.ai_provider.provider import GeminiProvider
+
+            provider = GeminiProvider(
+                api_key=config.get("GEMINI_API_KEYS") or config.get("GEMINI_API_KEY"),
+                model=config.get("GEMINI_MODEL"),
+                privacy_filter=mask_text,
+            )
+            application.state.provider = provider
+        try:
+            yield
+        finally:
+            if provider is not None:
+                await provider.aclose()
+            if runtime is not None:
+                await runtime.close()
+
+    application = FastAPI(
+        title="ShipCODE SENTINAL",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+    application.state.provider = None
+    application.state.repository = None
+    application.state.database_configured = bool(config.get("DATABASE_URL"))
+    application.state.threat_configured = bool(
+        config.get("SAFE_BROWSING_API_KEY") or config.get("PHISHING_THREAT_DB_PATH")
+    )
+    application.state.external_ai_allowed = config.get("AI_PROVIDER", "").lower() == "gemini"
+    application.state.allow_external_media = (
+        config.get("ALLOW_EXTERNAL_MEDIA", "false").lower() == "true"
+        and application.state.external_ai_allowed
+    )
+    application.state.analysis_slots = asyncio.Semaphore(4)
+    application.add_middleware(RequestGuards, limit=rate_limit)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:4173",
+            "http://127.0.0.1:4173",
+        ],
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+    )
+
+    @application.exception_handler(HTTPException)
+    async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
+        detail = (
+            exc.detail
+            if isinstance(exc.detail, dict)
+            else {
+                "code": "HTTP_ERROR",
+                "message_vi": "Yêu cầu chưa được xử lý.",
+            }
+        )
+        return JSONResponse({"error": detail}, status_code=exc.status_code)
+
+    @application.exception_handler(RequestValidationError)
+    async def validation_error(_: Request, __: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            {"error": {"code": "INVALID_INPUT", "message_vi": "Dữ liệu đầu vào không hợp lệ."}},
+            status_code=422,
+        )
+
+    @application.exception_handler(Exception)
+    async def unexpected_error(_: Request, __: Exception) -> JSONResponse:
+        return JSONResponse(
+            {
+                "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message_vi": "Tạm thời chưa xử lý được yêu cầu.",
+                }
+            },
+            status_code=500,
+        )
+
+    application.include_router(router)
+    return application
+
+
+app = create_app()

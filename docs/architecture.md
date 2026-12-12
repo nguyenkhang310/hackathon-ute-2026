@@ -1,6 +1,27 @@
-# ShipCODE SENTINAL — Thiết kế dự kiến
+# ShipCODE SENTINAL — Kiến trúc và phần đã triển khai
 
 **Trạng thái:** thiết kế phục vụ triển khai, chưa phải sơ đồ hệ thống đã chạy. **Writer:** Long. Nguyên Khang review UX, Nghĩa review data/provider, Trung Khang review trust boundary. Khi code đổi phải cập nhật sơ đồ.
+
+**Luồng Phishing đã chạy local ngày 12/12/2026:** web Khang → HTTP `app.main` → URL validation hoặc QR decode local → rules + ML hostname → TI adapter → policy Hybrid D-11 → masked repository → PostgreSQL → UI hiển thị bằng chứng. Chrome desktop/mobile emulation đã gửi HTTP thật; 6 QR dataset giải mã và lưu DB thật. TI live/camera điện thoại chưa kiểm. Sơ đồ tổng thể bên dưới vẫn là đích tích hợp; Job mới nối content detector, Scam Assistant chưa nối, không coi là ba module đã hoàn thiện.
+
+```mermaid
+flowchart LR
+  WEB[Web URL hoặc ảnh QR] --> HTTP[FastAPI validation và admission]
+  HTTP --> LOCAL[QR local / URL validation]
+  LOCAL --> RULE[Rules offline]
+  LOCAL --> ML[ML hostname JSON local]
+  LOCAL --> TI[TI privacy filter]
+  TI -->|Chỉ root công khai nếu có key| GSB[Google Safe Browsing v5]
+  RULE --> FUSION[Policy Phishing D-11]
+  ML --> FUSION
+  TI --> FUSION
+  FUSION --> DB[(PostgreSQL metadata đã mask)]
+  FUSION --> UI[Risk và bằng chứng trên web]
+  FUSION -->|Evidence code/message/source; tùy chọn| GEM[Gemini giải thích]
+  GEM --> UI
+```
+
+Gemini không đổi risk. Các URL đích không được fetch; Safe Browsing là API chính thức cố định, không phải HTTP tới website đáng ngờ. ML/rules tiếp tục khi API ngoài lỗi; persistence lỗi hiện limitation, không giả đã lưu.
 
 ## 1. Ranh giới và luồng dữ liệu
 
