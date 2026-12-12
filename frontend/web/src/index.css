@@ -522,29 +522,29 @@
     z-index: -1;
     pointer-events: none;
     overflow: hidden;
-    background: #f8fafb;
+    background: linear-gradient(135deg, #eaf3f8, #fafaf9 48%, #fff4eb);
   }
-  .app-backdrop::before,
-  .app-backdrop::after {
-    content: "";
+  .ambient-bubble {
+    --bubble-fill: rgb(255 192 138 / 0.42);
+    --bubble-edge: rgb(255 158 81 / 0.3);
     position: absolute;
-    inset: -35%;
-    background:
-      radial-gradient(ellipse at 25% 30%, rgb(255 164 85 / 0.5), transparent 44%),
-      radial-gradient(ellipse at 78% 65%, rgb(255 205 160 / 0.62), transparent 46%),
-      radial-gradient(ellipse at 50% 90%, rgb(255 175 110 / 0.38), transparent 40%);
-    animation: ambient-warm-drift 18s ease-in-out infinite;
-    animation-delay: -3s;
+    top: 0;
+    left: 0;
+    border-radius: 50%;
+    border: 1px solid rgb(247 122 11 / 0.18);
+    background: radial-gradient(
+      circle at 30% 25%,
+      rgb(255 255 255 / 0.75),
+      var(--bubble-fill) 48%,
+      var(--bubble-edge)
+    );
+    box-shadow: inset 1px 1px 12px rgb(255 255 255 / 0.6);
     will-change: transform;
   }
-  .app-backdrop::after {
-    background:
-      radial-gradient(ellipse at 75% 25%, rgb(143 203 238 / 0.42), transparent 42%),
-      radial-gradient(ellipse at 20% 65%, rgb(190 218 239 / 0.5), transparent 44%),
-      radial-gradient(ellipse at 60% 55%, rgb(255 235 212 / 0.45), transparent 48%);
-    animation-duration: 24s;
-    animation-delay: -9s;
-    animation-direction: reverse;
+  .ambient-bubble-cool {
+    --bubble-fill: rgb(158 209 239 / 0.36);
+    --bubble-edge: rgb(95 173 222 / 0.2);
+    border-color: rgb(95 173 222 / 0.2);
   }
   .wordmark {
     display: inline-block;
@@ -1138,9 +1138,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app-backdrop::before,
-  .app-backdrop::after {
-    animation: none;
+  .ambient-bubble {
     will-change: auto;
   }
   .sidebar-icon {
@@ -1159,20 +1157,5 @@
   .url-part,
   .url-part-label {
     transition: none;
-  }
-}
-
-@keyframes ambient-warm-drift {
-  0%, 100% {
-    transform: translate3d(-7vw, 4vh, 0) rotate(-6deg) scale(1.04);
-  }
-  25% {
-    transform: translate3d(10vw, -9vh, 0) rotate(6deg) scale(1.1);
-  }
-  50% {
-    transform: translate3d(14vw, 5vh, 0) rotate(-4deg) scale(1.02);
-  }
-  75% {
-    transform: translate3d(-8vw, 10vh, 0) rotate(3deg) scale(1.08);
   }
 }

@@ -216,3 +216,11 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
   biểu đồ Tổng quan có độ trong để màu nền hiện nhẹ qua nội dung. Đã kiểm ảnh cách
   nhau 2 giây, cả vùng trái/giữa/phải đều đổi màu; Chrome 390/1440 px không tràn ngang,
   nền không chặn thao tác và giảm chuyển động vẫn tắt animation. Build/typecheck qua.
+- Theo yêu cầu bong bóng nảy mép, thay nền gradient trôi bằng AnimatedBackground.
+  Sáu bong bóng cam/xanh chạy requestAnimationFrame, 22–36 px/giây trên desktop và
+  hệ số 0,7 trên điện thoại. Giới hạn theo đường kính, đảo vận tốc khi chạm từng mép,
+  cập nhật kích thước/giới hạn khi resize. Dừng khi tab ẩn hoặc giảm chuyển động.
+- Chrome kiểm bằng đồng hồ điều khiển 60 giây mô phỏng, ghi nhận nảy đủ trái/phải/
+  trên/dưới, vị trí luôn trong viewport. Resize 1440 → 390 px không tràn. Kiểm riêng
+  thời gian thật cho chuyển động liên tục, dừng và chạy lại theo media preference.
+  79 test web qua và build/typecheck qua, bundle hiện 505,12 kB (gzip 150,29 kB).

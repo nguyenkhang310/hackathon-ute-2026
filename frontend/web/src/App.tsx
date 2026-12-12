@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AnalysisScreen from './components/AnalysisScreen'
+import AnimatedBackground from './components/AnimatedBackground'
 import HistorySheet from './components/HistorySheet'
 import ImageLightbox from './components/ImageLightbox'
 import Modal from './components/Modal'
@@ -131,7 +132,7 @@ function Shell() {
 
   return (
     <AppContext.Provider value={api}>
-      <div className="app-backdrop" aria-hidden="true" />
+      <AnimatedBackground />
       <a
         href="#main"
         onClick={(e) => {
