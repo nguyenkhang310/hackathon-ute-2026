@@ -13,7 +13,17 @@ Foundation + Phishing Core đã kích hoạt. Baseline `main` / `6bd246b`, chỉ
 
 Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay trạng thái ghi branch/commit, lệnh và kết quả thực tế; không sửa status người khác.
 
-## Hiện hành — nhận bàn giao Long và Trung Khang — 12/12/2026
+## Hiện hành — đồng bộ main và bàn giao source — 12/12/2026
+
+- Người dùng đã cho phép pull, xử lý conflict và push. Commit tính năng Nghĩa: **`547def7`**; merge code team từ `origin/main@6fc6b34`: **`d6dde0c`**. Đợt cập nhật này chuẩn bị push lên `main`, không tạo branch riêng.
+- Chỉ conflict `.gitignore`: đã giữ cả ignore secret của TK và ignore tài liệu/dataset/model cá nhân của Nghĩa. `.env`, CSV, AGENTS/playbook/HANDOFF cá nhân không có trong commit. Status tại đường dẫn mới là tài liệu bàn giao cho team.
+- Sau merge: lệnh unittest N-01/N-02/N-03 **54 tests / 7.482s / OK / exit0**. Quét 83 text files sẽ xuất bản theo regex secret của TK + credential hiện có trong `.env`: không phát hiện; parse 29 Python files hợp lệ; không còn merge marker; `git diff --cached --check` exit0. Đây không phải full pytest/security suite: máy chưa có pytest, không cài thêm.
+- Code TK đã pull được, gồm `voice_scam/model_output.py`, files/privacy/audio và security README mục 7. **Chưa có Long `67df1a2`**: fetch lại sau merge vẫn không thấy object hoặc thay đổi mới trên main. Chưa có schema/context/pyproject/uv.lock/core DB của Long ở checkout; phần bind runtime và repository async tiếp tục BLOCKED bởi code chưa được chuyển.
+- Đối chiếu thật với TK: `VOICE_MODEL_TASK=voice_scam_transcript_analysis`, `RESPONSE_SCHEMA` là JSON Schema dạng dict có `has_speech_content`; provider hiện chỉ nhận Pydantic schema và chưa whitelist task này. Đây là gap tích hợp đã xác nhận; không giả là Voice AI đã chạy. ASR `has_speech` khác cờ phân tích transcript, vẫn chưa triển khai.
+- Tiếp tục sau khi Long chuyển code: bind shared types/context/errors → provider/helper/detector → repository `session_factory` + async transaction/migration env → test lock chung và PostgreSQL được cấp phép. Không tải model hoặc tạo DB trong lượt sync này; dev vẫn `AI_PROVIDER=mock`.
+- Long chỉ cần nhận SHA `547def7`, pull main và đọc status này; không cần Nghĩa gửi riêng source/key/dataset. Long cần chuyển commit `67df1a2`, chốt Voice schema với TK và cập nhật root/docs link status cũ sang đường dẫn mới.
+
+## Thông tin bàn giao nhận trước khi pull — 12/12/2026
 
 Phần này cập nhật cấu hình và dependency so với lịch sử N-01R bên dưới; chưa có thay đổi source.
 
