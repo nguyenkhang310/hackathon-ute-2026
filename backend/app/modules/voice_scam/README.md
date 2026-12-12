@@ -48,13 +48,17 @@ budget tối đa 3 calls kể cả retry; bình thường ASR + semantic dùng 2
 | `local.py` | CLI và CPU/MPS inference; bytes/decoder giới hạn, không network |
 | `requirements-local.txt`, `requirements-macos.lock` | Optional model dependencies, không chạm lock chung |
 | `contracts.py`, `worker.py` | Output có kiểm enum/số hữu hạn/timestamp; process timeout/cancel, không truyền key vào worker |
-| `transcription.py` | Consent, binding active file và schema ASR; không tin transcript model tự sinh |
 | `API.md` | Contract và hướng dẫn session app |
 | `tests/` | Validation, consent, quality, model thật, cleanup, timeout và hồi quy |
 
-Phần nối tối thiểu nằm trong main.py, schemas/http.py, services/analysis.py và method
-provider.transcribe_audio. Không đổi Job/Phishing/database/global hard rules. ModuleResult
+Phần nối tối thiểu nằm trong api/analysis.py, voice_slots của main.py, schemas/http.py và
+services/analysis.py. Tái sử dụng ASR/validation do Nghĩa đã cung cấp trong provider chung;
+không tạo adapter SDK khác. Không đổi Job/Phishing/database/global hard rules. ModuleResult
 content vẫn là Scam Assistant; âm thanh có section voice_assessment riêng, không giả evidence.
+
+ASR cần cả `audio_processing=external_ai` của request và `ALLOW_EXTERNAL_MEDIA=true` phía
+server. Thiếu một trong hai vẫn chỉ chấm local; không bật lại quyền server từ client.
+Audio prototype chưa ghép persistence hoặc Phishing cho URL trong transcript; trả limitation.
 
 ## Trạng thái và dữ liệu Việt
 

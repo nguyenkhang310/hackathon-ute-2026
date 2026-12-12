@@ -65,7 +65,8 @@ def test_health_does_not_infer_or_claim_readiness(app, monkeypatch):
     response = call(app, "GET", "/api/v1/health")
     assert response.status_code == 200
     assert response.json()["capabilities"]["local_ml"] == "not_verified"
-    assert response.json()["capabilities"]["audio"] == "not_supported"
+    # NK-V01 exposes optional uncalibrated audio; health still must not load/infer it.
+    assert response.json()["capabilities"]["audio"] == "optional_local_unvalidated"
 
 
 def test_http_success_still_unknown_when_negative_model_and_no_match(app):

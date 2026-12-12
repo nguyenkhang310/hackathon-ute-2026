@@ -7,8 +7,9 @@ do Nguyên Khang chịu trách nhiệm backend; session app chỉ sửa `fronten
 chỉ dẫn hiện hành này hơn mô tả dừng bên dưới. Không khôi phục code TK đã xóa.
 
 - Runtime mới: model CPU optional worker trong module này; không server/DB/SDK riêng.
-- Shared HTTP/audio binding tối thiểu ở main.py, schemas/http.py, services/analysis.py,
-  provider.transcribe_audio do session Voice cập nhật và kiểm hồi quy. Không sửa Job/Phishing.
+- Shared HTTP/audio binding tối thiểu ở api/analysis.py, main.py, schemas/http.py,
+  services/analysis.py do session Voice cập nhật và kiểm hồi quy. Tái sử dụng ASR mới của
+  Nghĩa trên provider chung. Không sửa Job/Phishing.
 - Model dependencies khóa riêng cho worker macOS; không thay backend/uv.lock.
 - Mặc định local_only, chỉ gửi raw audio sang provider chung khi có external_ai rõ ràng.
 - Chưa benchmark tiếng Việt: authenticity=UNKNOWN, vietnamese_validated=false; không phần

@@ -68,6 +68,8 @@ class AnalysisResponse(ContractModel):
 
     @model_validator(mode="after")
     def validate_safe(self) -> Self:
+        if self.voice_assessment is not None and self.risk_level == "SAFE":
+            raise ValueError("Unvalidated acoustic assessment cannot certify safe audio")
         if self.risk_level == "SAFE" and (
             self.status != "ANALYZED" or self.analysis_mode != "REAL" or self.signals
         ):

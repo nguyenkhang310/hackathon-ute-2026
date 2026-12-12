@@ -53,3 +53,37 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
 - Test: `cd backend && .venv/bin/pytest -q` → **1299 passed, 2 QR skipped**, 1 warning Starlette/httpx được giữ. Có 20 test mới cho catalog/scenario/source/privacy/opaque quote/parity. Ruff module PASS; mypy strict 4 file liên quan PASS; export_knowledge --check PASS. `cd frontend/web && npm test && npm run build` → **29 test passed**, build/typecheck PASS.
 - Chrome + Gemini 3.5 Flash-Lite thật: 4 text synthetic (ngân hàng xin OTP, điều tra/chuyển tiền/bí mật, biên lai ép giao, phòng tránh OTP) + 1 ảnh PNG OTP. Tất cả HTTP 200/REAL/ANALYZED; OTP và ảnh cảnh báo cao, hai mẫu tiền/biên lai SUSPICIOUS theo policy cũ, tin phòng tránh SAFE. Source links/accordion/mẫu tương đồng hiển thị đúng; mobile 390px không tràn, không page error trong lượt text. Không dùng các ca ít này làm accuracy benchmark.
 - Hạn chế/giải thích/ba câu phản biện và demo cụ thể: [REFERENCE_GUIDE.md](../../app/modules/scam_assistant/REFERENCE_GUIDE.md). Còn cần review độc lập/người dùng và đánh giá ngoài bộ synthetic; catalog không bao phủ mọi thủ đoạn, không phải truy vấn người/tài khoản/URL trong danh sách lừa đảo.
+# NK-V01 — AASIST-L local và audio HTTP, mở lại 12/12/2026
+
+- **DONE ở mức prototype runtime/API; NK-V02 NOT TESTED/BLOCKED dữ liệu/hiệu chỉnh.** User giao
+  Nguyên Khang phần Voice; session khác làm frontend/app. Không khôi phục source TK đã xóa.
+- AASIST-L upstream MIT pin a04c9863f63d44471dde8a6abcb3b082b07cd1d1; checksum trọng số
+  814331d088032bb4c3fa61cc014789eadeed464209dd094ab3a2dd6ffbdce27a. Vendor giữ nguyên
+  byte/license/notice; tải trọng số chủ động, không commit model hoặc tải khi inference.
+- Worker optional .venv torch 2.11.0/NumPy 2.5.5, lock macOS riêng; không sửa lock backend vì
+  Voice. API chung gọi process CPU 2 threads; chỉ một audio job/lần, timeout/kill/wait/cleanup.
+- WAV/MP3 10 MiB/60s, decoder không network, gate ngắn/im lặng/clipping, mono 16k/window
+  64600, logits và timestamps. Model preference chưa là xác suất hoặc kết luận danh tính.
+- Mặc định local_only không gọi provider. external_ai phải có opt-in request và quyền server
+  ALLOW_EXTERNAL_MEDIA=true; ASR/handle/PII/budget dùng provider Nghĩa vừa bàn giao. Orchestrator
+  nối transcript vào Scam Assistant có quote/rule/source, không detector gọi detector.
+- Ghép remote main 580f4f3: giữ canonical api.analysis, Phishing/QR/persistence/provider và web
+  của Nghĩa; port Voice vào cùng route, không dùng hai HTTP handler. Không sửa frontend/app.
+- API thêm voice_assessment nullable; authenticity UNKNOWN, vietnamese_validated=false. Không
+  SAFE cho audio chưa hiệu chỉnh; warning OTP vẫn DANGEROUS/PARTIAL. Chưa persistence Voice,
+  chưa Phishing cho URL transcript, chưa video/native end-to-end. Contract tại voice_scam/API.md.
+- Kiểm tra sau ghép: từ backend `.venv/bin/pytest -q`: **1398 passed, 1 skipped** (model suite
+  optional chạy riêng), 67 subtests, 1 warning Starlette/httpx; `.venv/bin/pytest -q
+  app/services/ai_provider/test_provider.py`: **61 passed**, 56 subtests. Optional model env
+  `python -m pytest -q app/modules/voice_scam/tests/test_model_local.py`: **6 passed**. Web
+  `npm test && npm run build`: **42 passed**, TypeScript/Vite build thành công. Ruff và mypy
+  sáu file shared/worker/contracts trực tiếp PASS; vendor không format/lint lại.
+- Smoke thật: bản TTS Linh tiếng Việt tự soạn 8.6884s, không clone danh tính. CPU CLI 2.05s
+  cold, MPS 8.454s cold, không coi một lượt là benchmark. Canonical HTTP WAV local 2.565s,
+  MP3 local 200/SCORED_UNVALIDATED; opt-in Gemini thật 5.806s → DANGEROUS/PARTIAL,
+  SA_OTP_REQUEST/SA_AUTHORITY_PRESSURE, acoustic vẫn UNKNOWN. Không lưu audio riêng tư/Git.
+- ASR live đã bật lại năng lực media trong .env local (không commit); vẫn cần consent từng
+  audio request. Installer SHA-256 chạy thật, lock require-hashes dry-run hợp lệ. Quyền truy
+  cập VSASV/SEA-Spoof chưa chấp thuận/tải; chưa EER/FPR/FNR tiếng Việt hoặc fine-tune.
+- File/luồng/trade-off/phản biện: voice_scam/README.md; session app chỉ cần API.md, không cài
+  model trong điện thoại. Khi ghép thiết bị thật cần xét host/HTTPS/mạng và dạng ghi âm M4A/OGG.

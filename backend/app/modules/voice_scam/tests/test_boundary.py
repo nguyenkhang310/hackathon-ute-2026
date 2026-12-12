@@ -92,6 +92,27 @@ def test_local_default_never_calls_external_provider_and_never_claims_safe():
     assert response.headers["cache-control"] == "no-store"
 
 
+def test_server_can_disable_external_audio_despite_request_consent():
+    provider = Provider()
+    with patch("app.services.analysis.score_file", return_value=report()):
+        with TestClient(
+            create_app(provider=provider, settings={"ALLOW_EXTERNAL_MEDIA": "false"})
+        ) as client:
+            response = send(client, audio_processing="external_ai")
+    assert response.status_code == 200 and response.json()["risk_level"] == "UNKNOWN"
+    assert not provider.calls
+
+
+def test_one_voice_slot_rejects_second_job_before_starting_worker():
+    application = create_app()
+    application.state.voice_slots = asyncio.Semaphore(0)
+    with patch("app.services.analysis.score_file") as score:
+        with TestClient(application) as client:
+            response = send(client)
+    assert response.status_code == 429
+    score.assert_not_called()
+
+
 @pytest.mark.parametrize(
     "text,fail", [(OTP, False), ("Chiều nay gặp nhau nhé.", False), (None, False), (OTP, True)]
 )

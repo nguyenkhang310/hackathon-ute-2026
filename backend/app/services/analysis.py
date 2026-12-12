@@ -94,7 +94,6 @@ async def analyze_voice_request(
             context,
         )
         content_response = response_for(result, context)
-        content_response.voice_assessment = report
         content_response.modules_run.insert(0, "voice_scam")
         content_response.module_statuses.insert(0, response.module_statuses[0])
         if not result.signals:
@@ -102,6 +101,10 @@ async def analyze_voice_request(
         else:
             content_response.category = "VOICE_SCAM"
         content_response.status = "PARTIAL" if result.signals else "NEED_REVIEW"
+        content_response.voice_assessment = report
+        content_response.analysis_mode = (
+            "MOCK" if "MOCK" in {extracted.analysis_mode, result.analysis_mode} else "REAL"
+        )
         content_response.limitations_vi = list(
             dict.fromkeys(
                 [

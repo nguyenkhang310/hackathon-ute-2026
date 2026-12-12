@@ -28,6 +28,7 @@ Nếu người dùng đồng ý gửi bản ghi sang Gemini để chép lời v�
 `audio_processing=external_ai`. Audio có thể chứa PII chưa che; không opt-in sẵn. Không có
 opt-in, API không gọi provider và không phân tích nội dung lời nói. Không gửi audio ra ngoài
 nếu file/chất lượng/model worker lỗi. Âm thanh xử lý trong request, không có history/download.
+Server cũng phải cho phép `ALLOW_EXTERNAL_MEDIA=true`; request không thể vượt quyền đó.
 
 ## Response
 
@@ -81,5 +82,5 @@ thể DANGEROUS/PARTIAL khi acoustic chưa xác thực; không để acoustic h�
 - API local đang bind loopback và TrustedHost của máy dev. Simulator iOS cùng Mac có thể
   thử loopback; điện thoại thật cần đợt cấu hình mạng/HTTPS/host phù hợp, chưa được nghiệm thu.
 
-OpenAPI của backend phản ánh field mới. Session app chỉ sửa `frontend/app/`; báo nhu cầu đổi
+Schema backend phản ánh field mới; canonical app hiện tắt OpenAPI public. Session app chỉ sửa `frontend/app/`; báo nhu cầu đổi
 contract cho session Voice thay vì sửa shared schema/entrypoint đồng thời.
