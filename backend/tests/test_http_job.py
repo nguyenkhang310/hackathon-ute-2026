@@ -234,3 +234,47 @@ def test_pasted_post_with_surrounding_whitespace_is_still_analysed(padding: str)
         assert status == 200 and body["risk_level"] == "SUSPICIOUS", repr(text)
         assert body["module_statuses"][0]["error_code"] != "MODULE_FAILED"
         assert body["job_details"]["risk_index"] >= 60
+
+
+def test_ai_failure_falls_back_to_a_scored_rules_only_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.job_scam.service import JobScamModule
+
+    original = JobScamModule.assess
+
+    async def flaky(self, submission, *, context=None, prepared=None):  # type: ignore[no-untyped-def]
+        if context is not None:  # the full (AI-capable) run
+            raise TimeoutError
+        return await original(self, submission)
+
+    monkeypatch.setattr(JobScamModule, "assess", flaky)
+    status, body = analyze({"input_type": "job", "text": FEE})
+    assert status == 200 and body["risk_level"] == "SUSPICIOUS"
+    assert body["job_details"]["risk_index"] >= 60
+    assert any("AI lỗi" in item for item in body["limitations_vi"])
+
+
+def test_total_failure_says_error_not_missing_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.modules.job_scam.service import JobScamModule
+
+    async def broken(self, submission, *, context=None, prepared=None):  # type: ignore[no-untyped-def]
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(JobScamModule, "assess", broken)
+    status, body = analyze({"input_type": "job", "text": FEE})
+    assert status == 200 and body["risk_level"] == "UNKNOWN"
+    assert "gặp lỗi" in body["reasons_vi"][0] and "boom" not in str(body)
+
+
+def test_scorecard_failure_keeps_the_detector_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.services.analysis as service
+
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("scorecard bug")
+
+    monkeypatch.setattr(service, "assess_scorecard", broken)
+    status, body = analyze({"input_type": "job", "text": FEE})
+    assert status == 200 and body["risk_level"] == "SUSPICIOUS"
+    assert "JOB_UPFRONT_FEE" in {s["code"] for s in body["signals"]}
+    assert body.get("job_details") is None

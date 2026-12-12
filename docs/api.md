@@ -302,7 +302,7 @@ muốn hiển thị đầy đủ cần đọc các field sau:
 | Field trong `job_details` | Kiểu và ý nghĩa |
 | --- | --- |
 | `version` | Chuỗi phiên bản bộ tiêu chí; hiện là `job-criteria-2026-12-12` |
-| `risk_index` | Số nguyên `0..100`, hoặc `null` khi nội dung quá thiếu/ảnh không đọc được; là tổng theo tiêu chí và sàn/trần, **không phải xác suất lừa đảo** |
+| `risk_index` | Số nguyên `0..100`, hoặc `null` chỉ khi không có chữ nào ngoài đường link hoặc ảnh không đọc được; tin ngắn/thiếu tên công ty vẫn được chấm. Là tổng theo tiêu chí và sàn/trần, **không phải xác suất lừa đảo** |
 | `band`, `band_vi` | `LOW|CAUTION|HIGH|VERY_HIGH|INSUFFICIENT` và nhãn tiếng Việt; `INSUFFICIENT` đi với `risk_index=null` |
 | `index_note_vi`, `headline_vi` | Giải thích giới hạn của chỉ số và câu tóm tắt; headline có thể xuất hiện ở `reasons_vi[0]` |
 | `criteria` | Mảng tiêu chí theo bảng dưới; có cả `HIT` và `CLEAR` để người dùng thấy đã xét gì |
@@ -317,8 +317,17 @@ Mỗi phần tử `criteria` có `code`, `group`, `label_vi`, `status: HIT|CLEAR
 UI giữ nguyên tên nguồn, không gọi mọi link là xác minh pháp lý. `wage` có `quote`, `unit`,
 `min_vnd`/`max_vnd`, `hours_per_day`, `hours_assumed`, `hourly_min`/`hourly_max`,
 `average_hourly`, `minimum_hourly_lowest`, `ratio_min`/`ratio_max`, `band`/`band_vi`,
-`easy_work`, `skilled`, `points`, `explanation_vi`. Các phép quy đổi hoặc giả định nằm trong
-`explanation_vi`; số giờ mặc định phải được nói rõ khi `hours_assumed=true`.
+`easy_work`, `skilled`, `commission_based`, `points`, `explanation_vi`. Các phép quy đổi
+hoặc giả định nằm trong `explanation_vi`; số giờ mặc định phải được nói rõ khi
+`hours_assumed=true`. `commission_based=true` khi con số cao nhất chủ yếu là hoa hồng/thưởng
+và tin có lương cơ bản ở mức bình thường: không cộng điểm (tối đa 5 nếu kèm "việc nhẹ/không cần
+kinh nghiệm") và `explanation_vi` nêu rõ lương cơ bản.
+
+Câu lệnh nhắm vào AI trong tin (prompt injection) được ghi là tiêu chí `PROMPT_INJECTION`
+(chỉ số tối thiểu 25, band `CAUTION`) nhưng **không** tạo signal Job Scam và không đổi
+`risk_level` (quyết định JA-27, 12/12). Khi bước AI của Job lỗi/hết hạn mức/quá thời gian,
+backend chạy lại chỉ bằng luật và vẫn trả `job_details` (thêm giới hạn "Bước phân tích AI
+lỗi…"); chỉ khi cả hai lần đều lỗi mới trả `job_details=null` với lý do "Hệ thống gặp lỗi…".
 
 Chỉ số không thay `risk_level`: `risk_score` vẫn `null`, và band `VERY_HIGH` tự nó không làm
 response thành `DANGEROUS`. Quy tắc hard/fusion ở D-06 vẫn quyết định nhãn rủi ro. Tín hiệu

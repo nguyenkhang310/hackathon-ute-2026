@@ -4,7 +4,8 @@ The HTTP lifecycle in api.analysis adds Phishing and persistence after extractio
 Standalone adapter callers can still use analyze_request without those stages.
 """
 
-from typing import Literal, cast
+import asyncio
+from typing import Any, Literal, cast
 
 from app.modules.job_scam.domain import JobReport, JobSubmission
 from app.modules.job_scam.local import URLS
@@ -205,7 +206,10 @@ def job_response(
     """
     result = report.module_result
     # TK scorecard: fixed published criteria over Long's signals + deterministic checks.
-    assessment = assess_scorecard(text, report) if text.strip() else None
+    try:
+        assessment = assess_scorecard(text, report) if text.strip() else None
+    except Exception:
+        assessment = None  # The detector's own result still answers without the scorecard.
     card = assessment.scorecard if assessment else None
     signals = [*result.signals, *(assessment.extra_signals if assessment else [])][:200]
     missing_route = bool(result.entities.urls) and not phishing_checked
@@ -277,16 +281,89 @@ def job_response(
     )
 
 
+JOB_AI_FALLBACK_NOTE = (
+    "Bước phân tích AI lỗi, hết hạn mức hoặc quá thời gian; kết quả dựa trên luật và "
+    "bộ tiêu chí công khai."
+)
+
+
+def job_unavailable(context: AnalysisContext, *, empty: bool) -> dict[str, Any]:
+    """Last resort only: empty input, or both the full and the rules-only runs failed."""
+    return {
+        "case_id": context.request_id,
+        "status": "NEED_REVIEW",
+        "category": "JOB_SCAM",
+        "risk_level": "UNKNOWN",
+        "risk_score": None,
+        "analysis_mode": context.analysis_mode,
+        "signals": [],
+        "reasons_vi": [
+            "Chưa có nội dung tuyển dụng để kiểm tra."
+            if empty
+            else "Hệ thống gặp lỗi khi phân tích tin tuyển dụng này."
+        ],
+        "recommendations_vi": [
+            "Dán nội dung bài tuyển dụng hoặc chụp màn hình rõ chữ rồi kiểm tra lại."
+            if empty
+            else "Thử lại sau ít phút; trong lúc chờ, không chuyển tiền hay gửi giấy tờ.",
+            NO_SIGNAL_ADVICE[2],
+        ],
+        "entities": {"urls": [], "phones_masked": [], "bank_accounts_masked": []},
+        "modules_run": ["job_scam"],
+        "module_statuses": [
+            {
+                "module": "job_scam",
+                "status": "PARTIAL",
+                "error_code": "EXTRACTION_FAILED" if empty else "MODULE_FAILED",
+            }
+        ],
+        "limitations_vi": ["Module tuyển dụng chưa hoàn tất; kết quả module khác được giữ."],
+    }
+
+
+async def job_result(
+    prepared: PreparedInput, context: AnalysisContext, *, phishing_checked: bool = False
+) -> dict[str, Any]:
+    """Always return a scored Job result when there is text (TK, 12/12).
+
+    1) full run (rules + AI when configured); 2) on any failure (AI error, quota, timeout)
+    a rules-only rerun, so the deterministic scorecard still answers; 3) a clear error.
+    JobSubmission strips whitespace and assess() requires prepared.text to match exactly,
+    so both get the same stripped text.
+    """
+    text = (prepared.text or "").strip()
+    if not text:
+        return job_unavailable(context, empty=True)
+    job_input = prepared.model_copy(update={"text": text})
+    try:
+        async with asyncio.timeout(min(35, context.budget.seconds_remaining())):
+            report = await JobScamModule().assess(
+                JobSubmission(text=text), context=context, prepared=job_input
+            )
+        return job_response(report, context, text, phishing_checked=phishing_checked).model_dump()
+    except Exception:
+        pass  # Fall through to the rules-only run; never surface internals.
+    try:
+        async with asyncio.timeout(10):
+            report = await JobScamModule().assess(JobSubmission(text=text))  # no AI provider
+        response = job_response(report, context, text, phishing_checked=phishing_checked)
+        response.limitations_vi = list(
+            dict.fromkeys([JOB_AI_FALLBACK_NOTE, *response.limitations_vi])
+        )[:20]
+        return response.model_dump()
+    except Exception:
+        return job_unavailable(context, empty=False)
+
+
 async def analyze_job_text(
     text: str, context: AnalysisContext, prepared: PreparedInput | None = None
 ) -> AnalysisResponse:
-    text = text.strip()  # JobSubmission strips; assess() needs prepared.text to match exactly.
-    if prepared is not None:
-        prepared = prepared.model_copy(update={"text": text})
-    report = await JobScamModule().assess(
-        JobSubmission(text=text), context=context, prepared=prepared
+    data = prepared or PreparedInput(
+        input_type="job", text=text, extraction_source="user_text", extraction_complete=True
     )
-    return job_response(report, context, text)
+    if data.text != text:
+        data = data.model_copy(update={"text": text})
+    return AnalysisResponse.model_validate(await job_result(data, context))
 
 
 async def analyze_request(

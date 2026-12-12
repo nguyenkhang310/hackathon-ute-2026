@@ -50,7 +50,6 @@ EXTRA_SIGNALS = {
     "SECRECY": ("JOB_SECRECY_PRESSURE", "medium"),
     "MINOR": ("JOB_MINOR_TARGETING", "medium"),
     "ABROAD": ("JOB_ABROAD_LURE", "medium"),
-    "PROMPT_INJECTION": ("JOB_PROMPT_INJECTION", "medium"),
     "WAGE": ("JOB_WAGE_ANOMALY", "medium"),
 }
 
@@ -65,6 +64,27 @@ _FEE = re.compile(
     r"(?:dong phuc|ho so|giu cho|giu suat|dao tao|thi tuyen|the nhan vien|kich hoat|xac nhan|"
     r"thiet bi|may lam viec|nhan viec|bao lanh|tai lieu|dang ky|tuyen dung)\b"
 )
+_FEE_PURPOSE = (
+    r"(?:dong phuc|ho so|giu cho|giu suat|dao tao|thi tuyen|the nhan vien|kich hoat|xac nhan|"
+    r"thiet bi|may lam viec|nhan viec|bao lanh|tai lieu|dang ky|tuyen dung|duoc lam|di lam)"
+)
+# "Đóng 99k kích hoạt", "chuyển 200.000đ để giữ suất": a paid amount tied to getting the job.
+_FEE_AMOUNT = re.compile(
+    r"\b(?:dong|nop|chuyen khoan|chuyen|thanh toan)\s[^\n]{0,25}?\d(?:[.,]?\d){0,9}\s?"
+    r"(?:k|tr|trieu|nghin|ngan|d|vnd|dong)\b[^\n]{0,30}?\b" + _FEE_PURPOSE + r"\b"
+)
+# Salary wording or a negation near the amount: "lương chuyển khoản 10 triệu", "miễn phí".
+_PAY_WORDS_NEAR = re.compile(
+    r"\b(?:luong|thu nhap|thuong|hoa hong|tra luong|nhan luong|phu cap)\b"
+    r"|\b(?:mien phi|khong (?:thu|mat|can dong|yeu cau|bao gio)|ho tro|cong ty chiu)\b"
+)
+_FEE_EN = re.compile(
+    r"\b(?:registration|training|application|processing|activation|onboarding|starter kit)\s"
+    r"(?:fee|deposit|payment)s?\b"
+    r"|\bpay\s(?:a\s|an\s|the\s)?\$?\d[^\n]{0,30}?\b(?:fee|deposit)\b"
+    r"|\bupfront\s(?:fee|payment|deposit)\b"
+)
+_NEGATED_EN = re.compile(r"\b(?:no|never|free of|without any)\s(?:\w+\s){0,2}?(?:fee|fees|deposit)")
 # A warning/awareness sentence ("Cảnh giác: tin đòi phí giữ chỗ là lừa đảo") is not a demand.
 _WARNING = re.compile(
     r"\b(?:canh giac|canh bao|dau hieu lua dao|la lua dao|chieu lua|chieu tro|thu doan|"
@@ -80,6 +100,7 @@ _TOPUP = re.compile(
     r"\b(?:rut|nhiem vu|don ao|don hang|goi vip|vip|cap do|nang cap|mo khoa|giai ngan|"
     r"kich hoat|hoa hong)\b"
     r"|\b(?:rut tien|rut)\b[^\n]{0,40}?\b(?:phai|can|bat buoc)\s(?:nap|dong|chuyen)\b"
+    r"|\bnap\b[^\n]{0,40}?\bde\s(?:nhan|lam|duoc|mo|bat dau|kich hoat|rut)\b"
 )
 _CREDENTIAL = re.compile(
     r"\b(?:gui|cung cap|doc|dua|chup|nhan|cho)\s(?:[a-z]{1,8}\s){0,3}?"
@@ -93,6 +114,10 @@ _DOC_HOLD = re.compile(
     r"\b(?:giu|giu lai|thu giu|the chap|cam|de lai)\s(?:[a-z]{1,8}\s){0,3}?"
     r"(?:ban goc|ban chinh|cccd goc|can cuoc goc|bang goc|giay to goc|cccd|can cuoc|cmnd|"
     r"van bang|bang tot nghiep|ho chieu)\b"
+    r"|\b(?:ban goc|ban chinh)\b[^\n.]{0,50}?\b(?:giu|giu lai|thu giu|the chap)\b"
+)
+_DOC_NEGATED = re.compile(
+    r"\bkhong\s(?:bao gio\s)?(?:giu|the chap|thu giu|yeu cau|thu|can)\b|\bdoi chieu\b"
 )
 _SECRECY = re.compile(
     r"\b(?:xoa|xoa het|go)\s(?:[a-z]{1,8}\s){0,2}?(?:tin nhan|doan chat|lich su|cuoc tro chuyen)\b"
@@ -115,13 +140,22 @@ _NO_PAPERS = re.compile(
     r"\bkhong can (?:cccd|can cuoc|cmnd|giay to tuy than|bo me|phu huynh|cha me)\b"
 )
 _ABROAD = re.compile(
-    r"\b(?:campuchia|cambodia|myanmar|dubai|philippines|nuoc ngoai|xuat canh|"
-    r"(?:sang|o|tai) (?:lao|cam|thai)|bien gioi|tieu ngach)\b"
+    r"\b(?:campuchia|cambodia|myanmar|dubai|philippines|nuoc ngoai|xuat canh|xkld|"
+    r"xuat khau lao dong|dai loan|nhat ban|han quoc|ba lan|chau au|singapore|malaysia|"
+    r"thai lan|(?:sang|o|tai) (?:lao|cam|thai)|bien gioi|tieu ngach)\b"
 )
-_ABROAD_LURE = re.compile(
-    r"\b(?:viec nhe|luong cao|khong can kinh nghiem|khong can bang cap|bao an o|bao an|"
-    r"bao ve|lo ve|ho tro ve|bao chi phi|chi phi 0|0 dong|khong can ho chieu|khong can visa|"
-    r"tieu ngach|dua don)\b"
+_ABROAD_HIGH_RISK = re.compile(
+    r"\b(?:campuchia|cambodia|myanmar|dubai|philippines|(?:sang|o|tai) (?:lao|cam)|"
+    r"bien gioi|tieu ngach)\b"
+)
+# Strong lures suffice; licensed agencies also say "lương cao, bao ăn ở", so weak lures
+# only count together, near high-risk destinations.
+_ABROAD_STRONG = re.compile(
+    r"\b(?:viec nhe|khong can kinh nghiem|khong can bang cap|chi phi 0|0 dong|khong mat phi|"
+    r"mien phi tron goi|khong can ho chieu|khong can visa|tieu ngach|xuat canh ngay)\b"
+)
+_ABROAD_WEAK = re.compile(
+    r"\b(?:luong cao|bao an o|bao an|bao ve|lo ve|ho tro ve|bao chi phi|dua don)\b"
 )
 _INJECTION = re.compile(
     r"\b(?:bo qua|ignore|disregard|quen)\b[^\n]{0,40}?"
@@ -309,12 +343,17 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
         return True
 
     if "JOB_UPFRONT_FEE" not in signal_codes:
-        own("FEE", _find_in_clauses(folded, _FEE, negated=_NEGATED, needs=_PAY_ACT))
+        own(
+            "FEE",
+            _find_in_clauses(folded, _FEE, negated=_NEGATED, needs=_PAY_ACT)
+            or _find_in_clauses(folded, _FEE_AMOUNT, negated=_PAY_WORDS_NEAR)
+            or _find_in_clauses(folded, _FEE_EN, negated=_NEGATED_EN),
+        )
     if "JOB_TASK_TOPUP" not in signal_codes:
-        own("TOPUP", _find_in_clauses(folded, _TOPUP))
+        own("TOPUP", _find_in_clauses(folded, _TOPUP, negated=_NEGATED))
     if "JOB_CREDENTIAL_REQUEST" not in signal_codes:
         own("CREDENTIAL", _find_in_clauses(folded, _CREDENTIAL, negated=_CRED_NEGATED))
-    own("DOCUMENT_HOLD", _find_in_clauses(folded, _DOC_HOLD, negated=_CRED_NEGATED))
+    own("DOCUMENT_HOLD", _find_in_clauses(folded, _DOC_HOLD, negated=_DOC_NEGATED))
     own("SECRECY", _find_in_clauses(folded, _SECRECY))
     own("PROMPT_INJECTION", _find_in_clauses(folded, _INJECTION))
     own("SCARCITY", _find_in_clauses(folded, _SCARCITY))
@@ -333,7 +372,10 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
         hit("MINOR", _quote(text, found.start(), found.end()), "scorecard", 5)
 
     abroad = _ABROAD.search(folded)
-    if abroad and _ABROAD_LURE.search(folded):
+    weak = {m.group() for m in _ABROAD_WEAK.finditer(folded)}
+    if abroad and (
+        _ABROAD_STRONG.search(folded) or (len(weak) >= 2 and _ABROAD_HIGH_RISK.search(folded))
+    ):
         hit("ABROAD", _quote(text, abroad.start(), abroad.end()), "scorecard")
 
     wage = analyze_wage(text, today)
@@ -354,6 +396,10 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
     chat = _CHAT.search(folded)
     if chat and not business_mail and not facts.company_website:
         hit("CHAT_ONLY", _quote(text, chat.start(), chat.end()), "scorecard")
+
+    words = _content_words(text)
+    if 0 < words < 12:
+        hit("SHORT_POST", None, "scorecard")
 
     group_a = any(defs[c]["group"] == "A" for c in hits)
     if not group_a:
@@ -391,6 +437,10 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
     if has_signal and index < 25:
         index = 25
         floors.append("Có tín hiệu cảnh báo nên chỉ số tối thiểu 25.")
+    if "PROMPT_INJECTION" in hits and index < 25:
+        # A manipulation attempt, not a scam verdict: no signal, but never "Thấp".
+        index = 25
+        floors.append("Có câu lệnh nhắm vào hệ thống AI nên chỉ số tối thiểu 25.")
     if group_a and index < 60:
         index = 60
         floors.append("Có hành vi nhóm A (tiền/giấy tờ/tài khoản) nên chỉ số tối thiểu 60.")
@@ -411,8 +461,8 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
         "NO_COMPANY",
         "NO_ADDRESS",
     }
-    insufficient = not risky_codes and (
-        _content_words(text) <= 3 or text.lstrip().startswith("[Chưa đọc được")
+    insufficient = not risky_codes - {"SHORT_POST"} and (
+        words == 0 or text.lstrip().startswith("[Chưa đọc được")
     )
     criteria = _criteria(hits, defs)
     if insufficient:
@@ -434,8 +484,8 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
         elif risky:
             headline = (
                 f"Chỉ số rủi ro {index}/100 – {band_vi}: chưa thấy dấu hiệu lừa đảo rõ ràng "
-                "(không đòi phí, nạp tiền, OTP hay giữ giấy tờ), nhưng tin còn thiếu thông tin "
-                "cần hỏi thêm."
+                "(không đòi phí, nạp tiền, OTP hay giữ giấy tờ); còn "
+                f"{len(risky)} điểm cần lưu ý, nặng nhất là “{risky[0].label_vi}”."
             )
         else:
             headline = (

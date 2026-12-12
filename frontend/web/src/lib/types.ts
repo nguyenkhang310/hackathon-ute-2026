@@ -94,6 +94,15 @@ export interface UrlFinding {
   }[];
 }
 
+/** Job Scam scorecard summary (backend `job_details`); index 0-100 is NOT a probability. */
+export interface JobScorecard {
+  risk_index: number | null;
+  band: "LOW" | "CAUTION" | "HIGH" | "VERY_HIGH" | "INSUFFICIENT";
+  band_vi: string;
+  index_note_vi: string;
+  headline_vi: string;
+}
+
 export interface AnalyzeResponse {
   case_id: string;
   status: Status;
@@ -115,6 +124,8 @@ export interface AnalyzeResponse {
   limitations_vi: string[];
   /** Backend evidence only; the frontend never combines these into a risk decision. */
   phishing_details?: PhishingDetails;
+  /** Job criteria index; risk_level stays the authoritative verdict (D-06). */
+  job_details?: JobScorecard;
   /** Optional, already-masked transcript for audio input. */
   transcript_masked_vi?: string;
 }

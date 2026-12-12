@@ -49,6 +49,18 @@ const phishingDetails = z.object({
   })).max(4),
   explanation_vi: z.string().max(3000).optional(),
 });
+// Job scorecard: only the fields the header needs are checked; a malformed scorecard is
+// dropped (.catch) instead of failing the whole, already-validated result.
+const jobDetails = z
+  .object({
+    risk_index: z.number().int().min(0).max(100).nullable(),
+    band: z.enum(["LOW", "CAUTION", "HIGH", "VERY_HIGH", "INSUFFICIENT"]),
+    band_vi: z.string().max(80),
+    index_note_vi: z.string().max(500),
+    headline_vi: z.string().max(1000),
+  })
+  .nullish()
+  .catch(undefined);
 const signal = z.object({
   module: moduleId,
   code: z.string().min(1),
@@ -88,6 +100,7 @@ const response = z
     ),
     limitations_vi: z.array(z.string()),
     phishing_details: phishingDetails.optional(),
+    job_details: jobDetails,
   })
   .superRefine((v, context) => {
     if (
@@ -106,6 +119,7 @@ export function parseApiResponse(value: unknown): AnalyzeResponse {
   const v = response.parse(value);
   return {
     ...v,
+    job_details: v.job_details ?? undefined,
     signals: v.signals.map((s) => ({
       ...s,
       severity: s.severity.toUpperCase() as AnalyzeResponse["signals"][number]["severity"],

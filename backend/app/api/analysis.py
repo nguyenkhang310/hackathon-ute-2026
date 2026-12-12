@@ -116,10 +116,8 @@ async def health(request: Request) -> dict[str, Any]:
 
 async def _analyze(prepared: PreparedInput, context: AnalysisContext) -> dict[str, Any]:
     """Route once after extraction, retaining the team's catalog and hard-rule floor."""
-    from app.modules.job_scam.domain import JobSubmission
-    from app.modules.job_scam.service import JobScamModule
     from app.modules.scam_assistant.integration import analyze_shared
-    from app.services.analysis import job_response, response_for
+    from app.services.analysis import job_result, response_for
 
     context.prepared_entities = context.extract_entities(prepared.text or "")
     has_urls = bool(prepared.urls or context.prepared_entities.urls)
@@ -133,42 +131,8 @@ async def _analyze(prepared: PreparedInput, context: AnalysisContext) -> dict[st
         assistant = await analyze_shared(prepared, context)
         results.append(response_for(assistant, context, phishing_checked=has_urls).model_dump())
     if job_route:
-        try:
-            if not prepared.text or not prepared.text.strip():
-                raise AnalysisFailure("EXTRACTION_FAILED")
-            # JobSubmission strips surrounding whitespace and assess() requires the prepared
-            # text to match exactly: strip both, or any pasted post ending in a newline fails.
-            job_input = prepared.model_copy(update={"text": prepared.text.strip()})
-            async with asyncio.timeout(min(35, context.budget.seconds_remaining())):
-                report = await JobScamModule().assess(
-                    JobSubmission(text=job_input.text or ""),
-                    context=context,
-                    prepared=job_input,
-                )
-            job = job_response(
-                report, context, job_input.text or "", phishing_checked=has_urls
-            ).model_dump()
-        except Exception:
-            # One missing module must not discard the other detectors' evidence.
-            job = {
-                "case_id": context.request_id,
-                "status": "NEED_REVIEW",
-                "category": "JOB_SCAM",
-                "risk_level": "UNKNOWN",
-                "risk_score": None,
-                "analysis_mode": context.analysis_mode,
-                "signals": [],
-                "reasons_vi": ["Chưa đủ nội dung để hoàn tất kiểm tra tuyển dụng."],
-                "recommendations_vi": ["Nhập nội dung hoặc gửi lại ảnh rõ hơn."],
-                "entities": {"urls": [], "phones_masked": [], "bank_accounts_masked": []},
-                "modules_run": ["job_scam"],
-                "module_statuses": [
-                    {"module": "job_scam", "status": "PARTIAL", "error_code": "MODULE_FAILED"}
-                ],
-                "limitations_vi": [
-                    "Module tuyển dụng chưa hoàn tất; kết quả module khác được giữ."
-                ],
-            }
+        # Full run, then a rules-only rerun on any AI/timeout failure (services.analysis).
+        job = await job_result(prepared, context, phishing_checked=has_urls)
         job["category"] = "JOB_SCAM"
         results.append(job)
     if has_urls or prepared.input_type == "url":

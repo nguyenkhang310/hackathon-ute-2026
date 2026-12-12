@@ -439,7 +439,8 @@ def test_job_exception_keeps_phishing_evidence_and_reports_incomplete_module(app
     assert result["phishing_details"]["ml"]["probability_phishing"] == 0.91
     assert "private-job-secret" not in response.text
     assert "private-job-token" not in response.text
-    failing_job.assert_awaited_once()
+    # Full run, then one rules-only retry (services.analysis.job_result); both failed here.
+    assert failing_job.await_count == 2
 
 
 def test_gemini_cannot_return_risk_fields_or_receive_url(app, monkeypatch):

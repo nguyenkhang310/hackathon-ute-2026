@@ -4,6 +4,7 @@ import { MODULE_STATUS_LABEL, RISK, moduleLabel } from '../lib/labels'
 import type { ScreenConfig } from '../lib/screens'
 import type { AnalyzeResponse, Evidence } from '../lib/types'
 import { scamCatalog, scamExplanation } from '../lib/scamExplanation'
+import { jobHeadline } from '../lib/jobScore'
 import ScamExplanation from './ScamExplanation'
 import I from './icons'
 import PhishingDetails from './PhishingDetails'
@@ -52,7 +53,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
   const warn = r.risk_level === 'SUSPICIOUS' || r.risk_level === 'DANGEROUS'
-  const lines = [`ShipCODE SENTINAL · ${screen.nav}`, `Kết quả: ${RISK[r.risk_level].label}`]
+  const verdict = jobHeadline(r)?.label ?? RISK[r.risk_level].label
+  const lines = [`ShipCODE SENTINAL · ${screen.nav}`, `Kết quả: ${verdict}`]
   if (r.status === 'PARTIAL') lines.push('Lưu ý: Một phần nội dung chưa được kiểm tra.')
   if (r.reasons_vi.length) lines.push('', warn ? 'Điểm đáng ngờ:' : 'Nhận xét:', ...r.reasons_vi.slice(0, 3).map((x) => `• ${x}`))
   if (r.recommendations_vi.length) lines.push('', 'Nên làm gì:', ...r.recommendations_vi.slice(0, 3).map((x) => `• ${x}`))
@@ -69,7 +71,8 @@ function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
 }
 
 export default function ResultCard({ ref, response: r, screen, file, embedded, onReset, onEdit, onCopy, onViewImage }: Props) {
-  const tone = RISK[r.risk_level]
+  const job = jobHeadline(r)
+  const tone = job?.tone ?? RISK[r.risk_level]
   const Icon = tone.icon
   const warn = r.risk_level === 'SUSPICIOUS' || r.risk_level === 'DANGEROUS'
   const unanalyzed = r.analysis_mode === 'MOCK' && r.modules_run.length === 0
@@ -118,8 +121,9 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-medium text-muted">Kết quả{r.analysis_mode === 'MOCK' ? ' · Ví dụ có sẵn' : ''}</p>
           <h2 id={headingId} className={`text-[20px] leading-snug font-medium sm:text-[22px] ${tone.title}`}>
-            {tone.label}
+            {job?.label ?? tone.label}
           </h2>
+          {job && <p className="text-[13px] text-muted">{job.note}</p>}
         </div>
         <button type="button" onClick={copy} className="btn btn-glass hidden sm:inline-flex">
           <I.DocOnDoc className="size-4" />

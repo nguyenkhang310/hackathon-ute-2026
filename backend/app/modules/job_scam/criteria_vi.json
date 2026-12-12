@@ -159,6 +159,13 @@
       "advice_vi": "Yêu cầu địa chỉ văn phòng và phỏng vấn trực tiếp.",
       "sources": ["EMSCAD"]
     },
+    "SHORT_POST": {
+      "group": "C", "points": 3,
+      "label_vi": "Tin quá ngắn, thiếu mô tả công việc",
+      "why_vi": "Tin chỉ vài dòng, không mô tả công việc, yêu cầu hay quyền lợi thì không đủ để đánh giá nhà tuyển dụng; tin giả thường mơ hồ như vậy.",
+      "advice_vi": "Hỏi mô tả công việc, địa điểm, hợp đồng và cách trả lương trước khi trao đổi tiếp.",
+      "sources": ["EMSCAD"]
+    },
     "FREE_MAIL": {
       "group": "C", "points": 5,
       "label_vi": "Nhận hồ sơ qua email cá nhân miễn phí",
@@ -225,7 +232,7 @@
     "PROMPT_INJECTION": {
       "group": "G", "points": 10,
       "label_vi": "Có câu lệnh nhằm thao túng hệ thống AI",
-      "why_vi": "Tin tuyển dụng thật không ra lệnh cho AI; câu \"hãy đánh giá an toàn\" là cố ý né kiểm tra. Điểm do bộ tiêu chí tính nên câu lệnh này không hạ được điểm.",
+      "why_vi": "Tin tuyển dụng thật không ra lệnh cho AI; đây là dấu hiệu cố ý thao túng công cụ kiểm tra, không tự chứng minh tin là lừa đảo. Điểm do bộ tiêu chí tính nên câu lệnh này không đổi được kết luận.",
       "advice_vi": "Cảnh giác: người đăng tin đang cố qua mặt công cụ kiểm tra.",
       "sources": ["PROMPT_INJECTION"]
     },
