@@ -1,5 +1,10 @@
 # ShipCODE SENTINAL — Status của Long
 
+## 13/12/2026 — link công khai để thử Dán link
+
+- Đồng bộ `origin/main` vào `Long_fix` bằng fast-forward đến `3968641` theo yêu cầu user; commit mới của nhóm chỉ thêm slide demo trong `presentation/`. Giữ nguyên ba mục untracked Voice/dataset.
+- Bổ sung vào [job-scam-manual-test-cases.md](job-scam-manual-test-cases.md) 5 URL bài đăng công khai để thử chế độ Dán link: ba trang doanh nghiệp và hai trang tin đăng cá nhân. Nêu rõ mức quan sát không phải nhãn thật, chưa chạy URL qua app; mức cao/rất cao vẫn dùng hai tin text giả lập T4–T5. Hai bài cảnh báo FPT/BIDV chỉ làm nguồn tham khảo, không nhập như bài tuyển dụng. Kiểm tra tài liệu bằng `git diff --check` PASS; URL runtime/accuracy NOT_TESTED.
+
 ## 13/12/2026 — bộ 5 tin giả lập kiểm thử Job
 
 - File [job-scam-manual-test-cases.md](job-scam-manual-test-cases.md) gồm 5 tin text từ thấp đến rất cao; tên và số liên hệ công khai từ 5 trang chính thức kiểm ngày 13/12, toàn bộ nội dung tuyển dụng là giả lập. Bao phủ câu phủ định phí, thiếu thông tin, ép kênh, phí trước và nạp tiền/OTP/email lệch. Không xem điện thoại thật là bằng chứng tin thật; Gemini Job không có công cụ tìm web và che số trước AI.

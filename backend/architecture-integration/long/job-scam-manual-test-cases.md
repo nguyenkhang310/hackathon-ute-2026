@@ -77,3 +77,17 @@ Vietcombank tuyển cộng tác viên xử lý đơn online, làm một giờ m�
 | Vietcombank | 1900 54 54 13 | [Vietcombank — Liên hệ CSKH](https://vietcombank.com.vn/vi-VN/To-chuc/SMEs/Lien-he-ho-tro/Lien-he-CSKH) | Tổng đài chăm sóc khách hàng |
 
 Các trang trên chỉ xác nhận **tên/số liên hệ công khai tại ngày kiểm tra**. Chúng không chứng minh 5 tin giả lập là tin tuyển dụng thật hoặc doanh nghiệp đang tuyển các vị trí đã viết.
+
+## Link bài tuyển dụng công khai để thử chế độ Dán link
+
+Đã mở các trang dưới đây ngày **13/12/2026**. Dán từng URL vào **Tuyển dụng → Dán link**. Đây là **5 trang bài đăng có thật**, tách biệt với 5 tin **giả lập** T1–T5 ở trên. Chưa chạy 5 URL này qua ứng dụng, nên các mức trong bảng là **mục tiêu quan sát/cần xác minh**, không phải điểm hay kết luận của hệ thống. Việc một trang có thể mở trong trình duyệt cũng chưa chứng minh backend đọc được nội dung của trang đó.
+
+| Mức thử | Bài đăng | Điều cần quan sát |
+| --- | --- | --- |
+| Thấp | [FPT Digital – AI Tester](https://digital.fpt.com/career/ai-tester-sales-intelligence-platform) | Bài trên website doanh nghiệp, mô tả công việc rõ. Kiểm tra nguồn đọc và các mục nội dung trích được. |
+| Thấp, thiếu mục | [Vietcombank – Chuyên viên Chính sách an ninh thông tin](https://tuyendung.vietcombank.com.vn/job/H%C3%A0-N%E1%BB%99i-2026_11_CSANTT_Chuy%C3%AAn-vi%C3%AAn-Ch%C3%ADnh-s%C3%A1ch-an-ninh-th%C3%B4ng-tin-%28Ch%C3%ADnh-s%C3%A1ch%2C-tu%C3%A2n-th%E1%BB%A7%29/61844944/) | Bài trên trang tuyển dụng chính thức, có thể thiếu mức lương; hạn nhận hồ sơ ghi 13/12/2026. |
+| Cần xem thông tin | [Vietnam Airlines – Chuyên viên Ban Kế hoạch và Phát triển](https://www.vietnamairlines.com/cn/vi/vietnam-airlines/career-with-us/information/1023-khpt-10232026) | Bài trên website doanh nghiệp, đã qua hạn nộp hồ sơ 15/11/2026. Kiểm tra việc đọc đúng bài và không coi riêng việc hết hạn là dấu hiệu lừa đảo. |
+| Cần xác minh người đăng | [Tin mang tên Unilever trên Muaban.net](https://muaban.net/viec-lam/kinh-doanh-quan-binh-thanh-ho-chi-minh/unilever-tuyen-dung-nhan-vien-kinh-doanh-thi-truong-id71430379) | Trang ghi **cá nhân đăng tuyển** và hướng liên hệ qua Zalo. Chưa xác minh người đăng có đại diện Unilever hay không; không kết luận tin giả chỉ từ các dữ kiện này. |
+| Cần xem kênh ứng tuyển | [Tin tuyển tạp vụ trên Muaban.net](https://muaban.net/viec-lam/nguoi-giup-viec-tap-vu-quan-12-ho-chi-minh/tuyen-tap-vu-he-thong-com-tam-cn-hiep-thanh-id71408541) | Tin đăng cá nhân, có chữ “tuyển gấp” và trao đổi chi tiết qua Zalo. Cần kiểm tra thêm; chưa đủ căn cứ kết luận lừa đảo. |
+
+**Mức cao/rất cao:** Chưa có URL bài tuyển dụng lừa đảo còn truy cập được và đã được nguồn đáng tin xác nhận để thử trực tiếp. Dùng **T4–T5** ở phần trên với chế độ **Dán nội dung** để thử dấu hiệu thu phí, nạp tiền và lấy OTP. Các tình huống này phù hợp với [cảnh báo mạo danh tuyển dụng của FPT](https://fpt.com/vi/tin-tuc/canh-bao-mao-danh-tap-doan-fpt-lua-dao-tuyen-dung) và [cảnh báo làm nhiệm vụ nhận hoa hồng của BIDV](https://bidv.com.vn/vn/ca-nhan/thong-bao/canh-bao-lua-dao/chi-tiet/%21ut/p/z0/fYzbCoJAEIafxsthVwypS4sgiw5QhO5NTCrulM4krFJv324P0NX8p_mUUYUyjBO16EgYO-9Lk952i3QW5zo-zvPzSqeb_SG7rK_JaZmorTL_B55Aj2EwmTKVsGveThV3qqdIVwhskSPtrHALd5Qg8QO1EPToo24UCju2ofUWoQ4Xe_9JTQ_TCMIdcfMjgRWEwFKvpym_XTzcCw%21%21/). Hai bài cảnh báo là **nguồn tham khảo**, không phải tin tuyển dụng; không dán URL của chúng vào chế độ Dán link để chấm như một bài đăng.
