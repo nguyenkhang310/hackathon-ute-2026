@@ -110,3 +110,24 @@ def test_pasted_link_of_unknown_company_stays_unknown() -> None:
     assert status == 200
     assert body["risk_level"] == "UNKNOWN" and body["signals"] == []
     assert any("Phishing" in limit for limit in body["limitations_vi"])
+
+
+@pytest.mark.parametrize(
+    "link", ["https://www.facebook.com/share/p/1DynTTPRXr/", "https://share.google/XWLGLkAHU3"]
+)
+def test_bare_social_link_explains_links_are_not_opened(link: str) -> None:
+    status, body = analyze({"input_type": "job", "module_hint": "job_scam", "text": link})
+    assert status == 200 and body["risk_level"] == "UNKNOWN" and body["signals"] == []
+    assert "không tự mở link" in body["reasons_vi"][0]
+    assert "chụp màn hình" in body["reasons_vi"][1]
+
+
+def test_clean_post_says_what_was_checked_and_flags_personal_email_as_advice_only() -> None:
+    text = "Tuyển thực tập sinh IT, lương cứng + phụ cấp. Gửi CV về ung.vien.mau@gmail.com"
+    status, body = analyze({"input_type": "job", "text": text})
+    assert status == 200 and body["risk_level"] == "UNKNOWN" and body["signals"] == []
+    reasons = " ".join(body["reasons_vi"])
+    assert "Chưa thấy dấu hiệu lừa đảo rõ ràng" in reasons
+    assert "không nêu tên công ty" in reasons and "email cá nhân (gmail.com)" in reasons
+    assert "ung.vien.mau" not in str(body)
+    assert any("phí" in r for r in body["recommendations_vi"])

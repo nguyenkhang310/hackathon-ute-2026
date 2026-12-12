@@ -7,6 +7,7 @@ without changing HTTP callers. No persistence, URL fetch, Job/Voice execution.
 from typing import Literal, cast
 
 from app.modules.job_scam.domain import JobReport, JobSubmission
+from app.modules.job_scam.local import URLS
 from app.modules.job_scam.service import JobScamModule
 from app.modules.scam_assistant.contracts import ModuleResult as AssistantResult
 from app.modules.scam_assistant.guidance import build_guidance
@@ -60,7 +61,39 @@ def response_for(result: ModuleResult, context: AnalysisContext) -> AnalysisResp
     )
 
 
-def job_response(report: JobReport, context: AnalysisContext) -> AnalysisResponse:
+FREE_MAIL = frozenset({"gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com"})
+NO_SIGNAL_ADVICE = [
+    "Hỏi tên công ty, địa chỉ và tra mã số thuế trước khi đi phỏng vấn.",
+    "Phỏng vấn trực tiếp tại văn phòng; không gửi ảnh CCCD, mật khẩu hay mã OTP.",
+    "Không đóng bất kỳ khoản phí, tiền cọc hay tiền nạp nào để được nhận việc.",
+]
+
+
+def _no_signal_reasons(report: JobReport, text: str) -> tuple[list[str], list[str]]:
+    """Explain what was checked when no warning fired; advice only, never a risk signal."""
+    facts = report.facts
+    if facts.application_urls and len(URLS.sub(" ", text).split()) <= 3:
+        return [
+            "Chỉ có đường link: hệ thống không tự mở link người dùng gửi để bảo vệ bạn, "
+            "nên chưa đọc được nội dung tin.",
+            "Hãy dán nội dung bài tuyển dụng hoặc chụp màn hình bài đăng rồi kiểm tra lại.",
+        ], NO_SIGNAL_ADVICE
+    reasons = [
+        "Chưa thấy dấu hiệu lừa đảo rõ ràng: không có yêu cầu đóng phí, nạp tiền, "
+        "mã OTP/mật khẩu hay ép chuyển tiền gấp."
+    ]
+    if not facts.company_name:
+        reasons.append("Tin không nêu tên công ty nên chưa đối chiếu được nhà tuyển dụng.")
+    personal = [d for d in facts.email_domains if d in FREE_MAIL]
+    if personal:
+        reasons.append(
+            f"Tin nhận hồ sơ qua email cá nhân ({personal[0]}); nên xác minh công ty "
+            "trước khi gửi thông tin cá nhân."
+        )
+    return reasons, NO_SIGNAL_ADVICE
+
+
+def job_response(report: JobReport, context: AnalysisContext, text: str = "") -> AnalysisResponse:
     """Map Long's standalone JobReport onto the shared HTTP contract (Job Scam only, no fusion).
 
     Added by TK on 12/12 at the user's request so the web Job tab can run; Long/NK own the
@@ -81,7 +114,10 @@ def job_response(report: JobReport, context: AnalysisContext) -> AnalysisRespons
         "Đối chiếu doanh nghiệp chỉ dùng danh mục nguồn có sẵn, chưa đọc trang trực tiếp."
     )
     reasons = list(report.reasons_vi)
+    recommendations = list(report.recommendations_vi)
     company = report.facts.company_name
+    if not result.signals and report.company_check.status != "CORROBORATED":
+        reasons, recommendations = _no_signal_reasons(report, text)
     if company and report.company_check.status == "CORROBORATED" and report.facts.application_urls:
         # Surface the positive channel check; it does not prove the posting itself is real.
         reasons = [
@@ -103,7 +139,7 @@ def job_response(report: JobReport, context: AnalysisContext) -> AnalysisRespons
         analysis_mode=result.analysis_mode,
         signals=result.signals,
         reasons_vi=list(dict.fromkeys(reasons))[:3],
-        recommendations_vi=report.recommendations_vi,
+        recommendations_vi=recommendations[:3],
         entities=result.entities,
         modules_run=["job_scam"],
         module_statuses=[
@@ -121,7 +157,7 @@ async def analyze_job_text(
     report = await JobScamModule().assess(
         JobSubmission(text=text), context=context, prepared=prepared
     )
-    return job_response(report, context)
+    return job_response(report, context, text)
 
 
 async def analyze_request(
