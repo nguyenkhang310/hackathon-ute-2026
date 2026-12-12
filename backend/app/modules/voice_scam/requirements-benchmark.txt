@@ -1,0 +1,4 @@
+-r requirements-local.txt
+pyarrow==26.0.1
+httpx==0.29.0
+python-dotenv==1.2.4

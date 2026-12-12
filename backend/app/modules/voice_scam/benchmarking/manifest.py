@@ -25,6 +25,8 @@ OPTIONAL = {
     "similarity",
     "channel",
     "official_split",
+    "attack_type",
+    "origin_scope",
 }
 IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
 
@@ -47,6 +49,8 @@ class Entry:
     similarity: str = "unknown"
     channel: str = "unknown"
     official_split: str = "unknown"
+    attack_type: str = "unknown"
+    origin_scope: str = "unknown"
 
     @property
     def target(self) -> int:

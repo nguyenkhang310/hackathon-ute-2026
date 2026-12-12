@@ -1,8 +1,48 @@
 # Benchmark local — VSASV và protocol NK-V02
 
 Xem [RESEARCH_NOTES.md](RESEARCH_NOTES.md) để biết ý tưởng paper được áp dụng và giới hạn.
-Tool sẵn sàng không có nghĩa đã benchmark dataset. Không có số EER/accuracy VSASV trước
-khi tải được dữ liệu có quyền, xác minh schema/nhãn và chấm đủ tập held-out.
+Đã chạy pilot thật: xem [kết quả và giới hạn](VSASV_PILOT.md). Raw bỏ sót 39/44 spoof,
+báo nhầm 3/48 thật; checkpoint chưa đạt cho kết luận giọng Việt thật/giả. Các fixture chỉ kiểm
+công cụ, không dùng làm metric sản phẩm.
+
+## Pilot tiết kiệm đĩa đã chạy
+
+Đã xác minh quyền tải bằng token và HTTP 206 tại revision
+`92de668616780ed4f3d7f58a82262f82b56b4557`. Dataset card có 220.963 rows, khoảng 69 GB nén,
+215 GB giải mã; **không tải/materialize toàn bộ**. Importer mới đặt trần 256 MiB dữ liệu trên
+đĩa, giữ tối đa 64 MiB audio và một shard tạm tối đa 160 MiB, xóa shard tạm sau mỗi lượt.
+Không xóa PDF/user audio hoặc file app. Cần đọc snapshot metadata trước, không chấp nhận
+snapshot revision chưa review.
+
+Schema nguồn đã đọc: `file` là đường dẫn mẫu, **`label` là ID người nói**, `utt_type` là
+`bonafide|voice_conversion|adversarial_attack`; `audio` là struct array float64/sampling_rate,
+không phải bytes WAV. Không dùng cột label làm nhãn thật/giả. Importer kiểm nhãn khớp prefix
+file, giữ nguyên utterance 2–15 giây, lưu float32 WAV (không int16-quantize/clip/normalize).
+
+```sh
+# Từ repo root: optional worker env riêng, không thay backend/uv.lock.
+uv pip sync --python backend/app/modules/voice_scam/.venv/bin/python --require-hashes \
+  backend/app/modules/voice_scam/requirements-benchmark-macos.lock
+cd backend
+app/modules/voice_scam/.venv/bin/python -m app.modules.voice_scam.benchmarking.import_vsasv \
+  --output app/modules/voice_scam/benchmark-data/vsasv-pilot-001 --per-class 48
+app/modules/voice_scam/.venv/bin/python -m app.modules.voice_scam.benchmarking.evaluate \
+  --manifest app/modules/voice_scam/benchmark-data/vsasv-pilot-001/manifest.csv \
+  --audio-root app/modules/voice_scam/benchmark-data/vsasv-pilot-001 \
+  --output app/modules/voice_scam/benchmark-output/vsasv-pilot-001 --stress
+```
+
+Các directory phải mới; pilot-001 đã dùng thì chọn suffix khác. Source selection cố định
+8 shard dựa trên size/schema/type probes trước khi nhìn score. Sampling hash ID, cap người
+nói/lớp, split hash speaker độc lập nội dung, có audit mẫu bị loại trước scoring. Per-class là
+mục tiêu, không ép đủ bằng cách chọn mẫu theo kết quả. Pilot không phải phân bố toàn corpus.
+
+Lượt đầu chuẩn bị **171 mẫu / 26 speaker IDs**, giữ 57.8 MB, peak dữ liệu tạm 195.2 MB.
+Gồm calibration 48 bonafide/31 spoof, evaluation 48 bonafide/44 spoof. Các shard tải tuần tự
+có tổng lưu lượng mạng lớn hơn dung lượng giữ trên đĩa; source_receipt ghi cả hai riêng.
+Không tạo transcript-matched pairs hoặc dialect giả: nguồn thiếu các metadata đó. origin_id
+dùng speaker proxy và ghi origin_scope rõ; không tuyên bố recording-disjoint. Đây là custom
+speaker split từ official **train** release, không phải điểm leaderboard/official VLSP test.
 
 ## 1. Quyền dữ liệu và token
 
@@ -51,7 +91,7 @@ CSV UTF-8 cần các cột:
 | dataset, revision | Corpus và revision thực tế, không gắn tên VSASV cho fixture |
 
 Optional: pair_id, dialect, generator, code_switching (`yes/no/unknown`), similarity (0..1),
-channel, official_split. Không biết thì `unknown`; không nhờ Gemini đoán dialect/identity.
+channel, official_split, attack_type, origin_scope. Không biết thì `unknown`; không nhờ Gemini đoán dialect/identity.
 pair_id chỉ dùng khi thật–giả đã xác minh cùng speaker/nội dung/source; không tạo quan hệ giả.
 Một pair phải nhất quán speaker_id/origin_id. Không dùng official test để calibration.
 
@@ -74,8 +114,8 @@ app/modules/voice_scam/.venv/bin/python -m app.modules.voice_scam.benchmarking.e
   --max-false-alarm 0.05 --stress
 ```
 
-Đường dẫn là vị trí dự kiến, chưa có manifest VSASV hợp lệ khi chưa tải nguồn. Mỗi run dùng
-output mới để giữ evidence. Dataset/report local bị gitignore. Không đổi cả hai split để đạt
+Đường dẫn ví dụ cần đổi theo manifest/audio-root thực tế; lệnh pilot-001 ở trên đã chạy.
+Mỗi run dùng output mới để giữ evidence. Dataset/report local bị gitignore. Không đổi split để đạt
 con số mong muốn. Hạn mức parser 5.000 file/4 MiB CSV; file dùng cùng 10 MiB/60s và quality
 gate như runtime. Pilot nên bắt đầu vài trăm mẫu từ nhiều người nói/generator.
 

@@ -12,8 +12,9 @@ chỉ dẫn hiện hành này hơn mô tả dừng bên dưới. Không khôi ph
   Nghĩa trên provider chung. Không sửa Job/Phishing.
 - Model dependencies khóa riêng cho worker macOS; không thay backend/uv.lock.
 - Mặc định local_only, chỉ gửi raw audio sang provider chung khi có external_ai rõ ràng.
-- Chưa benchmark tiếng Việt: authenticity=UNKNOWN, vietnamese_validated=false; không phần
-  trăm giả giọng hoặc SAFE cho toàn bộ audio. Tách điểm acoustic và cảnh báo nội dung.
+- Đã chạy pilot VSASV nhưng chất lượng chưa đạt (xem VSASV_PILOT.md): authenticity=UNKNOWN,
+  vietnamese_validated=false; không phần trăm giả giọng hoặc SAFE cho toàn bộ audio. Tách điểm
+  acoustic và cảnh báo nội dung. Không đưa threshold pilot vào runtime.
 - Model/CLI/API và lỗi đều phải test; không gọi chạy TTS một mẫu là đạt accuracy.
 - Xem README.md và API.md trong thư mục này để bàn giao session app.
 

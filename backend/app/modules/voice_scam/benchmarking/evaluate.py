@@ -88,6 +88,14 @@ def strata(rows: list[dict[str, Any]], threshold: float) -> dict[str, Any]:
             else None,
             "matched_spoof_files": len(matched_spoofs),
         }
+    reports["attack_type"] = {
+        attack: group_report(
+            bona
+            + [r for r in rows if r["target"] == 1 and r.get("attack_type", "unknown") == attack],
+            threshold,
+        )
+        for attack in sorted({r.get("attack_type", "unknown") for r in rows if r["target"] == 1})
+    }
     bins = {
         "0.0-0.5": (0, 0.5),
         "0.5-0.6": (0.5, 0.6),
@@ -127,6 +135,21 @@ def pair_report(rows: list[dict[str, Any]]) -> dict[str, Any]:
             sum(d > 0 for d in comparisons) / len(comparisons) if comparisons else None
         ),
         "note": "Only verified pair_id metadata; no inferred transcript or identity match",
+    }
+
+
+def same_speaker_report(rows: list[dict[str, Any]], threshold: float) -> dict[str, Any]:
+    def key(row: dict[str, Any]) -> tuple[str, str]:
+        return row["dataset"], row.get("speaker_id", "")
+
+    bona = {key(r) for r in rows if r["target"] == 0 and r.get("speaker_id")}
+    spoof = {key(r) for r in rows if r["target"] == 1 and r.get("speaker_id")}
+    shared = bona & spoof
+    selected = [r for r in rows if key(r) in shared]
+    return {
+        "shared_speaker_count": len(shared),
+        "metrics": group_report(selected, threshold) if selected else None,
+        "note": "Same dataset speaker labels only; transcript/source matching is not verified",
     }
 
 
@@ -236,6 +259,9 @@ def build_report(
                 **group_report([r for r in evaluated if r["condition"] == condition], threshold),
                 "strata": strata([r for r in evaluated if r["condition"] == condition], threshold),
                 "pairs": pair_report([r for r in evaluated if r["condition"] == condition]),
+                "same_speaker_subset": same_speaker_report(
+                    [r for r in evaluated if r["condition"] == condition], threshold
+                ),
             }
             for condition in conditions
         },
@@ -312,6 +338,7 @@ def run(
         "paper_sha256": PAPER_SHA256,
         "python": platform.python_version(),
         "platform": platform.platform(),
+        "origin_scopes": sorted({entry.origin_scope for entry in entries}),
         "package_versions": {},
         "implementation_sha256": {
             name: hashlib.sha256((Path(__file__).parent / name).read_bytes()).hexdigest()

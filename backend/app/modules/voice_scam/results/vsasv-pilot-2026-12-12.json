@@ -1,0 +1,389 @@
+{
+  "status": "PILOT_NOT_PRODUCTION_VALIDATION",
+  "created_at": "2026-12-12T08:47:01.177741+00:00",
+  "conclusion": "Current checkpoint is not accepted for Vietnamese voice authenticity decisions. Runtime remains UNKNOWN/vietnamese_validated=false.",
+  "attribution": {
+    "dataset": "HuSTeP Lab, VSASV-Dataset",
+    "url": "https://huggingface.co/datasets/hustep-lab/VSASV-Dataset",
+    "license": "CC-BY-NC-4.0",
+    "raw_data_redistributed": false
+  },
+  "provenance": {
+    "manifest_sha256": "151f53906617c9530b1d227ed2f24fe08500c29e301ff78621cc2ade4363ba26",
+    "datasets": [
+      [
+        "hustep-lab/VSASV-Dataset",
+        "92de668616780ed4f3d7f58a82262f82b56b4557"
+      ]
+    ],
+    "model": "AASIST-L",
+    "weights_sha256": "814331d088032bb4c3fa61cc014789eadeed464209dd094ab3a2dd6ffbdce27a",
+    "model_revision": "a04c9863f63d44471dde8a6abcb3b082b07cd1d1",
+    "paper_sha256": "868ef341d5e00b3ae487caf6f042fdbe371697a01758318500f745a19985b29d",
+    "python": "3.12.9",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "origin_scopes": [
+      "speaker_proxy"
+    ],
+    "package_versions": {
+      "torch": "2.11.0",
+      "numpy": "2.5.5"
+    },
+    "implementation_sha256": {
+      "evaluate.py": "8b5e3e6958346308f082255d9078a3b75927ab71672f16fb302da1dde89b1bea",
+      "manifest.py": "502935d7b16b9d3e110659d3d3234c63575c376e67a78a6d6513e714e0f65728",
+      "metrics.py": "31e790c8fb751c0f4a282b8c0b001ba78d839bd0bfe792a0e2f326b0dd938ade",
+      "../local.py": "3569bdc4e39f88a0ef212c1fabbc522f8e3893340fb9335653d5dd7e16ce514b",
+      "../summary.py": "223dcebc94f532ca1a92e9dcbd8d31ce2230f856c6082bbb15b2943f22fdb260"
+    },
+    "model_load_seconds": 1.307748,
+    "peak_rss_bytes": 1012465664
+  },
+  "private_full_report_sha256": "7e1efdf71a802bf2ab2b0c1d39369714001d9fdb192e75810a092f8a926f02c7",
+  "sampling": {
+    "seed": "shipcode-vsasv-v1",
+    "selected": 171,
+    "speakers": 26,
+    "counts": {
+      "calibration/spoof": 31,
+      "calibration/bonafide": 48,
+      "evaluation/spoof": 44,
+      "evaluation/bonafide": 48
+    },
+    "schema": {
+      "speaker": "label",
+      "authenticity": "utt_type"
+    },
+    "label_map": {
+      "bonafide": "bonafide",
+      "voice_conversion": "spoof",
+      "adversarial_attack": "spoof"
+    }
+  },
+  "splits": {
+    "calibration": {
+      "speakers": 13,
+      "attack_types": {
+        "voice_conversion": 14,
+        "adversarial_attack": 17,
+        "bonafide": 48
+      }
+    },
+    "evaluation": {
+      "speakers": 13,
+      "attack_types": {
+        "adversarial_attack": 24,
+        "bonafide": 48,
+        "voice_conversion": 20
+      }
+    }
+  },
+  "storage": {
+    "peak_data_disk_bytes": 195195643,
+    "retained_data_bytes": 57802715,
+    "disk_budget_bytes": 268435456,
+    "network_bytes_total": 987275820
+  },
+  "threshold": 8.317415048134773,
+  "threshold_source": "calibration/raw only",
+  "score_direction": "higher means spoof",
+  "aggregation": "duration_weighted_margin_v1",
+  "calibration_false_alarm_target": 0.05,
+  "calibration_raw": {
+    "attempted": 79,
+    "scored": 79,
+    "coverage": 1.0,
+    "errors": {},
+    "bonafide": 48,
+    "spoof": 31,
+    "true_positive": 1,
+    "false_positive": 2,
+    "false_negative": 30,
+    "true_negative": 46,
+    "false_alarm_rate": 0.041666666666666664,
+    "miss_rate": 0.967741935483871,
+    "roc_auc": 0.4260752688172043,
+    "eer": 0.5161290322580645
+  },
+  "evaluation": {
+    "mp3_64k": {
+      "attempted": 92,
+      "scored": 92,
+      "coverage": 1.0,
+      "errors": {},
+      "bonafide": 48,
+      "spoof": 44,
+      "true_positive": 3,
+      "false_positive": 2,
+      "false_negative": 41,
+      "true_negative": 46,
+      "false_alarm_rate": 0.041666666666666664,
+      "miss_rate": 0.9318181818181818,
+      "roc_auc": 0.3451704545454546,
+      "eer": 0.6875,
+      "by_attack_type": {
+        "adversarial_attack": {
+          "attempted": 72,
+          "scored": 72,
+          "coverage": 1.0,
+          "errors": {},
+          "bonafide": 48,
+          "spoof": 24,
+          "true_positive": 0,
+          "false_positive": 2,
+          "false_negative": 24,
+          "true_negative": 46,
+          "false_alarm_rate": 0.041666666666666664,
+          "miss_rate": 1.0,
+          "roc_auc": 0.3289930555555556,
+          "eer": 0.6875
+        },
+        "voice_conversion": {
+          "attempted": 68,
+          "scored": 68,
+          "coverage": 1.0,
+          "errors": {},
+          "bonafide": 48,
+          "spoof": 20,
+          "true_positive": 3,
+          "false_positive": 2,
+          "false_negative": 17,
+          "true_negative": 46,
+          "false_alarm_rate": 0.041666666666666664,
+          "miss_rate": 0.85,
+          "roc_auc": 0.3645833333333333,
+          "eer": 0.6875
+        }
+      },
+      "same_speaker_subset": {
+        "shared_speaker_count": 1,
+        "metrics": {
+          "attempted": 19,
+          "scored": 19,
+          "coverage": 1.0,
+          "errors": {},
+          "coverage_by_class": {
+            "bonafide": {
+              "attempted": 7,
+              "scored": 7
+            },
+            "spoof": {
+              "attempted": 12,
+              "scored": 12
+            }
+          },
+          "small_sample_warning": true,
+          "n": 19,
+          "bonafide": 7,
+          "spoof": 12,
+          "true_positive": 0,
+          "false_positive": 0,
+          "false_negative": 12,
+          "true_negative": 7,
+          "false_alarm_rate": 0.0,
+          "miss_rate": 1.0,
+          "accuracy": 0.3684210526315789,
+          "balanced_accuracy": 0.5,
+          "roc_auc": 0.46428571428571436,
+          "eer": 0.5833333333333333,
+          "eer_method": "linear ROC interpolation including ties; diagnostic, not deployed threshold",
+          "score_orientation_warning": true
+        },
+        "note": "Same dataset speaker labels only; transcript/source matching is not verified"
+      }
+    },
+    "raw": {
+      "attempted": 92,
+      "scored": 92,
+      "coverage": 1.0,
+      "errors": {},
+      "bonafide": 48,
+      "spoof": 44,
+      "true_positive": 5,
+      "false_positive": 3,
+      "false_negative": 39,
+      "true_negative": 45,
+      "false_alarm_rate": 0.0625,
+      "miss_rate": 0.8863636363636364,
+      "roc_auc": 0.40009469696969696,
+      "eer": 0.6136363636363636,
+      "by_attack_type": {
+        "adversarial_attack": {
+          "attempted": 72,
+          "scored": 72,
+          "coverage": 1.0,
+          "errors": {},
+          "bonafide": 48,
+          "spoof": 24,
+          "true_positive": 0,
+          "false_positive": 3,
+          "false_negative": 24,
+          "true_negative": 45,
+          "false_alarm_rate": 0.0625,
+          "miss_rate": 1.0,
+          "roc_auc": 0.421875,
+          "eer": 0.5833333333333333
+        },
+        "voice_conversion": {
+          "attempted": 68,
+          "scored": 68,
+          "coverage": 1.0,
+          "errors": {},
+          "bonafide": 48,
+          "spoof": 20,
+          "true_positive": 5,
+          "false_positive": 3,
+          "false_negative": 15,
+          "true_negative": 45,
+          "false_alarm_rate": 0.0625,
+          "miss_rate": 0.75,
+          "roc_auc": 0.3739583333333332,
+          "eer": 0.65
+        }
+      },
+      "same_speaker_subset": {
+        "shared_speaker_count": 1,
+        "metrics": {
+          "attempted": 19,
+          "scored": 19,
+          "coverage": 1.0,
+          "errors": {},
+          "coverage_by_class": {
+            "bonafide": {
+              "attempted": 7,
+              "scored": 7
+            },
+            "spoof": {
+              "attempted": 12,
+              "scored": 12
+            }
+          },
+          "small_sample_warning": true,
+          "n": 19,
+          "bonafide": 7,
+          "spoof": 12,
+          "true_positive": 0,
+          "false_positive": 0,
+          "false_negative": 12,
+          "true_negative": 7,
+          "false_alarm_rate": 0.0,
+          "miss_rate": 1.0,
+          "accuracy": 0.3684210526315789,
+          "balanced_accuracy": 0.5,
+          "roc_auc": 0.4404761904761905,
+          "eer": 0.5714285714285714,
+          "eer_method": "linear ROC interpolation including ties; diagnostic, not deployed threshold",
+          "score_orientation_warning": true
+        },
+        "note": "Same dataset speaker labels only; transcript/source matching is not verified"
+      }
+    },
+    "telephone": {
+      "attempted": 92,
+      "scored": 92,
+      "coverage": 1.0,
+      "errors": {},
+      "bonafide": 48,
+      "spoof": 44,
+      "true_positive": 7,
+      "false_positive": 20,
+      "false_negative": 37,
+      "true_negative": 28,
+      "false_alarm_rate": 0.4166666666666667,
+      "miss_rate": 0.8409090909090909,
+      "roc_auc": 0.265625,
+      "eer": 0.7083333333333334,
+      "by_attack_type": {
+        "adversarial_attack": {
+          "attempted": 72,
+          "scored": 72,
+          "coverage": 1.0,
+          "errors": {},
+          "bonafide": 48,
+          "spoof": 24,
+          "true_positive": 1,
+          "false_positive": 20,
+          "false_negative": 23,
+          "true_negative": 28,
+          "false_alarm_rate": 0.4166666666666667,
+          "miss_rate": 0.9583333333333334,
+          "roc_auc": 0.15538194444444445,
+          "eer": 0.75
+        },
+        "voice_conversion": {
+          "attempted": 68,
+          "scored": 68,
+          "coverage": 1.0,
+          "errors": {},
+          "bonafide": 48,
+          "spoof": 20,
+          "true_positive": 6,
+          "false_positive": 20,
+          "false_negative": 14,
+          "true_negative": 28,
+          "false_alarm_rate": 0.4166666666666667,
+          "miss_rate": 0.7,
+          "roc_auc": 0.39791666666666664,
+          "eer": 0.6875
+        }
+      },
+      "same_speaker_subset": {
+        "shared_speaker_count": 1,
+        "metrics": {
+          "attempted": 19,
+          "scored": 19,
+          "coverage": 1.0,
+          "errors": {},
+          "coverage_by_class": {
+            "bonafide": {
+              "attempted": 7,
+              "scored": 7
+            },
+            "spoof": {
+              "attempted": 12,
+              "scored": 12
+            }
+          },
+          "small_sample_warning": true,
+          "n": 19,
+          "bonafide": 7,
+          "spoof": 12,
+          "true_positive": 0,
+          "false_positive": 2,
+          "false_negative": 12,
+          "true_negative": 5,
+          "false_alarm_rate": 0.2857142857142857,
+          "miss_rate": 1.0,
+          "accuracy": 0.2631578947368421,
+          "balanced_accuracy": 0.35714285714285715,
+          "roc_auc": 0.39285714285714285,
+          "eer": 0.5714285714285714,
+          "eer_method": "linear ROC interpolation including ties; diagnostic, not deployed threshold",
+          "score_orientation_warning": true
+        },
+        "note": "Same dataset speaker labels only; transcript/source matching is not verified"
+      }
+    }
+  },
+  "latency_warm_scoring_seconds": {
+    "p50": 0.342743,
+    "p95": 1.022599,
+    "note": "Excludes file decode and initial model load; do not call this HTTP latency"
+  },
+  "limitations": [
+    "Pilot of selected affordable shards, not a full benchmark.",
+    "Speaker-disjoint custom split of the original train release.",
+    "Original video/recording groups unavailable; origin uses speaker proxy.",
+    "Dialect/code-switch/generator/similarity and matched pairs unavailable.",
+    "Only complete utterances 2–15s; float64 arrays stored as float32 WAV.",
+    "Pilot only; does not change production UNKNOWN or certify Vietnamese performance.",
+    "Unknown dialect/code-switch/similarity are metadata gaps, never inferred labels.",
+    "Stratum EER/AUC are diagnostics; the deployment threshold is not retuned per test group.",
+    "Generator comparisons reuse a reference pool and may reflect recording composition.",
+    "Coverage and failures are reported separately from metrics on scoreable files.",
+    "Adversarial attack samples are the source taxonomy, not proof of synthesized speech.",
+    "Custom split of original train release; not official VLSP test or VietPrism replication.",
+    "AUC below 0.5: upstream class mapping audited, no sign flip using evaluation labels.",
+    "Warm latency excludes decoding and initial load; shared development machine, no service SLA."
+  ]
+}

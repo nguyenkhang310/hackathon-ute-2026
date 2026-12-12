@@ -118,3 +118,40 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
   HTTP PASS, authenticity UNKNOWN. Thử sample này không chứng minh chống voice clone Việt.
 - Bàn giao session app tại API.md, cách chạy/quyền và protocol ở BENCHMARK.md. Không sửa
   frontend/app, dependency chung, Job/Phishing hoặc PDF user. Dataset/report/model không push.
+
+## NK-V02 — Pilot VSASV chạy thật, cập nhật sau cấp token 12/12/2026
+
+- **DONE công cụ + pilot; NOT ACCEPTED chất lượng detector tiếng Việt.** Blocker quyền ở mốc
+  trên đã được giải quyết: token root .env đọc được file bảo vệ HTTP 206, revision nguồn
+  92de668616780ed4f3d7f58a82262f82b56b4557. Không in/commit token; .env mode 0600.
+- Importer mới `voice_scam/benchmarking/import_vsasv.py` đọc schema thực tế: `label` là speaker,
+  `utt_type` là bonafide/voice_conversion/adversarial_attack; audio array float64 → WAV float32.
+  Optional Arrow/httpx/dotenv có requirements/hashed macOS lock riêng, không đổi lock chung.
+  Không denoise, normalize, int16 clip hoặc chọn mẫu theo model score.
+- Chốt trước scoring 8 shard theo dung lượng/schema, hash speaker split và thứ tự ID;
+  giới hạn số mẫu/người và utterance 2–15s. 171 mẫu, 26 IDs: calibration 48 thật/31 spoof,
+  evaluation 48 thật/44 spoof, mỗi split 13 IDs độc lập. Đây là custom train split,
+  chưa có recording/transcript-pair/dialect/generator đúng nguồn; không gọi official test.
+- Sau khi user lo ổ đĩa: trần dữ liệu 256 MiB, giữ 57.8 MB, peak 195.2 MB, toàn bộ shard tạm
+  đã xóa; tổng mạng tuần tự 987.3 MB. Optional venv riêng khoảng 583 MiB, trọng số <1 MB,
+  không nằm trong trần dữ liệu. Không cần corpus 215 GB giải mã hoặc 69 GB nén trên máy.
+- Chấm calibration/raw 79 mẫu và held-out 92 mẫu × raw/MP3_64k/telephone, coverage 100%,
+  không lỗi chấm. Threshold 8.317415048134773 chỉ từ calibration (2/48 false alarm), khóa
+  mọi điều kiện. Raw bỏ sót 39/44, false alarm 3/48, EER 61.36%, AUC .4001; MP3 bỏ sót
+  41/44, false alarm 2/48; telephone bỏ sót 37/44, false alarm 20/48. Đã audit chiều lớp
+  upstream, không đảo dấu theo đáp án test. Adversarial_attack là taxonomy nguồn, không
+  chứng minh mọi mẫu spoof đều là tổng hợp. Runtime vẫn UNKNOWN/vietnamese_validated=false.
+- Warm scoring p50 .343s/p95 1.023s, load 1.308s, peak process RSS 965.6 MiB; chưa gồm
+  decode/load trong warm latency và không phải HTTP SLA. Máy dev còn chạy API/app khác.
+- Công khai aggregate tại `voice_scam/VSASV_PILOT.md` + results JSON có hash private report,
+  dataset/model/protocol và điều kiện dùng. Audio/row IDs/full score/report/PDF vẫn local.
+  BENCHMARK/README/RESEARCH_NOTES/AGENTS cập nhật đúng trạng thái. Không đổi API runtime.
+- Kiểm tra sau đồng bộ Job/Phishing/app: full backend `.venv/bin/pytest -q` **1574 passed,
+  1 optional-suite skip, 81 subtests**, warning Starlette/httpx còn giữ. Optional env model
+  suite **8 passed**; benchmark suite **38 passed**. Ruff module PASS, mypy strict 7 file
+  protocol/contracts và importer theo optional env PASS. Không lấy test code làm accuracy.
+- Bàn giao: xem VSASV_PILOT.md để giải thích kết quả và 3 câu phản biện; API.md không đổi.
+  Cần checkpoint phù hợp miền Việt/fine-tune có quyền và evaluation mới khóa trước khi chọn
+  model. Không dùng held-out đã xem làm kiểm định độc lập sau vòng chọn model tiếp theo.
+  Nhánh ASR/cảnh báo nội dung vẫn riêng, chưa chứng minh nhận diện deepfake. Session app giữ
+  ownership frontend/app; không stage/sửa file session đó hoặc Job/Phishing trong đợt này.

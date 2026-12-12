@@ -3,7 +3,10 @@
 Đợt NK-V02: đã đọc VietPrism và bổ sung công cụ benchmark/provenance, kiểm rò rỉ dữ liệu,
 phân tích nhóm, kiểm stress codec và `acoustic_summary` trong runtime. Xem
 [cách chạy benchmark](BENCHMARK.md) và [ý tưởng áp dụng/giới hạn paper](RESEARCH_NOTES.md).
-Chưa có kết quả VSASV khi quyền/token và schema dữ liệu chưa được xác minh.
+Đã xác minh quyền/schema và chạy **171 mẫu VSASV thật** trong giới hạn đĩa. Kết quả
+[pilot 12/12](VSASV_PILOT.md): raw bỏ sót 39/44 spoof và báo nhầm 3/48 mẫu thật ở tập
+held-out; checkpoint hiện tại chưa đạt để kết luận giọng Việt thật/giả. Dữ liệu giữ 57.8 MB,
+peak tạm 195.2 MB; không tải toàn corpus. Không tự triển khai threshold thử nghiệm.
 
 Nguyên Khang mở lại theo yêu cầu người dùng 12/12/2026; không phục hồi code TK đã xóa.
 Mục tiêu NK-V01: chạy model có trọng số trên Mac Apple Silicon RAM 8 GB, nối cùng backend,
@@ -68,8 +71,8 @@ Audio prototype chưa ghép persistence hoặc Phishing cho URL trong transcript
 
 ## Trạng thái và dữ liệu Việt
 
-**NK-V01 có runtime/API, NK-V02 benchmark còn thiếu.** Model gốc huấn luyện trên ASVspoof
-2019 LA, chưa fine-tune hoặc hiệu chỉnh trên giọng Việt. `authenticity=UNKNOWN`,
+**NK-V01 có runtime/API, NK-V02 đã chạy pilot nhưng chưa đạt chất lượng.** Model gốc huấn
+luyện trên ASVspoof 2019 LA, chưa fine-tune trên giọng Việt. `authenticity=UNKNOWN`,
 `vietnamese_validated=false`; score không phải xác suất; toàn bộ audio không được SAFE.
 Nhận ra một bản TTS tiếng Việt không chứng minh chống voice-cloning mới tốt. Không phát hiện
 mọi replay, partial spoof, danh tính người nói hoặc lừa đảo chỉ từ waveform. Không có video.
@@ -77,10 +80,10 @@ mọi replay, partial spoof, danh tính người nói hoặc lừa đảo chỉ 
 Nguồn ưu tiên NK-V02: [VSASV của HuSTeP](https://huggingface.co/datasets/hustep-lab/VSASV-Dataset)
 (CC BY-NC 4.0, gated; tác giả thông báo một phần dữ liệu thiếu) và
 [SEA-Spoof](https://huggingface.co/datasets/Jack-ppkdczgx/SEA-Spoof) có tiếng Việt nhưng yêu cầu
-duyệt nghiên cứu phi thương mại. Chưa đăng nhập/chấp thuận điều kiện, chưa tải hay gắn nhãn giả
-dữ liệu này. Khi đủ quyền: lấy subset, giữ người nói/source độc lập giữa calibration/evaluation,
-đo EER/FPR/FNR theo dialect/codec/noise/generator, không đặt threshold từ tập test. Ưu tiên
-mẫu giọng thật và giả cùng ngôn ngữ/codec để tránh model học shortcut.
+duyệt nghiên cứu phi thương mại. Đã dùng token được cấp quyền để lấy subset VSASV; chưa tải
+SEA-Spoof. Pilot tách speaker, giữ ngưỡng calibration cho evaluation, đo EER/FPR/FNR và stress
+codec. Metadata dialect/generator/recording/transcript-pair còn thiếu; không tự đoán. Đây là
+custom split từ bản train, không phải official test; xem VSASV_PILOT.md trước khi demo.
 
 ## Nguồn và giấy phép
 
@@ -91,8 +94,9 @@ mẫu giọng thật và giả cùng ngôn ngữ/codec để tránh model học 
   protocol một crop upstream nên không dùng số EER upstream làm metric của sản phẩm.
 - Lớp 0 spoof, lớp 1 bonafide. Model preference là so logits, chưa calibrated. Khung ngắn
   repeat-pad theo data_utils của upstream; không suy diễn localization forensic.
-- Chỉ demo với bản TTS Linh tiếng Việt tự soạn trên máy và dữ liệu tổng hợp kiểm thử.
-  Không dùng cuộc gọi người thật, không clone danh tính, không đưa audio riêng tư vào Git.
+- Demo TTS Linh tự soạn và benchmark subset VSASV có nhãn/quyền truy cập, theo điều kiện
+  phi thương mại của nguồn. Không dùng cuộc gọi người dùng, không clone danh tính, không đưa
+  audio hoặc metadata nhận diện từng mẫu vào Git.
 
 ## Kiểm thử và phản biện
 
