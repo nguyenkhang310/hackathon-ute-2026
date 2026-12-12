@@ -330,12 +330,16 @@ def _mp3_duration(f: BinaryIO, file_size: int) -> float | None:
         side_info = (17 if mono else 32) if version == 3 else (9 if mono else 17)
         xing = offset + 4 + side_info
         if window[xing : xing + 4] in (b"Xing", b"Info"):
+            if len(window) < xing + 12:
+                return None  # Tag cut short: corrupted.
             flags = struct.unpack(">I", window[xing + 4 : xing + 8])[0]
             if flags & 0x01:
                 frames = int(struct.unpack(">I", window[xing + 8 : xing + 12])[0])
                 return frames * samples_per_frame / sample_rate
         vbri = offset + 4 + 32
         if window[vbri : vbri + 4] == b"VBRI":
+            if len(window) < vbri + 18:
+                return None
             frames = int(struct.unpack(">I", window[vbri + 14 : vbri + 18])[0])
             return frames * samples_per_frame / sample_rate
         audio_bytes = file_size - (start + offset)
@@ -368,27 +372,37 @@ def _inspect(
         # Defender with a PHP web-shell payload). Refuse it in a controlled way.
         raise _error("FILE_CORRUPTED") from exc
     with f:
-        kind = _sniff(f.read(64))
-        if kind is None or kind == "unsupported":
-            raise _error("UNSUPPORTED_FILE_TYPE")
-        if input_type not in _KINDS[kind][0]:
-            raise _error("UNSUPPORTED_FILE_TYPE")
-        _check_hints(kind, _extension(filename), (content_type or "").split(";")[0].strip().lower())
+        try:
+            return _inspect_open_file(f, size, input_type, filename, content_type, limits)
+        except (struct.error, ValueError, OverflowError, IndexError, EOFError) as exc:
+            # Defence in depth: a malformed header must be a 415, never an HTTP 500.
+            raise _error("FILE_CORRUPTED") from exc
 
-        if kind in ("png", "jpeg"):
-            dims = _png_size(f) if kind == "png" else _jpeg_size(f)
-            if not dims or dims[0] == 0 or dims[1] == 0:
-                raise _error("FILE_CORRUPTED")
-            if dims[0] * dims[1] > limits.max_image_pixels:
-                raise _error("IMAGE_TOO_MANY_PIXELS")
-            return kind, dims[0], dims[1], None
 
-        duration = _wav_duration(f, size) if kind == "wav" else _mp3_duration(f, size)
-        if duration is None or duration <= 0:
+def _inspect_open_file(
+    f: BinaryIO, size: int, input_type: str, filename: str | None, content_type: str | None, limits: FileLimits
+) -> tuple[str, int | None, int | None, float | None]:
+    kind = _sniff(f.read(64))
+    if kind is None or kind == "unsupported":
+        raise _error("UNSUPPORTED_FILE_TYPE")
+    if input_type not in _KINDS[kind][0]:
+        raise _error("UNSUPPORTED_FILE_TYPE")
+    _check_hints(kind, _extension(filename), (content_type or "").split(";")[0].strip().lower())
+
+    if kind in ("png", "jpeg"):
+        dims = _png_size(f) if kind == "png" else _jpeg_size(f)
+        if not dims or dims[0] == 0 or dims[1] == 0:
             raise _error("FILE_CORRUPTED")
-        if duration > limits.max_audio_seconds:
-            raise _error("AUDIO_TOO_LONG")
-        return kind, None, None, duration
+        if dims[0] * dims[1] > limits.max_image_pixels:
+            raise _error("IMAGE_TOO_MANY_PIXELS")
+        return kind, dims[0], dims[1], None
+
+    duration = _wav_duration(f, size) if kind == "wav" else _mp3_duration(f, size)
+    if duration is None or duration <= 0:
+        raise _error("FILE_CORRUPTED")
+    if duration > limits.max_audio_seconds:
+        raise _error("AUDIO_TOO_LONG")
+    return kind, None, None, duration
 
 
 @asynccontextmanager

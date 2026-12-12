@@ -69,3 +69,35 @@ def test_unicode_and_empty_input() -> None:
 def test_masking_is_idempotent() -> None:
     once = mask_text("SĐT 0912345678, TK 1903456789012, OTP 123456, https://a.invalid/?k=v")
     assert mask_text(once) == once
+
+
+def test_regression_words_starting_with_d_are_not_currency() -> None:
+    # Found by fuzzing: "đừng"/"đọc" were read as the unit "đ" and the account leaked.
+    for text in [
+        "Chuyển vào 1903456789012 đừng nói ai",
+        "số 1903456789012 đọc lại giúp bà",
+        "tài khoản 1903456789012 đây",
+    ]:
+        assert "1903456789012" not in mask_text(text), text
+
+
+def test_regression_long_number_before_multiplier_is_masked() -> None:
+    assert "1903456789012" not in mask_text("chuyển 1903456789012 triệu")
+    assert "1234567890123" not in mask_text("1234567890123 đồng")  # 13 digits is not an amount
+
+
+def test_real_amounts_with_base_unit_still_readable() -> None:
+    for text in ["20000000 đồng", "20000000đ.", "chuyển 50000000 VND nhé", "999999999999₫"]:
+        assert mask_text(text) == text, text
+
+
+def test_regression_masked_phone_after_otp_keyword_is_stable() -> None:
+    # Found by fuzzing: "OTP +84987654321" -> "+8498*****21", then the OTP rule ate "8498".
+    once = mask_text("đọc OTP +84987654321 nhé")
+    assert "987654321" not in once and mask_text(once) == once
+
+
+def test_regression_cccd_before_currency_word_is_masked() -> None:
+    # Found by fuzzing: a 12-digit CCCD followed by "đồng" was kept as an amount.
+    assert "079203001234" not in mask_text("số 079203001234 đồng")
+    assert "079203001234" not in mask_text("079203001234 đ")
