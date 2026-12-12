@@ -1,10 +1,11 @@
-import { useRef, useState, type ClipboardEvent, type DragEvent, type Ref } from "react";
+import { useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type Ref } from "react";
 import type { Sample } from "../lib/fixtures";
 import type { Draft, ScreenConfig } from "../lib/screens";
 import I, { type IconType } from "./icons";
 import FilePreview from "./FilePreview";
 import SamplePopover from "./SamplePopover";
 import Segmented from "./ui/Segmented";
+import UrlPreview from "./UrlPreview";
 
 interface Props {
   config: ScreenConfig;
@@ -34,11 +35,30 @@ export default function AnalysisForm(p: Props) {
   const { config, draft, busy } = p;
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
+  const textInput = useRef<HTMLTextAreaElement>(null);
   const dragDepth = useRef(0);
   const [dragging, setDragging] = useState(false);
 
   const media = config.kind === "media";
   const jobUrl = config.id === "job" && draft.jobMode === "url";
+  useLayoutEffect(() => {
+    const field = textInput.current;
+    if (!field || !p.active) return;
+    const resize = () => {
+      field.style.height = "auto";
+      field.style.height = `${Math.min(field.scrollHeight, 440)}px`;
+    };
+    resize();
+    let width = field.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (field.clientWidth !== width) {
+        width = field.clientWidth;
+        resize();
+      }
+    });
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, [draft.text, p.active, jobUrl]);
   const accept = media
     ? ".wav,.mp3,audio/wav,audio/mpeg"
     : ".png,.jpg,.jpeg,image/png,image/jpeg";
@@ -133,9 +153,11 @@ export default function AnalysisForm(p: Props) {
     body = (
       <div className="rounded-[16px]">
         <textarea
+          ref={textInput}
           id={ids.field}
+          aria-label={config.fieldLabel}
           data-primary
-          rows={10}
+          rows={2}
           maxLength={10000}
           value={draft.text}
           readOnly={busy}
@@ -145,7 +167,7 @@ export default function AnalysisForm(p: Props) {
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) p.onSubmit();
           }}
-          className="block min-h-[280px] w-full resize-y rounded-[16px] bg-transparent px-3 py-3 text-[18px] sm:min-h-[clamp(320px,calc(100dvh-300px),620px)] sm:text-[19px] leading-relaxed text-ink outline-none placeholder:text-[#80868b]"
+          className="composer-textarea block w-full resize-none bg-transparent px-3 py-3 text-[17px] leading-relaxed text-ink outline-none placeholder:text-[#80868b]"
         />
         {draft.file && (
           <div className="mx-2 mb-1 rounded-[14px] bg-canvas p-2.5">{filePreview("image")}</div>
@@ -200,7 +222,7 @@ export default function AnalysisForm(p: Props) {
       <div
         ref={p.formRef}
         {...dnd}
-        className="card relative p-2 transition-colors focus-within:border-[#f7a21b] focus-within:shadow-[0_0_0_3px_rgb(251_173_1/0.16)] sm:p-3"
+        className="composer card relative p-2 sm:p-3"
       >
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 pt-1 pl-3">
           {config.id === "job" ? (
@@ -236,6 +258,7 @@ export default function AnalysisForm(p: Props) {
         </div>
 
         {body}
+        {(jobUrl || (config.kind === "link" && draft.linkMode === "url")) && <UrlPreview value={draft.url} />}
 
         {p.fieldError && (
           <p
@@ -277,7 +300,7 @@ export default function AnalysisForm(p: Props) {
                   cameraInput.current?.click();
                 }}
                 disabled={busy}
-                className="btn border border-orange bg-orange px-4 text-navy hover:bg-amber disabled:opacity-60"
+                className="btn btn-glass"
               >
                 <I.PhotoFill className="size-4" />
                 Quét QR bằng camera
@@ -326,11 +349,11 @@ export default function AnalysisForm(p: Props) {
         </div>
 
         {config.kind === "textImage" && (
-          <p className="px-2 pt-2 text-[14px] text-muted">
-            {jobUrl
-              ? "Nếu trang công khai không tải được, hệ thống có thể gửi URL bài đăng sang Gemini để đọc."
-              : "Nội dung và ảnh có thể được gửi đến Google Gemini. Hãy che thông tin riêng tư trước."}
-          </p>
+          <details className="privacy-note">
+            <summary>Quyền riêng tư</summary>
+            <p>{jobUrl ? "URL bài đăng có thể được gửi đến Google Gemini khi trang công khai không tải được."
+              : "Nội dung và ảnh có thể được gửi đến Google Gemini. Hãy che thông tin riêng tư trước."}</p>
+          </details>
         )}
 
         {config.kind === "link" && draft.linkMode === "qr" && (

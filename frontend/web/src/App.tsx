@@ -131,6 +131,7 @@ function Shell() {
 
   return (
     <AppContext.Provider value={api}>
+      <div className="app-backdrop" aria-hidden="true" />
       <a
         href="#main"
         onClick={(e) => {
@@ -142,7 +143,7 @@ function Shell() {
         Bỏ qua đến nội dung
       </a>
 
-      <aside className="sb fixed inset-y-0 left-0 z-40 hidden lg:block" style={{ width: collapsed ? 72 : 256 }}>
+      <aside className={`sb fixed z-40 hidden lg:block ${collapsed ? 'sb-compact' : ''}`}>
         <Sidebar active={page} onSelect={navigate} collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
       </aside>
 
@@ -155,7 +156,7 @@ function Shell() {
         <Sidebar active={page} onSelect={fromDrawer} variant="drawer" onClose={() => setDrawerOpen(false)} />
       </Modal>
 
-      <main id="main" tabIndex={-1} className={`main-shell min-h-dvh pb-20 outline-none ${collapsed ? 'lg:pl-[72px]' : 'lg:pl-[256px]'}`}>
+      <main id="main" tabIndex={-1} className={`main-shell min-h-dvh pb-20 outline-none ${collapsed ? 'shell-compact' : ''}`}>
         <Toolbar title={def.label} tag={def.tag} onMenu={() => setDrawerOpen(true)} />
         <div className="page-content min-w-0 w-full px-4 pt-6 sm:px-6 lg:px-8 lg:pt-7 2xl:px-10">
           {SCREENS.map((s) => (

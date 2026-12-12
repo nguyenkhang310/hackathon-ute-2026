@@ -126,9 +126,9 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
       ref={ref}
       tabIndex={-1}
       aria-labelledby={headingId}
-      className={`scroll-mt-24 outline-none ${embedded ? '' : 'card rise-in mt-5 p-3 focus-visible:ring-2 focus-visible:ring-navy/40 sm:p-4'}`}
+      className={`scroll-mt-24 outline-none ${embedded ? '' : 'analysis-result rise-in mt-7 focus-visible:ring-2 focus-visible:ring-navy/40'}`}
     >
-      <div className={`flex items-center gap-3.5 rounded-[14px] px-4 py-3.5 ${tone.panel}`}>
+      <div className={`result-heading flex items-center gap-3.5 px-1 py-4 ${tone.title}`}>
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white">
           <Icon className={`size-[22px] ${tone.iconColor}`} />
         </span>
@@ -148,7 +148,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         </button>
       </div>
 
-      <div className="px-2 pb-2 sm:px-3">
+      <div className="result-body pb-2">
         {r.status === 'PARTIAL' && !compactJob && !onlyPhishing && (
           <p className="mt-3 flex items-center gap-2.5 rounded-2xl bg-warn-bg px-4 py-3 text-[15px] font-medium text-warn-ink">
             <I.ExclamationmarkTriangleFill className="size-4 shrink-0 text-amber" />
@@ -173,7 +173,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
             {r.voice_assessment.limitations_vi.map(line => <p key={line} className="mt-1">{line}</p>)}
           </details>
         </div>}
-        {r.receipt_assessment && <div className="rise-in mt-4 rounded-[14px] border border-amber/30 bg-warn-bg p-4 text-[14px]">
+        {r.receipt_assessment && <div className="evidence-row mt-4 text-[15px]">
           <h3 className="font-medium text-warn-ink">{r.receipt_assessment.document_type === 'invoice' ? 'Hóa đơn' : 'Biên lai chuyển tiền'} · Cần đối chiếu</h3>
           <p className="mt-1 text-ink">{r.receipt_assessment.document_type === 'invoice'
             ? 'Chưa xác minh hóa đơn với đơn vị phát hành.'
@@ -188,7 +188,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         {hasExplanation && <ScamExplanation explanation={explanation} />}
         {visibleReasons.length > 0 && (
           <Section title={warn ? 'Điểm đáng ngờ' : 'Nhận xét'}>
-            <ul className="overflow-hidden rounded-[14px] border border-line bg-white">
+            <ul className="result-rows">
               {visibleReasons.map((x) => (
                 <li key={x} className="flex items-start gap-3 border-b border-line px-4 py-3 text-[17px] text-ink last:border-0">
                   {warn ? (
@@ -231,7 +231,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
                 ) : (
                   <blockquote
                     key={i}
-                    className={`rounded-[14px] bg-white px-4 py-3.5 leading-relaxed break-words text-ink border border-line ${
+                    className={`evidence-quote leading-relaxed break-words text-ink ${
                       ev.kind === 'url' ? 'font-mono text-[16px]' : 'text-[17px]'
                     }`}
                   >
@@ -254,8 +254,8 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         )}
 
         {r.phishing_details && (compactJob ? (
-          <details className="mt-4 rounded-[14px] border border-line bg-white p-4">
-            <summary className="cursor-pointer text-[16px] font-medium">Kiểm tra liên kết · {r.phishing_details.rules.signal_count} dấu hiệu từ rule</summary>
+          <details className="result-disclosure mt-4">
+            <summary className="cursor-pointer text-[16px] font-medium">Kiểm tra liên kết · {r.phishing_details.rules.signal_count} dấu hiệu</summary>
             <PhishingDetails details={r.phishing_details} />
           </details>
         ) : <PhishingDetails details={r.phishing_details} />)}
@@ -281,9 +281,9 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
 
         {!compactJob && recs.length > 0 && (
           <Section title="Nên làm gì">
-            <ol className={`grid gap-2 ${recs.length === 3 ? 'md:grid-cols-3' : recs.length === 2 ? 'md:grid-cols-2' : ''}`}>
+            <ol className="space-y-1">
               {recs.map((x, i) => (
-                <li key={x} className="flex items-start gap-3 rounded-[14px] border border-line bg-white px-4 py-3.5 text-[16px] text-ink">
+                <li key={x} className="flex items-start gap-3 border-t border-line py-3 text-[16px] text-ink">
                   <span className="grid size-6 shrink-0 place-items-center rounded-full bg-hover text-[14px] font-medium text-subtle">
                     {i + 1}
                   </span>
@@ -294,7 +294,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </Section>
         )}
 
-        <div className="mt-5 overflow-hidden rounded-[14px] border border-line bg-white">
+        <div className="result-disclosure mt-5">
           {r.transcript_masked_vi && (
             <details className="border-b border-line">
               <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-[16px] font-medium text-ink">

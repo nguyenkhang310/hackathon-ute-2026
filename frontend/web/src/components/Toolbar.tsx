@@ -303,7 +303,7 @@ export default function Toolbar({ title, tag, onMenu }: Props) {
   const [mobileSearch, setMobileSearch] = useState(false)
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-white">
+    <header className="toolbar-glass sticky top-0 z-30">
       <div className="flex h-16 items-center gap-2 px-3 sm:px-6">
         <button type="button" onClick={onMenu} aria-label="Mở menu" className="icon-btn lg:hidden">
           <I.LineHorizontal3 className="size-[22px]" />

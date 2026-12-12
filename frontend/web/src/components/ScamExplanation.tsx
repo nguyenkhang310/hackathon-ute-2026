@@ -4,7 +4,7 @@ import type { scamExplanation } from "../lib/scamExplanation";
 function Finding({ finding, index }: { finding: RuleFinding; index: number }) {
   const { reference } = finding;
   return (
-    <article className="rounded-[14px] border border-line bg-white p-4 sm:p-5">
+    <article className="evidence-row">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-[17px] font-medium text-ink">
           {index + 1}. {reference.title_vi}
@@ -17,11 +17,9 @@ function Finding({ finding, index }: { finding: RuleFinding; index: number }) {
             : "AI đề xuất"}
         </span>
       </div>
-      <blockquote className="mt-3 border-l-2 border-amber bg-[#fffaf0] px-3 py-2.5 text-[16px] leading-relaxed break-words text-ink">
+      <blockquote className="mt-3 border-l-2 border-amber bg-[#fff7f0] px-3 py-2.5 text-[16px] leading-relaxed break-words text-ink">
         “{finding.quotes[0]}”
       </blockquote>
-      <p className="mt-3 text-[16px] leading-relaxed text-subtle">{reference.why_vi}</p>
-      <p className="mt-2 text-[14px] text-muted">{reference.unverified_vi}</p>
       <details className="mt-3 border-t border-line pt-1">
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-[14px] font-medium text-safe-ink">
           Quy tắc & nguồn đối chiếu{" "}
@@ -30,6 +28,8 @@ function Finding({ finding, index }: { finding: RuleFinding; index: number }) {
           </span>
         </summary>
         <div className="space-y-3 pt-1 pb-2 text-[14px] leading-relaxed text-subtle">
+          <p>{reference.why_vi}</p>
+          <p>{reference.unverified_vi}</p>
           <p>
             <span className="font-medium">Điều kiện quy tắc:</span> {reference.condition_vi}
           </p>
@@ -85,8 +85,8 @@ export default function ScamExplanation({
     <div className="mt-6">
       <h3 className="eyebrow mb-2.5 px-1">Căn cứ cảnh báo</h3>
       {scenarios.length > 0 && (
-        <div className="mb-3 rounded-[14px] border border-line bg-canvas px-4 py-3.5">
-          <p className="text-[13px] text-muted">Mẫu có điểm tương đồng</p>
+        <details className="result-disclosure mb-3">
+          <summary>Mẫu có điểm tương đồng</summary>
           {scenarios.map((scenario) => (
             <div key={scenario.id} className="mt-2">
               <p className="text-[16px] font-medium text-ink">{scenario.title_vi}</p>
@@ -104,7 +104,7 @@ export default function ScamExplanation({
               </ol>
             </div>
           ))}
-        </div>
+        </details>
       )}
       <div className="space-y-3">
         {findings.slice(0, 3).map((finding, index) => (
@@ -116,10 +116,6 @@ export default function ScamExplanation({
           Hiển thị 3/{findings.length} nhóm dấu hiệu; kết luận vẫn lấy từ toàn bộ kết quả backend.
         </p>
       )}
-      <p className="mt-3 px-1 text-[14px] text-muted">
-        Đối chiếu hành vi với hướng dẫn đã biên soạn; không phải tra cứu blacklist, xác minh danh
-        tính hoặc giao dịch.
-      </p>
     </div>
   );
 }

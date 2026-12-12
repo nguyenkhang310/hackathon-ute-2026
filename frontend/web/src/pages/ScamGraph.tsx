@@ -19,7 +19,7 @@ const KIND: Record<GraphNode['kind'], { label: string; icon: IconType; color: st
 }
 const RISK_DOT = {
   DANGEROUS: '#F80A0B',
-  SUSPICIOUS: '#FBAD01',
+  SUSPICIOUS: '#F77A0B',
   SAFE: '#039AE0',
   UNKNOWN: '#B8BFCC',
 }

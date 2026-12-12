@@ -188,7 +188,7 @@ describe("URL visual evidence", () => {
     const details = parseApiResponse({ ...result(), phishing_details: { ...phishingDetails(), url_findings: [finding] } }).phishing_details!;
     const html = renderToStaticMarkup(createElement(PhishingDetails, { details }));
     expect(html).toContain('class="url-explode"');
-    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-expanded="true"');
     expect(html).toContain("Tên miền chính");
     expect(html).toContain("Tách các phần của liên kết");
     const broken = { ...finding, parts: [{ kind: "host", start: 1, end: 23 }] };
@@ -200,7 +200,7 @@ describe("URL visual evidence", () => {
     expect(details.url_findings).toEqual([urlFinding()]);
     expect(html).toContain("data-url-highlight");
     expect(html).toContain("decoration-danger-ink");
-    expect(html).toContain("decoration-[#b77900]");
+    expect(html).toContain("decoration-[#b76115]");
     expect(html).toContain("[1]");
     expect(html).toContain("[2]");
     expect(html).toContain("Ví dụ minh họa");
@@ -238,7 +238,7 @@ describe("URL visual evidence", () => {
     expect(html).toContain("không chứng minh an toàn");
     expect(html).not.toContain("decoration-danger-ink");
   });
-  it("shows an orange QR camera entry even while the URL field is selected", () => {
+  it("keeps the QR camera accessible from the glass controls while URL input is selected", () => {
     const noop = () => {};
     const html = renderToStaticMarkup(createElement(AnalysisForm, {
       config: screenById("link"), draft: { ...EMPTY_DRAFT }, active: true,
@@ -249,7 +249,7 @@ describe("URL visual evidence", () => {
       onSubmit: noop, onCancel: noop, onPickSample: noop,
     }));
     expect(html).toContain("Quét QR bằng camera");
-    expect(html).toContain("bg-orange");
+    expect(html).toContain("btn btn-glass");
     expect(html).toContain('capture="environment"');
     expect(html).toContain('type="url"');
   });

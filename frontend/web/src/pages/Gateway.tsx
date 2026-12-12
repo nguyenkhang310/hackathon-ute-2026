@@ -51,7 +51,7 @@ export default function Gateway() {
           action={
             <span className="flex items-center gap-3 text-[14px] font-medium text-muted">
               <span className="flex items-center gap-1.5">
-                <span className="size-2 rounded-[2px] bg-[#FDE7A6]" />
+                <span className="size-2 rounded-[2px] bg-[#FFD9BB]" />
                 Cho phép
               </span>
               <span className="flex items-center gap-1.5">
@@ -65,7 +65,7 @@ export default function Gateway() {
           ariaLabel="Yêu cầu theo giờ trong 24 giờ qua"
           labelEvery={6}
           series={[
-            { key: 'ok', label: 'Cho phép', color: '#FDE7A6' },
+            { key: 'ok', label: 'Cho phép', color: '#FFD9BB' },
             { key: 'blocked', label: 'Bị chặn', color: '#E5484D' },
           ]}
           data={GATEWAY_HOURLY.map((h, i) => {

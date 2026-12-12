@@ -82,7 +82,7 @@ export const MODULE_STATUS_LABEL = {
 /** Chart colours per risk level (brand-derived, consistent across charts). */
 export const RISK_COLOR: Record<RiskLevel, string> = {
   DANGEROUS: "#E5484D",
-  SUSPICIOUS: "#FBAD01",
+  SUSPICIOUS: "#F77A0B",
   SAFE: "#039AE0",
   UNKNOWN: "#C4C7C5",
 };

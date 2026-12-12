@@ -97,7 +97,7 @@ export default function BarChart({ data, series, height: fixed, labelEvery = 1, 
                     const y0 = y(acc)
                     acc += v
                     const y1 = y(acc)
-                    const fill = mono ? (i === data.length - 1 ? '#FBAD01' : '#FDE7A6') : s.color
+                    const fill = mono ? (i === data.length - 1 ? '#F77A0B' : '#FFD9BB') : s.color
                     return <rect key={s.key} x={x} y={y1} width={barW} height={y0 - y1} fill={fill} />
                   })}
                 </g>

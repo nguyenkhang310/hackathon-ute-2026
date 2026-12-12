@@ -18,25 +18,25 @@ export default function JobDetails({ response, onPaste }: {
   const signals = response.signals.filter(item => item.module === 'job_scam')
   const index = card?.risk_index
 
-  return <div className="mt-4 space-y-3" aria-label="Kết quả tuyển dụng">
-    {method && <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-line bg-white px-4 py-3">
+  return <div className="job-result mt-4" aria-label="Kết quả tuyển dụng">
+    {method && <div className="result-source flex flex-wrap items-center justify-between gap-2 py-3">
       <div>
         <p className="font-medium text-navy">{METHOD[method]}</p>
-        {card?.read_note_vi && <p className="mt-0.5 text-[14px] text-muted">{card.read_note_vi}</p>}
+        {card?.read_note_vi && <details className="text-[14px] text-muted"><summary>Chi tiết nguồn</summary><p className="mt-2">{card.read_note_vi}</p></details>}
       </div>
       {method === 'UNREADABLE' && onPaste && <button type="button" className="btn btn-glass" onClick={onPaste}>Dán nội dung</button>}
     </div>}
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="rounded-[14px] border border-line bg-white px-4 py-3">
-        <p className="text-[14px] font-medium text-muted">Điểm cảnh báo theo tiêu chí</p>
-        <p className={`mt-1 text-[24px] font-semibold tabular-nums ${signals.length ? 'text-danger-ink' : 'text-navy'}`}>
+    <div className="result-metrics">
+      <div className="result-metric">
+        <p className="text-[14px] font-medium text-muted">Điểm cảnh báo</p>
+        <p className={`mt-1 text-[32px] font-semibold tabular-nums ${signals.length ? 'text-danger-ink' : 'text-navy'}`}>
           {index == null ? 'Chưa chấm được' : `${index}/100`}
         </p>
         <p className="text-[14px] text-muted">{criteria.length ? `${criteria.length} tiêu chí có bằng chứng` : `${signals.length} dấu hiệu tuyển dụng`}</p>
       </div>
-      {gap && <div className="rounded-[14px] border border-line bg-white px-4 py-3">
+      {gap && <div className="result-metric">
         <p className="text-[14px] font-medium text-muted">Thiếu thông tin trong bài</p>
-        <p className="mt-1 text-[24px] font-semibold tabular-nums text-navy">{gap.missing_percent}%</p>
+        <p className="mt-1 text-[32px] font-semibold tabular-nums text-navy">{gap.missing_percent}%</p>
         <details>
           <summary className="cursor-pointer text-[14px] text-muted">{gap.fields.filter(f => f.present).length}/{gap.fields.length} mục có thông tin</summary>
           <ul className="mt-2 space-y-1.5">
@@ -47,9 +47,9 @@ export default function JobDetails({ response, onPaste }: {
         </details>
       </div>}
     </div>
-    {criteria.length > 0 && <div className="space-y-2">
-      <h3 className="px-1 text-[16px] font-medium text-ink">Dấu hiệu và bằng chứng</h3>
-      {criteria.map(item => <div key={item.code} className="rounded-[14px] border border-line bg-white px-4 py-3">
+    {criteria.length > 0 && <div className="mt-5">
+      <h3 className="mb-2 text-[16px] font-medium text-ink">Dấu hiệu và bằng chứng</h3>
+      {criteria.map(item => <div key={item.code} className="evidence-row">
         <p className="flex gap-2 font-medium"><I.ExclamationmarkTriangleFill className="mt-1 size-4 shrink-0 text-amber" />{item.label_vi}</p>
         <blockquote className="mt-2 border-l-2 border-amber pl-3 text-[15px] break-words text-ink">{item.evidence}</blockquote>
         {item.advice_vi && <p className="mt-2 text-[14px] text-muted">{item.advice_vi}</p>}
@@ -61,7 +61,7 @@ export default function JobDetails({ response, onPaste }: {
         </details>}
       </div>)}
     </div>}
-    {!criteria.length && signals.length > 0 && <ul className="space-y-2 rounded-[14px] border border-line bg-white px-4 py-3 text-[15px]">
+    {!criteria.length && signals.length > 0 && <ul className="divide-y divide-line py-3 text-[15px]">
       {signals.slice(0, 3).map((signal, i) => <li key={`${signal.code}-${i}`}>{signal.message_vi}</li>)}
     </ul>}
     {method !== 'UNREADABLE' && !criteria.length && response.recommendations_vi[0] &&
