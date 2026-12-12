@@ -137,3 +137,87 @@ def test_image_needs_permission_and_readable_text(tmp_path: Path) -> None:
     ctx = make_context()
     with pytest.raises(AnalysisFailure, match="UNSUPPORTED_MODALITY"):
         asyncio.run(JobScamModule().assess_image(tmp_path / "not-opened", ctx))
+
+
+# ---- TK-J02 regressions (found by probing/fuzzing read_image_bytes, 2026-12-12) ----
+
+
+def _png_with_bad_chunk_crc() -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (40, 30), "white").save(buffer, format="PNG")
+    data = bytearray(buffer.getvalue())
+    idat = data.index(b"IDAT")
+    data[idat + 4] ^= 0xFF  # corrupt the first IDAT byte; its CRC no longer matches
+    return bytes(data)
+
+
+def test_png_with_broken_checksum_is_a_controlled_failure(tmp_path: Path) -> None:
+    """Pillow raises SyntaxError for broken PNG chunks; it used to escape as a crash."""
+    path = tmp_path / "broken.png"
+    path.write_bytes(_png_with_bad_chunk_crc())
+    with pytest.raises(AnalysisFailure, match="EXTRACTION_FAILED"):
+        read_image_bytes(path)
+
+
+@pytest.mark.parametrize("seed", range(60))
+def test_mutated_images_only_raise_analysis_failure(tmp_path: Path, seed: int) -> None:
+    import random
+
+    rng = random.Random(seed)
+    buffer = io.BytesIO()
+    Image.new("RGB", (120, 80), (200, 30, 30)).save(buffer, format=rng.choice(["PNG", "JPEG"]))
+    data = bytearray(buffer.getvalue())
+    for _ in range(rng.randint(1, 8)):
+        position = rng.randrange(len(data))
+        data[position] = rng.randrange(256)
+    path = tmp_path / "mutated.bin"
+    path.write_bytes(bytes(data))
+    try:
+        read_image_bytes(path)
+    except AnalysisFailure:
+        pass
+
+
+def test_large_camera_photo_falls_back_to_jpeg_without_metadata(tmp_path: Path) -> None:
+    """A 12 MP photo re-encoded as PNG exceeds 10 MB and used to be rejected."""
+    exif = Image.Exif()
+    exif[0x010F] = "private-camera-maker"
+    path = tmp_path / "photo.jpg"
+    Image.effect_noise((4000, 3000), 25).convert("RGB").save(
+        path, format="JPEG", quality=80, exif=exif.tobytes()
+    )
+    data, mime = read_image_bytes(path)
+    assert mime == "image/jpeg"
+    assert len(data) <= 10 * 1024 * 1024
+    assert b"private-camera-maker" not in data
+    with Image.open(io.BytesIO(data)) as decoded:
+        assert decoded.size == (4000, 3000)
+        assert not decoded.getexif()
+
+
+def test_exif_rotation_is_applied_before_metadata_is_removed(tmp_path: Path) -> None:
+    exif = Image.Exif()
+    exif[0x0112] = 6  # stored landscape, displayed rotated 90 degrees
+    path = tmp_path / "rotated.jpg"
+    Image.new("RGB", (300, 100), "white").save(path, format="JPEG", exif=exif.tobytes())
+    data, mime = read_image_bytes(path)
+    assert mime == "image/png"
+    with Image.open(io.BytesIO(data)) as decoded:
+        assert decoded.size == (100, 300)
+
+
+def test_payload_appended_after_png_end_is_removed(tmp_path: Path) -> None:
+    buffer = io.BytesIO()
+    Image.new("RGB", (50, 50), "white").save(buffer, format="PNG")
+    path = tmp_path / "payload.png"
+    path.write_bytes(buffer.getvalue() + b"<?php echo 'x'; ?>")
+    data, _ = read_image_bytes(path)
+    assert b"<?php" not in data
+
+
+def test_animated_png_is_rejected(tmp_path: Path) -> None:
+    frames = [Image.new("RGB", (40, 40), colour) for colour in ("red", "blue")]
+    path = tmp_path / "animated.png"
+    frames[0].save(path, format="PNG", save_all=True, append_images=frames[1:])
+    with pytest.raises(AnalysisFailure, match="UNSUPPORTED_MODALITY"):
+        read_image_bytes(path)

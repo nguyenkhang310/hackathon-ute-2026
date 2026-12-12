@@ -12,14 +12,24 @@ from urllib.parse import urlsplit, urlunsplit
 from app.modules.job_scam.domain import JobFacts
 from app.schemas.analysis import ExtractedEntities
 
-URLS = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>\"'`]+")
+# No \b before the scheme: OCR often glues a link to the previous word ("xemtạihttps://").
+URLS = re.compile(r"(?i)(?:https?://|\bwww\.)[^\s<>\"'`]+")
+# Keep the left boundary: without it the scan restarts at every character of a long word run
+# (quadratic, ReDoS). Limitation: a local part glued to the previous word is not masked.
 EMAILS = re.compile(r"(?i)(?<![\w.+-])[\w.+-]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)")
 _SECRET_LABEL = r"\b(otp|pin|cvv|mật\s*khẩu|mat\s*khau|password|mã\s*xác\s*thực)"
+# A split code ("123 456 789") is masked whole, but never the head of a longer number:
+# "OTP: 482913 1903456789012" must not mask "190" and leave the account digits visible.
 _SECRETS = re.compile(
-    r"(?i)" + _SECRET_LABEL + r"(\s*(?::|=|\blà\b|\bla\b)\s*)([^\s,;]+(?:\s+[0-9]{3})?)"
+    r"(?i)"
+    + _SECRET_LABEL
+    + r"(\s*(?::|=|\blà\b|\bla\b)\s*)([0-9]{3}(?:\s[0-9]{3})+(?![0-9])|[^\s,;]+)"
 )
-_SECRET_DIGITS = re.compile(r"(?i)" + _SECRET_LABEL + r"(\s+)([0-9][0-9 -]{2,30})")
-_NUMBERS = re.compile(r"(?<![\w*])\+?[0-9](?:[ .-]?[0-9]){7,18}(?![\w*])")
+# Ends on a digit: swallowing the trailing space would glue "***" to the next number.
+_SECRET_DIGITS = re.compile(r"(?i)" + _SECRET_LABEL + r"(\s+)([0-9](?:[ -]?[0-9]){2,15}(?![0-9]))")
+# Digit-only boundaries ("LH0912345678", "VCB1903456789012" are identifiers too) and no upper
+# bound, so two glued numbers are masked as one run instead of being skipped entirely.
+_NUMBERS = re.compile(r"(?:\+|(?<![0-9+]))[0-9](?:[ .-]?[0-9]){7,}(?![0-9])")
 _MONEY = re.compile(r"(?i)^\s*(?:đ|đồng|dong|vnd|vnđ|₫)(?!\w)")
 _COMPANY = re.compile(r"(?im)^\s*(?:công ty|doanh nghiệp|company)\s*:\s*([^\r\n.;]{2,160})")
 _TITLE = re.compile(r"(?im)^\s*(?:vị trí|chức danh|job title)\s*:\s*([^\r\n.;]{2,160})")
@@ -30,6 +40,16 @@ _SALARY = re.compile(
     r"(?:[-–]\s*(\d{1,6}(?:[.,]\d{1,2})?)\s*)?"
     r"triệu(?:\s*(?:đồng|vnd))?\s*(?:/\s*tháng|mỗi tháng|một tháng)"
 )
+
+
+def _is_amount(raw: str, digits: str, after: str) -> bool:
+    """A money amount: currency unit after it, no leading 0 or "+" (phones/CCCD), <= 12 digits."""
+    return (
+        not raw.startswith("+")
+        and not digits.startswith("0")
+        and len(digits) <= 12
+        and bool(_MONEY.match(after))
+    )
 
 
 def redact_url(value: str) -> str:
@@ -77,7 +97,7 @@ def mask_text(text: str) -> str:
 
     def redact_number(match: re.Match[str]) -> str:
         digits = "".join(c for c in match.group(0) if c.isdigit())
-        if not digits.startswith("0") and len(digits) <= 12 and _MONEY.match(masked[match.end() :]):
+        if _is_amount(match.group(0), digits, masked[match.end() :]):
             return match.group(0)
         return "*" * max(1, len(digits) - 3) + digits[-3:]
 
@@ -90,7 +110,7 @@ def extract_entities(text: str) -> ExtractedEntities:
     accounts: list[str] = []
     for match in _NUMBERS.finditer(text):
         digits = "".join(c for c in match.group(0) if c.isdigit())
-        if _MONEY.match(text[match.end() :]) and not digits.startswith("0"):
+        if _is_amount(match.group(0), digits, text[match.end() :]):
             continue
         bucket = (
             phones

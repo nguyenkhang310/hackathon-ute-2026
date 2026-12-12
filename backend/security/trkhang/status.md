@@ -5,7 +5,7 @@ Chỉ **Trung Khang/agent của người này** cập nhật file. Task/acceptan
 | Task | Trạng thái | Bằng chứng / dependency / người nhận tích hợp |
 | --- | --- | --- |
 | TK-J01 | DOING | Nguồn + kiểm chứng Job Scam. Đợt 1: kiểm lại 2 nguồn FPT/Vietcombank (đúng), sửa 4 lỗi thật trong `verification.py`, thêm 17 test hồi quy. Chưa bổ sung nguồn mới (mục "TK-J01") |
-| TK-J02 | TODO | Privacy/entity (`local.py`) + kiểm tra ảnh (`image.py`). Probe nhanh `local.mask_text` với các mẫu từng làm lộ STK/CCCD ở `privacy.py`: không lộ, ổn định |
+| TK-J02 | REVIEW | Fuzz `local.py` + `image.py`: tìm và sửa 6 lỗi lộ dữ liệu khi che, 3 lỗi ảnh (1 crash, 2 ảnh hợp lệ bị từ chối/xoay sai). Test mới `tests/test_privacy.py` (231 test) + 65 test ảnh. Chờ Long review (mục "TK-J02") |
 | TK-J03 | TODO | Review dữ liệu và nghiệm thu cùng Long |
 | TK-01 | REVIEW | `files.py` + `privacy.py` (+ `RedactingFilter` cho log) xong; hardening bằng fuzz đã tìm và sửa 5 lỗi (mục Hardening). Chờ Long gọi trong L-02/L-04 |
 | TK-02 | **DỪNG** (2026-12-12) | Trung Khang quyết định bỏ Voice Scam khỏi sản phẩm (lý do và việc dọn ở mục "TK-02 đã dừng"). Đợt 1 đã xóa; đợt 2 chờ Nghĩa/Long gỡ tham chiếu |
@@ -32,6 +32,31 @@ Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay
 - **Lý do chấp nhận tên miền con:** chỉ chủ tên miền tạo được tên miền con, nên kẻ gian không giả được. Giới hạn: không kiểm việc giả mạo người gửi email (spoofing), vì đó là phần của mail server, ngoài phạm vi.
 - **Kiểm tra:** `uv run --frozen pytest app/modules/job_scam -q` → **174 passed** (trước: 157); toàn backend `uv run --frozen --all-extras pytest -q` → **757 passed, 26 subtests passed**, không skip; ruff/format/mypy `app/modules/job_scam` sạch. Long báo 797 tests + 67 subtests trên máy Long: chưa đối chiếu được chênh lệch.
 - **Chưa làm:** bổ sung nguồn chính thức mới (mỗi nguồn phải đọc được trang thật trên tên miền chính thức, có ngày); test với nguồn LIVE (mới chỉ MOCK transport).
+
+## TK-J02 — Privacy, entity và kiểm tra ảnh
+
+- **Ngày / nhánh:** 2026-12-12 / `main`.
+- **Cách tìm lỗi:** fuzz 120.000 chuỗi trộn từ khóa lừa đảo + định danh giả (SĐT, STK, CCCD, `+84`, URL có user:pass/query, email), có và không có dấu cách; 4.000 ảnh PNG/JPEG bị đột biến; probe ảnh hợp lệ khó (ảnh chụp 12 MP, EXIF xoay, APNG, CMYK, 16-bit, payload nối đuôi). Mỗi lỗi được rút gọn thành ca tối thiểu trước khi sửa.
+- **Lỗi đã sửa trong `local.py`:**
+
+| Lỗi | Ví dụ (synthetic) → trước khi sửa |
+| --- | --- |
+| Giá trị bí mật "ăn" 3 số đầu của số kế tiếp, phần còn lại lộ | `OTP: 482913 1903456789012` → `OTP: ***3456789012` (**lộ 10 số STK**) |
+| Mặt nạ PIN nuốt dấu cách, dính vào số sau nên số sau không bị che | `PIN 000 +84987654321` → `PIN ***+84987654321` |
+| SĐT `+84…` đứng trước "VND/đ" bị coi là số tiền | `Liên hệ +84987654321 VND` giữ nguyên |
+| Số dính chữ (hay gặp trong OCR) bị bỏ qua | `LH0912345678`, `VCB1903456789012` giữ nguyên |
+| Hai số dính nhau dài hơn 19 chữ số bị bỏ qua cả dãy | `0792030012341903456789012` giữ nguyên |
+| Link dính chữ phía trước không bị nhận là URL | `tạihttps://u:p@…?t=1` giữ user/query |
+| Che không ổn định (chạy lần 2 ra kết quả khác) với mã chia nhóm | `PIN là 000 000 000` → `PIN là *** 000` |
+
+- **Lỗi đã sửa trong `image.py`:**
+  - PNG hỏng checksum làm `SyntaxError` của Pillow lọt ra ngoài (735/4.000 ảnh đột biến) → qua API sẽ là HTTP 500. Giờ là `EXTRACTION_FAILED`.
+  - Ảnh chụp lớn (12 MP) bị từ chối vì bản PNG mã hóa lại vượt 10 MB → giờ chuyển sang JPEG chất lượng 90, vẫn bỏ metadata.
+  - Ảnh có cờ xoay EXIF bị gửi nằm ngang vì metadata bị xóa trước khi xoay → giờ xoay đúng rồi mới bỏ metadata.
+- **Một lỗi do TK tự gây ra trong lúc sửa và đã hoàn nguyên:** bỏ ranh giới trái của regex email làm `mask_text` chậm theo bình phương (50.000 ký tự mất 5 s, ReDoS). Test tốc độ mới bắt được; đã giữ lại ranh giới.
+- **Kết quả sau sửa:** fuzz 60.000 chuỗi có dấu cách → **0 lộ, 0 không ổn định**, chậm nhất 6,3 ms; đầu vào thù địch 50.000 ký tự < 50 ms. Chạy test mới trên code cũ: **59 test fail** (đúng các lỗi trên).
+- **Giới hạn còn lại:** email dính liền chữ phía trước (`Emailung.vien@…`, hai email dính nhau) chưa che phần trước `@`, vì sửa sẽ gây ReDoS; ngày dạng `2026-12-12` bị che như số (che thừa, không lộ); che chỉ áp dụng cho text, **ảnh gửi AI vẫn chứa PII nhìn thấy được**; không khẳng định che được mọi định dạng PII.
+- **Kiểm tra:** `uv run --frozen --all-extras pytest -q` → **1074 passed, 26 subtests passed** (sau khi gộp 3 commit mới của Long, ab10297); `pytest app/modules/job_scam -q` → **491 passed**; ruff/format/mypy `app/modules/job_scam` sạch.
 
 ## Cách chạy test (dùng `uv` và lock của Long)
 
