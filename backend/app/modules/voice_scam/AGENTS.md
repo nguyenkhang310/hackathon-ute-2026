@@ -1,5 +1,23 @@
 # ShipCODE SENTINAL — Voice Scam
 
+## Phân công hiện hành — mở lại theo yêu cầu Nguyên Khang 12/12/2026
+
+Người dùng đã duyệt AASIST/AASIST-L local trên Mac M1 và chia hai session: session Voice
+do Nguyên Khang chịu trách nhiệm backend; session app chỉ sửa `frontend/app/`. Ưu tiên
+chỉ dẫn hiện hành này hơn mô tả dừng bên dưới. Không khôi phục code TK đã xóa.
+
+- Runtime mới: model CPU optional worker trong module này; không server/DB/SDK riêng.
+- Shared HTTP/audio binding tối thiểu ở main.py, schemas/http.py, services/analysis.py,
+  provider.transcribe_audio do session Voice cập nhật và kiểm hồi quy. Không sửa Job/Phishing.
+- Model dependencies khóa riêng cho worker macOS; không thay backend/uv.lock.
+- Mặc định local_only, chỉ gửi raw audio sang provider chung khi có external_ai rõ ràng.
+- Chưa benchmark tiếng Việt: authenticity=UNKNOWN, vietnamese_validated=false; không phần
+  trăm giả giọng hoặc SAFE cho toàn bộ audio. Tách điểm acoustic và cảnh báo nội dung.
+- Model/CLI/API và lỗi đều phải test; không gọi chạy TTS một mẫu là đạt accuracy.
+- Xem README.md và API.md trong thư mục này để bàn giao session app.
+
+## Lịch sử trước khi mở lại
+
 **Dừng phát triển trong phạm vi hiện tại — 12/12/2026.** Người dùng chuyển Trung Khang sang cùng Long làm Job Scam độc lập. Đọc plan mục 3.4/8 và AGENTS job_scam để nhận việc mới. TK đã gỡ code/test Voice đợt 1 ở bc81960; không khôi phục. Hướng dẫn dưới đây là lịch sử; giữ shim/enum còn cần tương thích, chỉ mở lại Voice/ASR khi được giao riêng.
 
 **Owner: Trung Khang. Task TK-02; helper/security TK-01/03.** Kế thừa root và `backend/AGENTS.md`.

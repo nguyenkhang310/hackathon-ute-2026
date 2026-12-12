@@ -2,6 +2,15 @@
 
 **Phiên bản:** 1.1 · **Ngày:** 12/12/2026 · **Phạm vi:** Anti-Scam, Gate 0–4.
 
+**Bổ sung sau quyết định dừng Voice:** người dùng giao Nguyên Khang mở lại **NK-V01**:
+AASIST-L local trên Mac M1, giới hạn file/âm thanh, API cùng backend, nhận dạng lời nói
+qua provider chung khi người dùng đồng ý và phân tích nội dung bằng Scam Assistant.
+Nghiệm thu: CPU inference có trọng số/checksum thật, test lỗi/consent/cleanup/hồi quy,
+audio API có kết quả riêng và hướng dẫn cho session app. Benchmark tiếng Việt/hiệu chỉnh
+ngưỡng là **NK-V02**, dependency quyền truy cập dữ liệu và tập người nói độc lập; chưa được
+coi là hoàn tất chỉ nhờ smoke TTS. Session app làm `frontend/app/`, không cùng ghi backend
+hoặc file chung với session Voice. Status NK ghi bằng chứng, không dùng plan làm bảng tiến độ.
+
 Tài liệu này là bản thực thi hiện hành thay cho tên dự án KHIEN SO AI trong brief nguồn. Viết đúng **ShipCODE SENTINAL**. Phân công cập nhật ngày 12/12/2026: Long + Trung Khang làm Job Scam, Voice dừng; commit trực tiếp main khi được duyệt. Đã có code/test module; tiến độ và bằng chứng thực tế nằm ở status từng owner, chưa nghiệm thu sản phẩm end-to-end.
 
 ## 1. Agent bắt đầu thế nào?

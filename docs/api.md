@@ -1,5 +1,12 @@
 # ShipCODE SENTINAL — API contract v1
 
+**Bổ sung hiện hành — NK-V01, user duyệt 12/12/2026:** cùng `POST /api/v1/analyze` đã mở
+audio WAV/MP3, không mở server thứ hai. Request thêm `audio_processing=local_only|external_ai`,
+mặc định local_only; response thêm `voice_assessment` nullable, không đổi field cũ. Mọi audio
+giữ authenticity UNKNOWN và không SAFE vì chưa hiệu chỉnh acoustic trên tiếng Việt. Xem
+[contract chi tiết Voice và bàn giao app](../backend/app/modules/voice_scam/API.md).
+Các mô tả audio dừng bên dưới là mốc trước yêu cầu mở lại; video vẫn chưa hỗ trợ.
+
 **Trạng thái:** có HTTP local cho Scam Assistant (text/ảnh) và AnalysisResponse thực thi; các module còn lại chưa ghép vào HTTP. **Writer:** Long. Đổi field/enum phải cập nhật tài liệu, Pydantic, fixture, test và caller liên quan cùng một thay đổi.
 
 Phần đã hiện thực: `backend/app/schemas/analysis.py` (`PreparedInput`, `ExtractedEntities`, `Entities`, `Signal`, `ModuleResult`) và `backend/app/services/context.py` (`AnalysisContext`, provider protocol, safe failure, budget). Context inject `mask_text`, `extract_entities`, `provider`, mode/deadline/budget; có `prepared_entities` dùng lại kết quả preprocessing. `reviewed_hard_rules` là cấu hình server sau review, mặc định rỗng; không nhận từ HTTP. PreparedInput là kiểu nội bộ, **không** dùng thay request schema công khai. Nguyên Khang được người dùng cho phép bổ sung phần nối chung tối thiểu ngày 12/12/2026: `app/main.py`, `schemas/http.py`, `services/analysis.py` và vision trên provider chung. Xem [bàn giao tích hợp](../backend/app/modules/scam_assistant/INTEGRATION.md). Job Scam vẫn chạy độc lập; không đồng nghĩa đã ghép HTTP toàn hệ thống.

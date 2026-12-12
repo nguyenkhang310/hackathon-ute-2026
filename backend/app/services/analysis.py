@@ -12,12 +12,108 @@ from app.modules.job_scam.service import JobScamModule
 from app.modules.scam_assistant.contracts import ModuleResult as AssistantResult
 from app.modules.scam_assistant.guidance import build_guidance
 from app.modules.scam_assistant.integration import analyze_shared, module_context
-from app.schemas.analysis import ErrorCode, ModuleResult, PreparedInput
+from app.modules.voice_scam.worker import score_file
+from app.schemas.analysis import Entities, ErrorCode, ExtractionResult, ModuleResult, PreparedInput
 from app.schemas.http import AnalysisRequest, AnalysisResponse, ModuleExecution
-from app.services.context import AnalysisContext
+from app.services.context import AnalysisContext, AnalysisFailure
 from app.services.media import validated_media
 from app.services.preprocessing.files import FileLimits, UploadLike
 from app.services.preprocessing.image import extract_image_text
+
+
+async def analyze_voice_request(
+    data: AnalysisRequest, context: AnalysisContext, upload: UploadLike
+) -> AnalysisResponse:
+    """Explicitly orchestrate independent acoustic and transcript-content checks.
+
+    The detector never calls other detectors. Acoustic calibration is not complete,
+    so no audio request may be promoted to SAFE or a verified authenticity verdict.
+    """
+    async with validated_media(upload, "audio", context, FileLimits()) as file:
+        report = await score_file(file.path, min(25, context.budget.seconds_remaining()))
+        response = AnalysisResponse(
+            case_id=context.request_id,
+            status="NEED_REVIEW",
+            category="UNKNOWN",
+            risk_level="UNKNOWN",
+            analysis_mode="REAL" if report.segments else "RULES_ONLY",
+            signals=[],
+            entities=Entities(),
+            reasons_vi=[
+                "Đã chạy model âm thanh thử nghiệm; chưa đủ căn cứ xác thực giọng nói."
+                if report.segments
+                else "Chưa hoàn tất phân tích âm thanh."
+            ],
+            recommendations_vi=[
+                "Gọi lại qua số đã biết để xác minh trước khi chuyển tiền hoặc cung cấp mã OTP."
+            ],
+            modules_run=["voice_scam"],
+            module_statuses=[
+                ModuleExecution(module="voice_scam", status="PARTIAL", error_code=None)
+            ],
+            limitations_vi=list(report.limitations_vi),
+            voice_assessment=report,
+        )
+        if report.status != "SCORED_UNVALIDATED":
+            response.limitations_vi.append(
+                "Model chưa xử lý được tệp hoặc chất lượng âm thanh chưa phù hợp; "
+                "không gửi âm thanh sang AI bên ngoài."
+            )
+            return response
+        if data.audio_processing != "external_ai":
+            response.limitations_vi.append(
+                "Đang kiểm tra local; chưa gửi bản ghi ra ngoài và chưa phân tích nội dung lời nói."
+            )
+            return response
+        method = getattr(context.provider, "transcribe_audio", None)
+        if not callable(method):
+            response.limitations_vi.append("Dịch vụ nhận dạng lời nói chưa sẵn sàng.")
+            return response
+        try:
+            extracted = await method(file, context)
+            if not isinstance(extracted, ExtractionResult):
+                raise ValueError("Invalid extraction")
+        except (ValueError, AnalysisFailure):
+            # Preserve real local observations; never echo SDK errors or raw audio.
+            response.limitations_vi.append("Chưa nhận dạng được lời nói; kết quả còn thiếu.")
+            return response
+        if not extracted.text or extracted.has_speech is not True:
+            response.limitations_vi.extend(extracted.limitations_vi)
+            response.limitations_vi.append("Chưa có lời nói đủ rõ để đánh giá nội dung.")
+            return response
+        result = await analyze_shared(
+            PreparedInput(
+                input_type="audio",
+                text=extracted.text,
+                extraction_source="transcript",
+                extraction_complete=extracted.complete,
+                source=data.source,
+            ),
+            context,
+        )
+        content_response = response_for(result, context)
+        content_response.voice_assessment = report
+        content_response.modules_run.insert(0, "voice_scam")
+        content_response.module_statuses.insert(0, response.module_statuses[0])
+        if not result.signals:
+            content_response.risk_level = "UNKNOWN"
+        else:
+            content_response.category = "VOICE_SCAM"
+        content_response.status = "PARTIAL" if result.signals else "NEED_REVIEW"
+        content_response.limitations_vi = list(
+            dict.fromkeys(
+                [
+                    *content_response.limitations_vi,
+                    *response.limitations_vi,
+                    *extracted.limitations_vi,
+                    "Bằng chứng nội dung lấy từ nhận dạng lời nói, có thể chép sai; "
+                    "nghe lại bản gốc.",
+                    "Đã cho phép gửi bản ghi sang Gemini để nhận dạng lời nói; "
+                    "âm thanh chưa được che PII.",
+                ]
+            )
+        )[:20]
+        return content_response
 
 
 def response_for(result: ModuleResult, context: AnalysisContext) -> AnalysisResponse:
@@ -165,6 +261,8 @@ async def analyze_request(
     context: AnalysisContext,
     upload: UploadLike | None = None,
 ) -> AnalysisResponse:
+    if data.input_type == "audio" and upload is not None:
+        return await analyze_voice_request(data, context, upload)
     if data.input_type == "job" and data.text:
         return await analyze_job_text(data.text, context)
     if data.input_type == "image" and upload is not None and data.module_hint == "job_scam":

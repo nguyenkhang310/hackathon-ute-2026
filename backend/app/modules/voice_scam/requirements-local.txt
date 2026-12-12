@@ -1,0 +1,4 @@
+# Optional model worker only; does not replace backend/uv.lock.
+torch==2.11.0
+numpy==2.5.5
+

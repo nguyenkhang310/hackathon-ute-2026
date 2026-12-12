@@ -2,6 +2,11 @@
 
 Nền tảng tiếng Việt hỗ trợ nhận diện lừa đảo. Giai đoạn đầu làm **Anti-Scam**: ba module hoạt động, một backend, một kết quả dễ hiểu.
 
+**Đợt bổ sung được duyệt:** Nguyên Khang mở lại [Voice local thử nghiệm](backend/app/modules/voice_scam/README.md)
+bằng AASIST-L và audio API. Điểm model chưa hiệu chỉnh bằng dữ liệu Việt, không phải xác thực
+giọng nói/danh tính. [Contract cho session app](backend/app/modules/voice_scam/API.md).
+Session app triển khai riêng trong `frontend/app/`; mô tả Voice dừng/native giữ chỗ bên dưới là lịch sử.
+
 **Bắt đầu tại [plan.md](plan.md).** Agent đọc thêm [AGENTS.md](AGENTS.md), contract và hướng dẫn trong thư mục module mình phụ trách.
 
 ## Phân công

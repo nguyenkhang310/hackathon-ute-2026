@@ -1,0 +1,26 @@
+{
+  "repository": "https://github.com/clovaai/aasist",
+  "revision": "a04c9863f63d44471dde8a6abcb3b082b07cd1d1",
+  "assets": {
+    "vendor/aasist.py": {
+      "source": "models/AASIST.py",
+      "sha256": "9e0d3e80937dd0577beea7883098465a479da23a198ebc0d712abcc59b0bec50"
+    },
+    "vendor/LICENSE": {
+      "source": "LICENSE",
+      "sha256": "da2e79b8592d166ef505224300968b80ebe1e4c217c43b94a5ec627d81cd4142"
+    },
+    "vendor/NOTICE": {
+      "source": "NOTICE",
+      "sha256": "70edb07f04ddc88e7155d6e826495e5ef99c3b1f0bd4e1b7fa35897b3854dbd0"
+    },
+    ".models/AASIST-L.pth": {
+      "source": "models/weights/AASIST-L.pth",
+      "sha256": "814331d088032bb4c3fa61cc014789eadeed464209dd094ab3a2dd6ffbdce27a"
+    },
+    "aasist_l.json": {
+      "source": "config/AASIST-L.conf",
+      "sha256": "9e2e2610b2260b421bf2083646dde4747a6a5cdd138015066d83bc61b6b214cf"
+    }
+  }
+}

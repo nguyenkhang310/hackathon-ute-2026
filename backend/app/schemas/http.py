@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from pydantic import Field, model_validator
 
+from app.modules.voice_scam.contracts import VoiceReport
 from app.schemas.analysis import (
     AnalysisMode,
     ContractModel,
@@ -23,9 +24,12 @@ class AnalysisRequest(ContractModel):
     module_hint: ModuleName | None = None
     source: Literal["web", "manual"] = "web"
     language: Literal["vi"] = "vi"
+    audio_processing: Literal["local_only", "external_ai"] = "local_only"
 
     @model_validator(mode="after")
     def validate_content(self) -> Self:
+        if self.input_type != "audio" and self.audio_processing != "local_only":
+            raise ValueError("Audio consent applies to audio only")
         if self.input_type in {"text", "job"} and (not self.text or not self.text.strip()):
             raise ValueError("Missing text")
         if self.input_type == "url":
@@ -59,6 +63,7 @@ class AnalysisResponse(ContractModel):
     modules_run: list[ModuleName]
     module_statuses: list[ModuleExecution]
     limitations_vi: list[str]
+    voice_assessment: VoiceReport | None = None
 
     @model_validator(mode="after")
     def validate_safe(self) -> Self:

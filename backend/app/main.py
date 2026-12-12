@@ -191,14 +191,22 @@ def create_app(*, provider: Any = None, from_env: bool = False) -> FastAPI:
                 job_route = (
                     data.input_type == "job" and data.module_hint in {None, "job_scam"}
                 ) or (data.input_type == "image" and data.module_hint == "job_scam")
-                if not job_route and (
-                    data.input_type not in {"text", "image"}
-                    or data.module_hint not in {None, "scam_assistant"}
+                voice_route = data.input_type == "audio" and data.module_hint in {
+                    None,
+                    "voice_scam",
+                }
+                if (
+                    not job_route
+                    and not voice_route
+                    and (
+                        data.input_type not in {"text", "image"}
+                        or data.module_hint not in {None, "scam_assistant"}
+                    )
                 ):
                     return error_response(
                         415,
                         "UNSUPPORTED_MODALITY",
-                        "Hiện hỗ trợ tin nhắn, tin tuyển dụng và ảnh PNG/JPEG; "
+                        "Hiện hỗ trợ tin nhắn, tin tuyển dụng, ảnh PNG/JPEG và audio WAV/MP3; "
                         "module khác chưa được nối.",
                     )
                 context = AnalysisContext(
@@ -206,7 +214,8 @@ def create_app(*, provider: Any = None, from_env: bool = False) -> FastAPI:
                     extract_entities=extract_entities,
                     provider=app.state.provider,
                     analysis_mode="REAL" if app.state.provider is not None else "RULES_ONLY",
-                    external_ai_allowed=app.state.provider is not None,
+                    external_ai_allowed=app.state.provider is not None
+                    and (not voice_route or data.audio_processing == "external_ai"),
                     reviewed_hard_rules=REVIEWED_RULES,
                 )
                 async with asyncio.timeout(60):

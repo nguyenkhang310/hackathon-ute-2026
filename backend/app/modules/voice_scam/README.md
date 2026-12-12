@@ -1,0 +1,105 @@
+# Voice — AASIST-L local thử nghiệm
+
+Nguyên Khang mở lại theo yêu cầu người dùng 12/12/2026; không phục hồi code TK đã xóa.
+Mục tiêu NK-V01: chạy model có trọng số trên Mac Apple Silicon RAM 8 GB, nối cùng backend,
+tách âm thanh nghi tổng hợp khỏi nội dung lừa đảo. Native app do session khác làm.
+
+## Cài và chạy trên Mac
+
+Cần backend Foundation hiện có, Python 3.12 arm64, uv và FFmpeg trong PATH. Đã thử trên máy
+arm64/RAM 8 GiB/macOS 26.3.1 hiện tại. Không yêu cầu CUDA, không thay backend/uv.lock.
+
+Từ repo root:
+
+```sh
+uv venv --python backend/.venv/bin/python backend/app/modules/voice_scam/.venv
+uv pip sync --python backend/app/modules/voice_scam/.venv/bin/python \
+  --require-hashes backend/app/modules/voice_scam/requirements-macos.lock
+cd backend
+app/modules/voice_scam/.venv/bin/python -m app.modules.voice_scam.assets
+app/modules/voice_scam/.venv/bin/python -m app.modules.voice_scam.local /duong-dan/ban-ghi.wav
+```
+
+Installer tải duy nhất trọng số AASIST-L 426.428 bytes từ commit gốc và kiểm SHA-256.
+Inference không tải model/mã qua mạng. Model và venv bị gitignore, không push lên repo.
+Khóa optional macOS gồm torch 2.11.0, NumPy 2.5.5 và dependency có hash; không coi lock này
+là đã kiểm chứng trên Windows/Linux. Chạy CPU mặc định, 2 threads, một window mỗi lượt.
+`--device mps` chỉ để thử tương thích; không mặc định tăng tốc vì lượt đầu chậm hơn CPU.
+
+Chạy backend vẫn như trước: `cd backend && uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000`.
+Backend gọi worker subprocess cùng source, không import torch vào tiến trình API. Worker
+deadline 25 giây, decoder 15 giây, cả request 60 giây; hủy/chết thì thu hồi process và upload.
+
+## Luồng và file
+
+Upload → validation chung/handle private → worker FFmpeg giới hạn WAV/MP3 → mono 16 kHz →
+gate độ dài/energy/clipping → window 64.600 samples → AASIST-L eval/inference_mode → logits
+và timestamp. Im lặng/âm lượng thấp không gửi ASR. Energy không chứng minh có lời nói.
+
+Nếu opt-in external_ai: provider Gemini chung chép lời có schema/has_speech → orchestration
+gọi Scam Assistant hiện có → quote/rule/source và cảnh báo. Audio không được che PII toàn bộ.
+Model giọng không gọi module khác, không có SDK client/DB/server riêng. Shared provider giữ
+budget tối đa 3 calls kể cả retry; bình thường ASR + semantic dùng 2 calls.
+
+| File | Vai trò |
+| --- | --- |
+| `vendor/aasist.py`, LICENSE, NOTICE | Kiến trúc upstream MIT giữ nguyên byte; không phải code detector tự viết |
+| `model_manifest.json`, `aasist_l.json`, `assets.py` | Commit/SHA-256/config và tải model chủ động |
+| `local.py` | CLI và CPU/MPS inference; bytes/decoder giới hạn, không network |
+| `requirements-local.txt`, `requirements-macos.lock` | Optional model dependencies, không chạm lock chung |
+| `contracts.py`, `worker.py` | Output có kiểm enum/số hữu hạn/timestamp; process timeout/cancel, không truyền key vào worker |
+| `transcription.py` | Consent, binding active file và schema ASR; không tin transcript model tự sinh |
+| `API.md` | Contract và hướng dẫn session app |
+| `tests/` | Validation, consent, quality, model thật, cleanup, timeout và hồi quy |
+
+Phần nối tối thiểu nằm trong main.py, schemas/http.py, services/analysis.py và method
+provider.transcribe_audio. Không đổi Job/Phishing/database/global hard rules. ModuleResult
+content vẫn là Scam Assistant; âm thanh có section voice_assessment riêng, không giả evidence.
+
+## Trạng thái và dữ liệu Việt
+
+**NK-V01 có runtime/API, NK-V02 benchmark còn thiếu.** Model gốc huấn luyện trên ASVspoof
+2019 LA, chưa fine-tune hoặc hiệu chỉnh trên giọng Việt. `authenticity=UNKNOWN`,
+`vietnamese_validated=false`; score không phải xác suất; toàn bộ audio không được SAFE.
+Nhận ra một bản TTS tiếng Việt không chứng minh chống voice-cloning mới tốt. Không phát hiện
+mọi replay, partial spoof, danh tính người nói hoặc lừa đảo chỉ từ waveform. Không có video.
+
+Nguồn ưu tiên NK-V02: [VSASV của HuSTeP](https://huggingface.co/datasets/hustep-lab/VSASV-Dataset)
+(CC BY-NC 4.0, gated; tác giả thông báo một phần dữ liệu thiếu) và
+[SEA-Spoof](https://huggingface.co/datasets/Jack-ppkdczgx/SEA-Spoof) có tiếng Việt nhưng yêu cầu
+duyệt nghiên cứu phi thương mại. Chưa đăng nhập/chấp thuận điều kiện, chưa tải hay gắn nhãn giả
+dữ liệu này. Khi đủ quyền: lấy subset, giữ người nói/source độc lập giữa calibration/evaluation,
+đo EER/FPR/FNR theo dialect/codec/noise/generator, không đặt threshold từ tập test. Ưu tiên
+mẫu giọng thật và giả cùng ngôn ngữ/codec để tránh model học shortcut.
+
+## Nguồn và giấy phép
+
+- [NAVER AASIST](https://github.com/clovaai/aasist), commit
+  `a04c9863f63d44471dde8a6abcb3b082b07cd1d1`, MIT; license/notice giữ ở vendor.
+- Kiến trúc/config không đổi; adapter mới bỏ ràng buộc CUDA trong entrypoint upstream, chỉ
+  nạp state_dict với weights_only=True và checksum đúng. Luồng dài dùng nhiều window, khác
+  protocol một crop upstream nên không dùng số EER upstream làm metric của sản phẩm.
+- Lớp 0 spoof, lớp 1 bonafide. Model preference là so logits, chưa calibrated. Khung ngắn
+  repeat-pad theo data_utils của upstream; không suy diễn localization forensic.
+- Chỉ demo với bản TTS Linh tiếng Việt tự soạn trên máy và dữ liệu tổng hợp kiểm thử.
+  Không dùng cuộc gọi người thật, không clone danh tính, không đưa audio riêng tư vào Git.
+
+## Kiểm thử và phản biện
+
+Backend thông thường: `cd backend && uv run --frozen pytest -q`. Optional model tests tách riêng:
+
+```sh
+cd backend
+uv pip install --python app/modules/voice_scam/.venv/bin/python pytest==9.2.0
+app/modules/voice_scam/.venv/bin/python -m pytest -q app/modules/voice_scam/tests/test_model_local.py
+```
+
+Kết quả/lệnh thực tế và giới hạn ghi tại status NK; xem API.md để test request. Mẫu docs là
+fixture, không thay thế bằng chứng gọi Gemini/model thật.
+
+- **Vì sao chưa trả % giọng giả?** Logit chưa hiệu chỉnh theo phân phối giọng Việt; cần tập
+  calibration và evaluation tách người nói, không thể diễn giải softmax thành độ đúng.
+- **Giọng model đánh là bonafide có an toàn không?** Không. Người thật vẫn lừa đảo, detector
+  có thể bỏ sót giọng giả; cảnh báo lời nói và xác thực âm thanh là hai nhánh riêng.
+- **Vì sao không dùng nguyên repo CUDA?** Mac không có CUDA; dùng kiến trúc/trọng số MIT được
+  pin, wrapper CPU/MPS riêng và test thực tế. Không sửa score/risk để demo đẹp hơn.

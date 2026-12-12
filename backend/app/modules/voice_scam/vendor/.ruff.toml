@@ -1,0 +1,3 @@
+# Keep the pinned third-party source byte-for-byte identical to upstream.
+[lint]
+ignore = ["ALL"]

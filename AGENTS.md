@@ -1,5 +1,12 @@
 # ShipCODE SENTINAL — Hướng dẫn coding agent
 
+**Ngoại lệ hiện hành do người dùng duyệt 12/12/2026:** mở lại Voice dưới Nguyên Khang,
+triển khai AASIST-L local trên Mac M1 và nối HTTP/audio tối thiểu. Chưa nghiệm thu chất
+lượng giọng Việt; đọc `backend/app/modules/voice_scam/AGENTS.md`. Hai session cùng repo:
+session Voice ghi backend và tài liệu API liên quan; session app ghi `frontend/app/`, không
+ghi backend, root config/lock, plan/API chung cùng lúc. Giữ nguyên Job của Long + Trung Khang.
+Các mô tả Voice dừng/native giữ chỗ bên dưới là mốc trước yêu cầu mở lại này.
+
 ## Bối cảnh
 
 Đã nhận đề **AI Defense & Anti-Scam**. Tên sản phẩm chính xác là **ShipCODE SENTINAL**; không tự sửa thành SENTINEL.

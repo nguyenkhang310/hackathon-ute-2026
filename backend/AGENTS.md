@@ -2,6 +2,11 @@
 
 Kế thừa root `AGENTS.md`. Đọc `plan.md`, API, decisions và AGENTS.md của module trước khi sửa.
 
+**Cập nhật sau phân công cũ:** Nguyên Khang được user giao mở lại Voice AASIST-L local;
+session Voice sở hữu module và phần nối audio HTTP tối thiểu, không phục hồi code TK đã xóa.
+Optional model worker khóa dependency riêng; không sửa dependency/lock backend chung.
+Xem `app/modules/voice_scam/AGENTS.md`, README.md và API.md để biết phần đã chạy và giới hạn.
+
 - Job Scam do Long + Trung Khang cùng phát triển độc lập, một writer/file theo plan mục 3.4. Voice/ASR dừng trong đợt hiện tại, giữ code cũ; việc ghép backend chung để đợt riêng.
 - Runtime duy nhất: `backend/app/`, entrypoint dự kiến `app.main:app`; không import từ `architecture-integration/`, `features-data/`, `security/` là nơi ghi status.
 - Long viết shared schemas/api/core/entrypoint/orchestrator/fusion và backend dependency/lock. Module owner không tự sửa các file này.
