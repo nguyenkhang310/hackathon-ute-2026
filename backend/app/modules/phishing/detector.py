@@ -1,6 +1,7 @@
 """Phishing rules adapter; shared-schema construction belongs to integration."""
 
 from collections.abc import Mapping
+from typing import Any, cast
 
 from app.modules.phishing.rules import URLValidationError, analyze_url
 from app.schemas.analysis import ModuleResult, PreparedInput
@@ -17,15 +18,15 @@ _LIMITATIONS = [
 class SharedSchemaUnavailable(RuntimeError):
     """Integration must supply the actual shared ModuleResult constructor."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__("Chưa kết nối schema ModuleResult chung.")
 
 
-def _get(value, key, default=None):
+def _get(value: object, key: str, default: Any = None) -> Any:
     return value.get(key, default) if isinstance(value, Mapping) else getattr(value, key, default)
 
 
-def _result(status: str, *, complete: bool = False, error: str | None = None) -> dict:
+def _result(status: str, *, complete: bool = False, error: str | None = None) -> dict[str, Any]:
     return {
         "module": "phishing",
         "status": status,
@@ -38,7 +39,7 @@ def _result(status: str, *, complete: bool = False, error: str | None = None) ->
     }
 
 
-def analyze_standalone(input_data) -> dict:
+def analyze_standalone(input_data: object) -> dict[str, Any]:
     """Execute real local rules and return a plain payload, NOT a shared ModuleResult.
 
     This entrypoint also supports standalone verification. The async entrypoint
@@ -134,4 +135,4 @@ async def analyze(input_data: "PreparedInput", context: "AnalysisContext") -> "M
     factory = _get(context, "module_result_factory")
     if not callable(factory):
         raise SharedSchemaUnavailable()
-    return factory(**analyze_standalone(input_data))
+    return cast(ModuleResult, factory(**analyze_standalone(input_data)))
