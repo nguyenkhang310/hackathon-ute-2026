@@ -69,6 +69,46 @@ giờ Việt Nam. Worker H100 có timeout tính theo giá của tài nguyên đ�
 cầu. Controller giữ lại mốc đã lưu khi có lỗi, với tối đa hai retry có
 phân loại cho CPU và một lần cấp H100 cho lượt chạy này.
 
+### Kết quả pilot đã hoàn tất
+
+Controller trả `COMPLETED_PILOT` lúc 23:28:46 giờ Việt Nam. Modal cấp H200
+cho yêu cầu H100 và billing ghi theo giá H100. App ghi nhận 2,33 USD metered,
+trong đó GPU 2,16 USD. Controller tiếp tục chạy sau khi lệnh `spawn()` đã
+thoát và gọi riêng CPU export để nạp lại best checkpoint.
+[Chính sách GPU Modal][gpu-upgrade].
+
+Evaluation raw có 1.200 mẫu, cân bằng 600 bonafide và 600 spoof. Cả hai
+checkpoint chấm đủ 100%. Ngưỡng chọn từ 400 mẫu calibration/raw riêng biệt.
+
+| Metric raw | Pretrained | Fine-tuned epoch 2 |
+| --- | ---: | ---: |
+| ROC-AUC | 0,230 | 0,759 |
+| EER | 70,0% | 30,5% |
+| Accuracy | 39,7% | 62,8% |
+| Precision spoof | 6,9% | 75,1% |
+| Recall spoof | 1,7% | 38,2% |
+| F1 spoof | 0,027 | 0,506 |
+| FPR | 22,3% | 12,7% |
+| FNR | 98,3% | 61,8% |
+
+Ngưỡng fine-tuned là `0.8143024146556854`. Confusion matrix có TP 229,
+FP 76, TN 524, FN 371. Recall raw theo nhóm là 25,7% voice conversion
+(72/280), 45,7% adversarial attack (128/280) và 72,5% replay (29/40). Cùng
+ngưỡng, recall còn 4,2% telephone và 16,5% MP3 64k. Đây là benchmark phát
+triển. Final test vẫn giữ riêng và phần full 50k còn `PROVISIONAL`.
+
+Train cache trích 12,82 mẫu/s trên 5.600 mẫu, thời gian 437 s. Đọc và kiểm
+hash WAV chiếm 367 s, decode 15 s, encoder và pooling 17 s. Hai epoch của
+head trên cache chạy 0,64 s, đo riêng khỏi trích đặc trưng, validation và
+ghi checkpoint. Nếu giữ tốc độ này, riêng bước trích 35.000 mẫu train
+tốn khoảng 45,5 phút. Chuẩn bị audio full, đánh giá và export tính riêng.
+
+Fine-tuned raw p50/p95 trên GPU là 19,7/25,2 ms. Container Modal CPU 2
+threads nạp checkpoint khoảng 2,73 giây, raw p50/p95 là 853/1.326 ms trên
+12 mẫu. Bản đã tải về được đối chiếu SHA-256 và nạp thử thành công trên Mac M1.
+Checkpoint tốt nhất và latest có cùng SHA-256:
+`b125fe3b14de8db4eb393bdbe8f91df1f1344e32545272e3d473b1b44ab251b2`.
+
 ### Đo H100 sau warm-up
 
 Profiling dùng 64 mẫu kỹ thuật. H100 80 GB, parameter FP32, encoder BF16,
@@ -230,3 +270,4 @@ lưu cạnh checkpoint để review riêng trước khi dùng trong sản phẩm
 [profile]: https://modal.com/apps/buinguyennguyenkhang03102006/main/ap-gXC6sgi3y09VZ2juw1Klyw
 [pilot]: https://modal.com/apps/buinguyennguyenkhang03102006/main/deployed/shipcode-nk-wav2vec2-autonomous
 [detach]: https://modal.com/docs/guide/trigger-deployed-functions
+[gpu-upgrade]: https://modal.com/docs/guide/gpu#automatic-upgrades-to-h200s
