@@ -1,5 +1,66 @@
 # ShipCODE SENTINAL — Status Trung Nghĩa
 
+## Đợt mới nhất — tiếp quản Assistant/OCR, biên lai và Telegram
+
+Ngày 12/12/2026, giờ Việt Nam. User giao Nghĩa nhận phần Assistant/OCR còn thiếu của Nguyên Khang; Khang chuyển sang DeepVoice. Baseline `6087b32`; implementation `f1483d0`; merge `9607cc4` đã nhận Job mới `09da70b` và bàn giao Voice `96160fb`. Không sửa source Job/Voice của đồng đội. Báo cáo Writer/Manager, **không phải Gatekeeper PASS**.
+
+### 1. Giá trị và phạm vi
+
+| Task đợt tiếp quản | Trạng thái | Hành vi/giới hạn |
+| --- | --- | --- |
+| N-SA01 — Biên lai/hóa đơn | VERIFIED nội dung/API/web; không phải xác thực ảnh | Nhận marker + ít nhất 2 nhãn; chỉ trả tên nhãn. `settlement` và `image_authenticity` luôn UNVERIFIED. Không trả SAFE cho chứng từ; yêu cầu đối chiếu ngân hàng/đơn vị phát hành. OCR lỗi giữ incomplete. |
+| N-SA02 — Rule/nguồn Việt Nam và privacy | VERIFIED component; chưa có benchmark thực tế | Catalog 12 rule/8 nguồn, gồm 4 nguồn Việt Nam + 4 FTC. Sửa phủ định phối hợp hành động; giữ trường hợp đe dọa. Che labelled secret/URL kể cả không scheme, sửa projection/grounding fullwidth và ký tự vô hình. |
+| N-SA03 — Telegram | VERIFIED adapter/mock; live NOT TESTED | Private allowlist, text/ảnh, rate limit 5/phút/chat, tuần tự, backend loopback. Không thêm SDK/dependency. Chưa có token bot; không khẳng định chạy thật. |
+
+### 2. File và luồng
+
+- `scam_assistant/receipt.py` nhận diện nhãn chứng từ offline; `rules.py`/`knowledge.json`/`SOURCES.md` giữ rule và nguồn. Không thêm xác minh ngân hàng/forensic ảnh.
+- `services/preprocessing/text.py`, `ai_provider/provider.py`, `scam_assistant/{integration,evidence}.py` thống nhất projection trước AI/grounding và che secret/URL; Phishing nhận thêm URL không scheme từ text/OCR bằng PSL offline, không DNS/fetch.
+- `api/analysis.py`, `schemas/http.py`, `docs/api.md` thêm optional `receipt_assessment`; không đổi shared ModuleResult/DB schema. Frontend `ResultCard.tsx`/types/response validator dùng card ngắn có animation, chi tiết đóng sẵn; không để client sửa risk.
+- `app/bots/telegram.py` là transport gọi API chung; tests riêng `test_telegram.py` và receipt tests có trách nhiệm độc lập. Các test file hiện có được mở rộng tại chỗ. Chỉ 4 file product/test mới, không dựng backend/provider/DB thứ hai.
+
+Text hoặc ảnh → validate/QR local → OCR một lần khi được phép → Assistant cùng Job/Phishing theo routing → schema/quote/phủ định → fusion → receipt guard → public privacy → metadata transaction → web/bot. Gemini lỗi vẫn giữ rule và coverage thiếu; không tự chuyển mock. Nhận diện chứng từ chỉ dựa nội dung vì chưa có nguồn xác nhận tiền vào/ảnh chỉnh sửa.
+
+### 3. Kiểm chứng cuối
+
+Tại `backend/`, `.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider -q app/modules/phishing app/modules/job_scam app/modules/scam_assistant app/services/ai_provider/test_provider.py app/database app/bots tests`. DSN PostgreSQL local được nạp kín từ `.env` vào `PHISHING_TEST_DATABASE_URL`; API keys bị đặt rỗng trong process test, provider mock và external media tắt. Không in DSN/key.
+
+| Layer | Kết quả thực quan sát |
+| --- | --- |
+| Backend sau merge `9607cc4` | **1.726 passed +198 subtests, 77,44 giây, exit 0**, gồm 9 PostgreSQL tests thật; 1 deprecation warning Starlette/httpx. Không gồm optional Voice suite. |
+| Regression Unicode qua actual provider + fake SDK | ASCII/fullwidth/zero-width đều SUCCEEDED, contributor model, 1 call, không URL/secret. File provider: **62 passed +59 subtests**, 13,83 giây. |
+| Ruff/type | Ruff 17 file Python đổi đạt; mypy 7 runtime files `--follow-imports=silent --no-incremental` đạt; diff check đạt. Không tuyên bố toàn repo type-clean. |
+| Web | `npm test -- --run`: **63 passed**; `npm run build` đạt trong đợt này trước merge backend-only. |
+| Chrome thật, sau restart source merge | Ba tab POST 200; receipt UNKNOWN/UNVERIFIED, animation fade-in, details đóng/mở đúng; desktop 1440/mobile 390 không tràn. URL hover/chạm/keyboard/reduced-motion và benchmark đóng sẵn vẫn đạt. Voice chỉ hiện MODEL_ENV_UNAVAILABLE, không chạy model. |
+| Gemini thật qua shared HTTP, database tắt | 4/4 ca synthetic đạt kỳ vọng, 5 attempts: lời phòng tránh SAFE/ANALYZED (11.050 ms); xin OTP DANGEROUS/PARTIAL (9.677 ms); ảnh biên lai SUSPICIOUS/ANALYZED, UNVERIFIED (19.280 ms/2 attempts); ảnh mờ UNKNOWN/NEED_REVIEW (3.292 ms). Không phải accuracy/SLA. Live này trước sửa projection Unicode cuối; bản sửa có regression fake-SDK, không lặp live không cần thiết. |
+| Rule evaluator hiện tại | 44 mẫu tự tạo: TP20/FP2/FN2/TN20; signal precision/recall 90,91%. Giữ 4 challenge sai, không tune nhãn/test cho đẹp; không phải held-out hoặc accuracy của Gemini/ảnh. |
+
+Lượt backend đầu có 1 failure/1.663 passed: fixture provenance cũ không có `modules_run`, gây KeyError khi thêm receipt guard. Sửa guard chỉ xét module có mặt, giữ validation schema cuối; 61 focused tests và toàn suite sau merge ở trên đã đạt. Reviewer xác nhận lỗi fullwidth trước bản sửa; QA xác minh regression sau sửa. Không xóa assertion/skip test để xanh.
+
+Đồng bộ release: merge `c949e56` nhận app mới `e014bab` của Khang, không conflict. Thay đổi mới chỉ thuộc `frontend/app/`, giữ nguyên backend/web đã kiểm ở trên. Health backend và web vẫn HTTP 200. Máy này chưa có `frontend/app/node_modules`, chưa chạy lại Expo/native; kết quả trong `frontend/app/VERIFICATION.md` là bằng chứng owner, không phải test Manager vừa chạy.
+
+### 4. Cách tự test và phần cần bạn làm
+
+Mở `http://127.0.0.1:5173/#/message`; thử tin xin OTP, lời khuyên không gửi OTP, chứng từ có Số tiền/Mã giao dịch/Ngân hàng, thêm câu thúc giao hàng, ảnh mờ và text có URL không scheme. Nhận diện biên lai không chứng minh tiền vào. Hướng dẫn từng bước/API PowerShell/ảnh synthetic nằm trong GUIDE riêng local; hướng dẫn team tại [Assistant integration](../../app/modules/scam_assistant/INTEGRATION.md).
+
+Telegram: tạo `/newbot` với BotFather, chỉ lưu token vào root `.env`; mở private chat gửi `/start`, từ `backend/` chạy `.venv/Scripts/python.exe -B -m app.bots.telegram --discover-chat`, ghi ID vào `TELEGRAM_ALLOWED_CHAT_IDS`, rồi chạy cùng module với `--run`. Backend phải đang chạy. Không gửi token qua chat/commit. Mặc định CLI chỉ help; `--help` đã chạy exit 0, không gọi Telegram.
+
+`.env` dev giữ mock/external media false. Muốn OCR thật cần Gemini key/model hợp lệ và ALLOW_EXTERNAL_MEDIA=true rồi restart, chỉ gửi ảnh được phép. Phone camera/Telegram live/deployment vẫn NOT TESTED; chưa có xác thực hóa đơn/biên lai hoặc dữ liệu thực đủ để đo chất lượng. Optional Voice Windows vẫn có blocker `resource`/Unix APIs; không sửa scope Voice trong đợt này.
+
+### 5. DeepVoice, agents và kiến thức
+
+Đã đọc bàn giao Khang `voice_scam/TIN_NHAN_GUI_NGHIA.md`. Nghiên cứu read-only đề xuất VieNeu-TTS v3 Turbo (Apache-2.0 code/weights theo tác giả) cho fixture giọng Việt có consent; F5 Vietnamese làm lựa chọn đối chiếu với license weights phi thương mại. Chưa tải/cài/chạy TTS, chưa sửa Voice. Cần thống nhất writer với Khang, reference giọng được đồng ý và split speaker/generator trước khi đánh giá. AASIST-L pilot bỏ sót 39/44 spoof: giữ authenticity UNKNOWN, không nói đã xác thực giọng Việt.
+
+Agents thật: `/root/model_extension_eval` CUSTOM dev-logic (rules/bot rồi 2 docs), `/root/ocr_route_qa` CUSTOM qa-tester (test-only và chạy), `/root/release_security_review` CUSTOM reviewer (read-only diff và nghiên cứu nguồn). Root ghi API/receipt/privacy/UI và kiểm tích hợp/live/browser. Không spawn thêm agent hoặc sửa TOML; task path là ID runtime có thể đối chiếu, không có numerical ID xác minh. Backend-architect/dev-api không gọi mới: NOT VERIFIED trong đợt này; không có BUILT-IN FALLBACK mới. Skills đọc thủ công: repo-file-lifecycle, hackathon-guarded-data, hackathon-test-evidence, hackathon-threat-check; auto-trigger NOT VERIFIED.
+
+- **OCR có bắt ảnh biên lai giả không?** Chỉ đọc chữ và cảnh báo dấu hiệu nội dung; không chứng minh ảnh bị sửa hoặc giao dịch thật.
+- **Có nguồn Việt Nam là đúng mọi trường hợp không?** Không; nguồn giải thích cơ sở cảnh báo, còn ngữ cảnh/FP/FN và 4 challenge sai đã ghi rõ.
+- **Vì sao Gemini quote đúng vẫn từng lỗi?** Hai bước privacy chuẩn hóa khác nhau; đã thống nhất canonical projection trước gửi và giữ grounding chặt.
+
+---
+
+Các mục bên dưới là lịch sử các đợt Phishing/UI trước khi tiếp quản Assistant; không dùng số cũ thay bằng chứng đợt mới nhất.
+
 Cập nhật 12/12/2026, múi giờ Việt Nam. Repo `D:/hackathon`, `main`, baseline đợt hiện tại `d47bba7` đã có Job mới của Long và Voice AASIST-L của Nguyên Khang. Đợt này hoàn thiện URL animation, benchmark thu gọn, kiểm OCR dual-routing và mở lại tab Voice. Manager báo SHA sau push và đối chiếu remote; báo cáo này không phải Gatekeeper PASS.
 
 ## Nghiệm thu đợt URL animation / model details / Voice UI
