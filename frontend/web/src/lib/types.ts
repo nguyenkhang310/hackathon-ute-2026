@@ -53,6 +53,7 @@ export interface ModuleStatus {
 }
 
 export interface PhishingDetails {
+  graph?: UrlGraph;
   /** Masked public origins and observed spans supplied by the backend, never raw URLs. */
   url_findings?: UrlFinding[];
   ml: {
@@ -182,6 +183,12 @@ export interface AnalyzeResponse {
     acoustic_summary?: { spoof_margin: number; conflicting_segments: boolean } | null;
     limitations_vi: string[];
   };
+}
+
+export interface UrlGraph {
+  scope: 'CURRENT_INPUT';
+  nodes: { id: string; origin: string }[];
+  edges: { source: string; target: string; relation: 'SAME_REGISTERED_DOMAIN' }[];
 }
 
 export class AnalysisError extends Error {

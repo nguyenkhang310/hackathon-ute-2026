@@ -210,6 +210,7 @@ Media **đã bật QR local; OCR cần opt-in server**: TK/NK/Nghĩa phải xác
 | `prepare_file(upload, input_type, limits)` (async context manager) | Trung Khang | `ValidatedFile`: handle/path private, MIME, size, metadata; cleanup khi thoát; typed validation errors |
 | `mask_text(text: str) -> str` | Trung Khang | Deterministic, dùng cho log/evidence/entity; không giả định audio binary đã mask |
 | `extract_entities(text: str) -> ExtractedEntities` | Nghĩa | URL candidate trong RAM + phone/account đã mask; không network |
+| `extract_entities_bounded(text: str) -> tuple[ExtractedEntities, bool]` | Nghĩa | Helper nội bộ OCR/QR: giữ tối đa 100 URL đầu và trả cờ đủ URL; false bắt buộc PARTIAL. Vẫn từ chối sai kiểu/quá 10.000 ký tự, raw URL chỉ trong RAM; không thay hành vi strict của extract_entities |
 | `decode_qr(file: ValidatedFile, context: AnalysisContext) -> ExtractionResult` (async) | Nghĩa | Decode local một lần trong preprocessing, trả text URL/plain cho orchestrator; unreadable → complete=false/QR_UNREADABLE, không fetch đích |
 | `extract_image_text(file: ValidatedFile, context) -> ExtractionResult` (async) | Nguyên Khang | Qua provider chung; text/origin/complete/limitations; ảnh mờ không bịa chữ |
 | `transcribe_audio(file: ValidatedFile, context) -> ExtractionResult` (async) | Trung Khang | Qua provider chung; giới hạn modality/duration; không bịa transcript |
@@ -463,3 +464,34 @@ Module hint chỉ thêm module phù hợp dữ liệu, không ghi đè kết qu�
 Envelope hiện thực: `{ "error": { "code": "SAFE_CODE", "message_vi": "Thông báo ngắn" } }`; `request_id` chưa được trả ở tất cả lỗi transport, client không được bắt buộc field này. Không raw body, stack, path hay model prompt. Request validation handler loại nội dung input khỏi lỗi mặc định.
 
 Không public history trong P0. DB lưu masked metadata; temp xóa ở mọi nhánh; API JSON và multipart đều có giới hạn. Không gửi credentials/PII không cần thiết sang Gemini. Ảnh qua vision/OCR và audio qua ASR có thể chứa PII trước extraction: không tuyên bố đã mask toàn bộ file; thông báo và xác minh quyền xử lý trước khi bật real provider.
+
+## Phishing investigations — mở rộng sau P0
+
+Cùng app FastAPI, không server/database riêng. POST `/api/v1/phishing/graph` dùng guard Origin/Host/loopback, rate 20 request/phút/peer/process và admission chung. Body tối đa 32 KiB; response no-store/nosniff. Không auth/public history, chưa phục vụ production. Graph không đổi risk của `/analyze` và không lưu case.
+
+### POST /api/v1/phishing/graph
+
+JSON strict `{ "urls": ["https://shop.example.com/", "https://login.example.com/"] }`: 1–10 chuỗi, mỗi chuỗi 1–2048 ký tự, không field lạ. Chuỗi sai URL bị bỏ qua, có thể trả nodes rỗng; cấu trúc JSON sai trả 422. Response:
+
+```json
+{
+  "scope": "CURRENT_INPUT",
+  "nodes": [
+    {"id": "u0", "origin": "https://shop.example.com"},
+    {"id": "u1", "origin": "https://login.example.com"}
+  ],
+  "edges": [{"source": "u0", "target": "u1", "relation": "SAME_REGISTERED_DOMAIN"}]
+}
+```
+
+Ví dụ giả lập. PSL offline gồm private suffix, nên hai tenant `alice.github.io`/`bob.github.io` không bị gộp. Bỏ path/query/fragment/userinfo và dedup origin trước xuất; hostname có redaction bị bỏ để tránh nối giả. Edge không chứng minh chung owner, danh tính hay nhóm lừa đảo. Không đọc database/history/case của người khác, không DNS/HTTP.
+
+### Tính năng đã bỏ và xử lý ảnh hiện hành
+
+Theo phản hồi Nghĩa 12/12/2026, đã gỡ endpoint `/api/v1/phishing/redirects` (404), worker Docker HEAD và cờ `PHISHING_REDIRECT_ENABLED`. Không còn field `visual_assessment` hoặc signal `SCREENSHOT_BRAND_DOMAIN_REVIEW`; chữ nhắc thương hiệu trong ảnh không tự tạo phán đoán giả mạo. OCR/QR/receipt và phân tích URL từ OCR vẫn hoạt động qua pipeline chung. Nhận diện thương hiệu từ ảnh chụp toàn trang chưa triển khai.
+
+OCR hoặc tổng chữ kèm ảnh vượt 100 URL: giữ tối đa 100 candidate trong RAM, trả PARTIAL thay vì làm mất kết quả module khác. Không cắt chữ chỉ để giảm URL; vẫn xét trong tối đa 10.000 ký tự. Phishing chỉ kiểm tối đa 10 URL. Cảnh báo hard/DANGEROUS đã có được giữ; không thêm module Phishing chỉ từ tên thương hiệu. Category MULTI khi có hơn một module thực sự chạy. JSON text/URL vẫn strict, quá giới hạn trả 422.
+
+### Kết quả URL không phát hiện nguy cơ
+
+Phishing chỉ trả `SAFE`, `ANALYZED`, `REAL` khi tất cả URL trong phạm vi đã qua validation/rules, local ML hợp lệ âm tính và TI `NO_MATCH`, extraction đủ, không có signal. Web/extension ghi **Chưa phát hiện rủi ro**, không chứng nhận website chính chủ. Một bước thiếu, URL nhạy cảm bị bỏ tra cứu, quá 10 URL, model/TI lỗi hoặc persistence lỗi thì không giữ SAFE; báo UNKNOWN/PARTIAL nếu chưa có bằng chứng đáng ngờ. ML positive/rule đáng ngờ/TI MATCH và hard floor của module khác giữ nguyên. Gemini chỉ giải thích, không cấp SAFE.

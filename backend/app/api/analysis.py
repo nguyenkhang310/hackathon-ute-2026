@@ -24,7 +24,7 @@ from app.services.media import validated_media
 from app.services.phishing_pipeline import analyze_phishing, public_text
 from app.services.preprocessing.files import FileLimits, FileValidationError, UploadLike
 from app.services.preprocessing.privacy import mask_text
-from app.services.preprocessing.text import extract_entities
+from app.services.preprocessing.text import extract_entities, extract_entities_bounded
 
 router = APIRouter(prefix="/api/v1")
 
@@ -120,7 +120,13 @@ async def _analyze(prepared: PreparedInput, context: AnalysisContext) -> dict[st
     from app.modules.scam_assistant.integration import analyze_shared
     from app.services.analysis import job_result, response_for
 
-    context.prepared_entities = context.extract_entities(prepared.text or "")
+    try:
+        context.prepared_entities = context.extract_entities(prepared.text or "")
+    except ValueError:
+        if prepared.input_type not in {"image", "qr"}:
+            raise
+        context.prepared_entities, _ = extract_entities_bounded(prepared.text or "")
+        prepared.extraction_complete = False
     has_urls = bool(prepared.urls or context.prepared_entities.urls)
     job_route = prepared.input_type == "job" or prepared.module_hint == "job_scam"
     assistant_route = prepared.input_type == "text" or (
@@ -253,9 +259,20 @@ async def _finish(
     extraction: ExtractionResult | None = None,
     *,
     posting_note: str | None = None,
+    image_ocr: bool = False,
     posting_method: Literal["HTML", "JSONLD", "GEMINI", "UNREADABLE"] | None = None,
 ) -> dict[str, Any]:
     result = await _analyze(prepared, context)
+    if image_ocr and extraction:
+        # Retain the OCR overflow guard without guessing brand/logo authenticity.
+        _, urls_complete = extract_entities_bounded(extraction.text or "")
+        if not urls_complete:
+            result["status"] = "PARTIAL"
+            if result["risk_level"] == "SAFE":
+                result["risk_level"] = "UNKNOWN"
+            result["limitations_vi"].append(
+                "Ảnh có quá nhiều URL; chỉ giữ 100 URL đầu, chưa đối chiếu hết."
+            )
     if "scam_assistant" in result.get("modules_run", ()):
         from app.modules.scam_assistant.receipt import assess_receipt
 
@@ -557,7 +574,12 @@ async def _media(request: Request, context: AnalysisContext) -> dict[str, Any]:
                     extraction.complete = False
                     extra_limits.append("Tổng nội dung vượt giới hạn; chỉ xét phần đầu.")
                 extraction.limitations_vi.extend(extra_limits)
-                entities = extract_entities(content)
+                entities, urls_complete = extract_entities_bounded(content)
+                if not urls_complete:
+                    extraction.complete = False
+                    extraction.limitations_vi.append(
+                        "Ảnh có quá nhiều URL; chỉ giữ 100 URL đầu, chưa phân tích hết."
+                    )
                 prepared = PreparedInput(
                     input_type=fields.input_type,
                     text=content or None,
@@ -575,7 +597,13 @@ async def _media(request: Request, context: AnalysisContext) -> dict[str, Any]:
                     source=fields.source,
                     language=fields.language,
                 )
-                return await _finish(request, prepared, context, extraction)
+                return await _finish(
+                    request,
+                    prepared,
+                    context,
+                    extraction,
+                    image_ocr=fields.input_type == "image" and not decoded_qr,
+                )
     except HTTPException:
         raise
     except MultipartHTTPException:

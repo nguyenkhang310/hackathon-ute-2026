@@ -4,12 +4,13 @@
 
 ## Đọc và phạm vi
 
-Đọc plan mục 1–4, 6, 9–13; docs API/decisions/test-plan. Source module chỉ ở đây; helper text, provider và database theo ownership root. Status: `backend/features-data/nghia/status.md` tính từ repo root.
+Đọc plan mục 1–4, 6, 9–13; docs API/decisions/test-plan. Source module chỉ ở đây; helper text, provider và database theo ownership root. Status: `backend/phish_dect/nghia/status.md` tính từ repo root.
 
 ## Triển khai
 
 - Tạo detector async theo interface chuẩn, rules và tests/fixtures. Không route HTTP, DB riêng hoặc cross-import detector.
 - URL/QR → parse/normalize → evidence/signals. Không network fetch/redirect/browser navigation; test phải kiểm không phát sinh network.
+- ScamGraph chỉ quan hệ cùng tên miền trong current input, không DNS/history. Đã gỡ redirect worker và OCR brand cue theo phản hồi Nghĩa; không tự phục hồi hoặc quảng bá visual phishing toàn trang.
 - IDN/punycode/lookalike/brand trong subdomain/IP/shortener là dấu hiệu có ngữ cảnh. HTTPS không là chứng nhận; TLD lạ không tự hard/dangerous.
 - QR local decoder: URL đi Phishing, text gửi orchestrator xử lý, lỗi/không đọc được trả limitation rõ; không tự mở đích.
 - Entity extraction ở `services/preprocessing/text.py`; redaction dùng helper Trung Khang, không để user/password/query nhạy cảm ra log/response/DB.

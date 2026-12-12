@@ -227,3 +227,16 @@ flowchart LR
 ```
 
 Danh mục đã có FPT/Vietcombank/BIDV/Thế Giới Di Động; chưa legal registry/identity verification. HTTP gọi `assess()` và `job_response()`, giữ guidance và đối chiếu catalog, không bật fetch website trực tiếp. JobReport chứa source URL/date/mode; response public vẫn giữ schema v1. OCR/semantic Gemini live của bản merge chưa kiểm; không lấy mock làm bằng chứng. CLI có khả năng đọc nguồn allowlist riêng theo cấu hình component, không suy từ đó HTTP đã bật. Chi tiết tại README Job Scam.
+
+## 9. ScamGraph sau P0 — phạm vi hiện hành
+
+```mermaid
+flowchart LR
+  W[ScamGraph web] --> M[Minh họa có nhãn: prototype cũ]
+  W --> U[URL của bạn: 1-10 URL]
+  U --> G[Graph API: current input]
+  G --> P[Validation, masked origins, PSL offline]
+  P --> E[Chỉ cạnh cùng tên miền đăng ký]
+```
+
+Graph không đọc DB/history, không DNS/HTTP, không suy ra chung chủ sở hữu hay nhóm lừa đảo. API loopback có Origin/Host/rate/body guard; metadata repository/schema không đổi. Giao diện minh họa không phải bằng chứng điều tra thật. Đã gỡ OCR brand cue và redirect worker theo phản hồi người dùng; OCR thông thường/URL trong ảnh vẫn đi pipeline hiện hữu. Visual phishing toàn trang chưa triển khai. Contract tại docs/api.md.

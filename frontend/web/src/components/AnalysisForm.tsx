@@ -292,7 +292,7 @@ export default function AnalysisForm(p: Props) {
                 Chọn tệp khác
               </button>
             )}
-            {config.kind === "link" && (
+            {config.kind === "link" && draft.linkMode === "qr" && (
               <button
                 type="button"
                 onClick={() => {
@@ -373,7 +373,7 @@ export default function AnalysisForm(p: Props) {
           }}
         />
 
-        {config.kind === "link" && (
+        {config.kind === "link" && draft.linkMode === "qr" && (
           <input
             ref={cameraInput}
             type="file"

@@ -445,3 +445,15 @@ bàn giao Long/NK/TK interface, lệnh đã chạy và những gì còn bị ch�
 - [ ] Team chấp nhận Gate 4 trước mọi công việc Branch 1/native/ScamGraph.
 
 **Đợt hiện tại:** Long tiếp tục L-03 core/AI/CLI; Trung Khang TK-J01 rồi TK-J02, review TK-J03 cùng Long. Nghĩa và Nguyên Khang tiếp tục task riêng; Job không đợi runtime của họ. Các phần không phụ thuộc chạy song song, không đồng thời ghi file chung.
+
+## Bổ sung được Nghĩa giao sau P0 — N-X01 đến N-X03
+
+User yêu cầu làm mở rộng và push trong lúc nghiên cứu DeepVoice. Không giao thêm Voice/native hoặc Job độc lập. Thực hiện tuần tự, một writer/file; không spawn thêm agent trong đợt này. Kết quả thực tế ở status Nghĩa, không tự nhận Gatekeeper PASS.
+
+| ID / owner | Mục tiêu và dependency | Write-set | Các bước và nghiệm thu |
+| --- | --- | --- | --- |
+| N-X01 / Nghĩa | Giữ graph thật và khôi phục UI vòng tròn cũ; cần URL validator/PSL/UI/API đã có | phishing/investigations.py, api/phishing.py, main.py, phishing_pipeline.py; web ScamGraph/InvestigationEvidence + lib schema/types | Parse/dedup/mask → nối cùng registered domain → API/web; test private suffix, không DNS/history, không leak query; UI có keyboard/animation/mobile; không kết luận cùng nhóm lừa đảo. |
+| N-X02 / Nghĩa | REMOVED theo phản hồi: OCR brand cue chưa đáp ứng ảnh toàn trang | Gỡ code/schema/UI và test của tính năng đã bỏ; giữ OCR/receipt | Không bịa phán đoán logo từ chữ; visual model chưa triển khai. |
+| N-X03 / Nghĩa | REMOVED theo phản hồi: root-only redirect ít coverage | Gỡ worker/API/flag/UI và tests riêng của tính năng | Endpoint cũ 404; không làm thay core URL/QR/ML/TI. |
+
+Dùng repo-file-lifecycle/guarded-data/threat-check/test-evidence và frontend-design theo phần việc. Không cài dependency ứng dụng hoặc đưa datasets/artifacts/ghi chú riêng vào Git. Merge giữ các thay đổi Job từ owner rồi chạy regression trước push main.

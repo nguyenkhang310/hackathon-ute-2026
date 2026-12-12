@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AnalyzeResponse } from "./types";
+import { urlGraphSchema } from './investigations';
 
 const moduleId = z.enum(["scam_assistant", "phishing", "voice_scam", "job_scam"]);
 const probability = z.number().min(0).max(1).nullable();
@@ -47,6 +48,7 @@ const urlFinding = z.object({
   });
 });
 const phishingDetails = z.object({
+  graph: urlGraphSchema.optional(),
   url_findings: z.array(urlFinding).max(10).optional(),
   ml: z.object({
     status: z.enum(["ok", "unavailable", "invalid"]),

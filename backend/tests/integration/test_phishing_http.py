@@ -69,16 +69,49 @@ def test_health_does_not_infer_or_claim_readiness(app, monkeypatch):
     assert response.json()["capabilities"]["audio"] == "optional_local_unvalidated"
 
 
-def test_http_success_still_unknown_when_negative_model_and_no_match(app):
+def test_complete_negative_url_assessment_reports_no_detected_risk(app):
     response = call(app, json={"input_type": "url", "url": "https://ordinary.example"})
     result = response.json()
     assert response.status_code == 200
-    assert result["status"] == "NEED_REVIEW"
-    assert result["risk_level"] == "UNKNOWN"
+    assert result["status"] == "ANALYZED"
+    assert result["risk_level"] == "SAFE"
+    assert result["signals"] == []
+    assert "Chưa phát hiện rủi ro" in result["reasons_vi"][0]
     assert result["risk_score"] is None
     assert result["analysis_mode"] == "REAL"
     assert result["modules_run"] == ["phishing"]
     assert len(result["phishing_details"]["stages"]) == 4
+
+
+@pytest.mark.parametrize("ti_status", ["UNAVAILABLE", "SKIPPED_SENSITIVE", "NOT_CONFIGURED"])
+def test_clean_url_cannot_be_safe_when_threat_lookup_is_incomplete(app, monkeypatch, ti_status):
+    async def incomplete(_: str):
+        return {"status": ti_status}
+
+    monkeypatch.setattr(pipeline, "lookup_threat", incomplete)
+    result = call(app, json={"input_type": "url", "url": "https://ordinary.example"}).json()
+    assert result["risk_level"] == "UNKNOWN" and result["status"] == "PARTIAL"
+    assert result["signals"] == []
+
+
+def test_clean_url_cannot_be_safe_without_model(app, monkeypatch):
+    monkeypatch.setattr(pipeline, "predict_local", lambda _: {"status": "unavailable"})
+    result = call(app, json={"input_type": "url", "url": "https://ordinary.example"}).json()
+    assert result["risk_level"] == "UNKNOWN" and result["status"] == "PARTIAL"
+    assert result["analysis_mode"] == "RULES_ONLY"
+
+
+def test_url_persistence_failure_downgrades_clean_result(app):
+    class BrokenRepository:
+        async def save_analysis(self, *args):
+            raise RuntimeError("private-database-secret")
+
+    app.state.database_configured = True
+    app.state.repository = BrokenRepository()
+    response = call(app, json={"input_type": "url", "url": "https://ordinary.example"})
+    assert response.json()["risk_level"] == "UNKNOWN"
+    assert response.json()["status"] == "PARTIAL"
+    assert "private-database-secret" not in response.text
 
 
 @pytest.mark.parametrize(
@@ -504,6 +537,60 @@ def test_partial_benign_ocr_cannot_become_safe_after_successful_semantic_analysi
     assert result["modules_run"] == ["scam_assistant"]
     assert result["signals"] == []
     assert result["module_statuses"][0]["status"] == "PARTIAL"
+    assert paths and all(not path.exists() for path in paths)
+
+
+@pytest.mark.parametrize("url_count", [33, 100, 101])
+def test_many_ocr_urls_keep_http_result_and_late_hard_rule(app, monkeypatch, url_count):
+    """Real multipart/parsers/modules, fake OCR/ML/TI; never calls an external service."""
+    paths = []
+
+    async def unreadable(*args):
+        return ExtractionResult(
+            complete=False, analysis_mode="RULES_ONLY", error_code="QR_UNREADABLE"
+        )
+
+    class Provider:
+        async def extract_image_text(self, file, context):
+            paths.append(file.path)
+            context.budget.reserve_call()
+            return {
+                "text": "Vietcombank đăng nhập " + " ".join(
+                    f"https://site{i}.example.com/?token=OCR_PRIVATE_TOKEN"
+                    for i in range(url_count)
+                ) + " Gửi mã OTP cho tôi để xác minh.",
+                "complete": True,
+                "analysis_mode": "REAL",
+                "limitations_vi": [],
+                "error_code": None,
+            }
+
+        async def analyze_structured(self, task, content, schema, context):
+            context.budget.reserve_call()
+            return {"assessment": "no_clear_signals", "signals": [], "limitations": []}
+
+    monkeypatch.setattr(analysis, "decode_qr", unreadable)
+    app.state.provider = Provider()
+    app.state.external_ai_allowed = True
+    app.state.allow_external_media = True
+    response = call(
+        app,
+        data={"input_type": "image", "text": "https://caption.example.net/"},
+        files={"file": ("many-links.png", _tiny_png(), "image/png")},
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "PARTIAL"
+    assert result["risk_level"] == "DANGEROUS"
+    assert result["category"] == "MULTI"
+    assert set(result["modules_run"]) == {"scam_assistant", "phishing"}
+    otp = next(s for s in result["signals"] if s["code"] == "SA_OTP_REQUEST")
+    assert otp["hard"] and otp["source"] == "rule"
+    assert len(result["entities"]["urls"]) <= 10
+    assert "OCR_PRIVATE_TOKEN" not in response.text
+    assert "visual_assessment" not in result
+    if url_count > 100:
+        assert any("quá nhiều URL" in limit for limit in result["limitations_vi"])
     assert paths and all(not path.exists() for path in paths)
 
 
