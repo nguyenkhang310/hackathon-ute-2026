@@ -524,27 +524,19 @@
     overflow: hidden;
     background: linear-gradient(135deg, #eaf3f8, #fafaf9 48%, #fff4eb);
   }
-  .ambient-bubble {
-    --bubble-fill: rgb(255 192 138 / 0.42);
-    --bubble-edge: rgb(255 158 81 / 0.3);
+  .ambient-glow {
     position: absolute;
     top: 0;
     left: 0;
-    border-radius: 50%;
-    border: 1px solid rgb(247 122 11 / 0.18);
     background: radial-gradient(
-      circle at 30% 25%,
-      rgb(255 255 255 / 0.75),
-      var(--bubble-fill) 48%,
-      var(--bubble-edge)
+      ellipse,
+      rgb(255 164 91 / 0.58),
+      rgb(255 197 151 / 0.42) 35%,
+      rgb(255 224 197 / 0.15) 58%,
+      transparent 75%
     );
-    box-shadow: inset 1px 1px 12px rgb(255 255 255 / 0.6);
+    filter: blur(45px);
     will-change: transform;
-  }
-  .ambient-bubble-cool {
-    --bubble-fill: rgb(158 209 239 / 0.36);
-    --bubble-edge: rgb(95 173 222 / 0.2);
-    border-color: rgb(95 173 222 / 0.2);
   }
   .wordmark {
     display: inline-block;
@@ -1138,7 +1130,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ambient-bubble {
+  .ambient-glow {
     will-change: auto;
   }
   .sidebar-icon {

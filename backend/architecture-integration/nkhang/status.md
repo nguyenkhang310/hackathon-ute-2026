@@ -224,3 +224,8 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
   trên/dưới, vị trí luôn trong viewport. Resize 1440 → 390 px không tràn. Kiểm riêng
   thời gian thật cho chuyển động liên tục, dừng và chạy lại theo media preference.
   79 test web qua và build/typecheck qua, bundle hiện 505,12 kB (gzip 150,29 kB).
+- Người dùng làm rõ chỉ cần một mảng màu loang. Bản hiện hành dùng đúng một ambient-glow,
+  radial-gradient mờ 45 px, không border/shadow tạo vòng. Giữ chuyển động liên tục và
+  phản xạ bốn mép; tốc độ 42/30 px mỗi giây, hệ số 0,7 trên mobile. Kích thước theo
+  viewport, tối đa 900 px. Chrome đã kiểm đúng 1 phần tử, nảy đủ bốn mép, resize mobile,
+  dừng/chạy lại theo giảm chuyển động. 79 test web và build/typecheck qua.
