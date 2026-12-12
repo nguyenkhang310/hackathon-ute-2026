@@ -2,6 +2,10 @@
 
 Đã nối web → API local → provider Gemini chung cho tin nhắn và ảnh PNG/JPEG. Model local: `gemini-3.5-flash-lite`. Đã thử thật bằng Chrome desktop/mobile và kiểm thử offline; không coi đây là nghiệm thu ba module/DB/triển khai production. [Cách chạy, file thay đổi, kiểm thử và phần bàn giao](INTEGRATION.md). [Lịch sử diagnostic riêng](LIVE_TESTS.md) được giữ để không trộn kết quả SDK cũ với HTTP thật.
 
+## Đối chiếu và giải thích hiện hành
+
+Đã có bộ tham chiếu `knowledge.json`: 12 quy tắc, 8 mẫu hành vi, 8 nguồn công khai theo từng rule. Backend trả reason có quote + cơ chế; web cho mở điều kiện/counterexample/nguồn và phân biệt rule/AI. Không đổi API/risk_score hoặc kiểm blacklist. Cách cập nhật, demo, trade-off và test tại [REFERENCE_GUIDE.md](REFERENCE_GUIDE.md); nguồn/repo đã kiểm tại [SOURCES.md](SOURCES.md).
+
 ## 1. Module giúp người dùng làm gì?
 
 Người dùng dán tin nhắn hoặc gửi ảnh chụp. Module tìm yêu cầu đáng ngờ, chỉ ra đoạn nội dung liên quan và gợi ý việc cần làm tiếp theo bằng tiếng Việt ngắn gọn.

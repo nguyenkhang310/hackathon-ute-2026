@@ -1,0 +1,305 @@
+{
+  "version": "sa-knowledge-2026.12.12.1",
+  "reviewed_at": "2026-12-12",
+  "scope_vi": "Đối chiếu hành vi với quy tắc/kịch bản đã biên soạn; không tra cứu danh tính, blacklist hoặc xác nhận giao dịch.",
+  "sources": {
+    "vcb-credentials": {
+      "title": "Vietcombank — Bảo vệ OTP, PIN và mật khẩu",
+      "publisher": "Vietcombank",
+      "url": "https://vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2026/10/26/MKTTT_Website_Canh-bao-ung-dung-chiem-quyen-dieu-khien-thiet-bi",
+      "locator": "Khuyến cáo, mục 5",
+      "checked_at": "2026-12-12"
+    },
+    "vcb-transactions": {
+      "title": "Vietcombank — Hướng dẫn giao dịch an toàn",
+      "publisher": "Vietcombank",
+      "url": "https://digibankm5.vietcombank.com.vn/get_file/ibomni/html/huong-dan-giao-dich-an-toan.html",
+      "locator": "Phần I, nguyên tắc 1–3",
+      "checked_at": "2026-12-12"
+    },
+    "ais-handbook": {
+      "title": "Cẩm nang nhận diện và phòng chống lừa đảo trực tuyến",
+      "publisher": "Cục An toàn thông tin, Bộ TT&TT (2023)",
+      "url": "https://vkist.mst.gov.vn/vkist-media/2023/t7/20/cam_nang_nhan_dien_va_phong_tranh_ldtt_7493280830.pdf#page=10",
+      "locator": "Mục 4: Biên lai; mục 5: người thân cấp cứu",
+      "checked_at": "2026-12-12"
+    },
+    "bca-mistaken-transfer": {
+      "title": "Cảnh giác thủ đoạn chuyển nhầm tiền và yêu cầu chuyển trả",
+      "publisher": "Bộ Công an",
+      "url": "https://bocongan.gov.vn/bai-viet/canh-giac-thu-doan-lua-dao-va-quy-trinh-xu-ly-an-toan-khi-chuyen-nham-tien-qua-tai-khoan-1770361075",
+      "locator": "Nhận diện thủ đoạn; xử lý qua ngân hàng",
+      "checked_at": "2026-12-12"
+    },
+    "ftc-impersonation": {
+      "title": "How To Avoid Imposter Scams",
+      "publisher": "FTC (Hoa Kỳ)",
+      "url": "https://consumer.ftc.gov/features/how-avoid-imposter-scams",
+      "locator": "Signs of an Imposter Scam",
+      "checked_at": "2026-12-12"
+    },
+    "ftc-pressure": {
+      "title": "Unexpected calls that claim your money is at risk",
+      "publisher": "FTC (Hoa Kỳ)",
+      "url": "https://consumer.ftc.gov/consumer-alerts/2026/01/how-handle-unexpected-calls-claim-your-money-risk",
+      "locator": "Verify independently; do not keep the call secret",
+      "checked_at": "2026-12-12"
+    },
+    "ftc-emergency": {
+      "title": "Scammers Use Fake Emergencies To Steal Your Money",
+      "publisher": "FTC (Hoa Kỳ)",
+      "url": "https://consumer.ftc.gov/articles/scammers-use-fake-emergencies-steal-your-money",
+      "locator": "Urgency, secrecy and independent family verification",
+      "checked_at": "2026-12-12"
+    },
+    "ftc-remote": {
+      "title": "FTC asking for access to your computer? It’s a scam.",
+      "publisher": "FTC (Hoa Kỳ)",
+      "url": "https://consumer.ftc.gov/consumer-alerts/2018/04/ftc-asking-access-your-computer-its-scam",
+      "locator": "Requests for remote computer access",
+      "checked_at": "2026-12-12"
+    }
+  },
+  "rules": {
+    "SA_OTP_REQUEST": {
+      "title_vi": "Yêu cầu giao mã xác thực",
+      "condition_vi": "Có hành động yêu cầu gửi hoặc đọc OTP cho người khác.",
+      "insufficient_alone_vi": "Chỉ nhắc OTP, khuyên không gửi mã hoặc tự nhập trong ứng dụng chưa đủ để cảnh báo giao mã cho người khác.",
+      "why_vi": "Mã xác thực có thể bị dùng để xác nhận truy cập hoặc giao dịch ngoài ý muốn.",
+      "unverified_vi": "Chưa xác minh người yêu cầu là ai.",
+      "verify_vi": "Không đọc/gửi mã; tự mở ứng dụng chính thức để kiểm tra.",
+      "source_ids": [
+        "vcb-credentials"
+      ]
+    },
+    "SA_PASSWORD_REQUEST": {
+      "title_vi": "Yêu cầu mật khẩu hoặc PIN",
+      "condition_vi": "Có yêu cầu cung cấp mật khẩu hoặc PIN.",
+      "insufficient_alone_vi": "Đề nghị tự đổi mật khẩu hoặc hướng dẫn đặt mật khẩu không phải yêu cầu tiết lộ mật khẩu.",
+      "why_vi": "Mật khẩu/PIN giúp người nhận tiếp cận tài khoản; không phải thông tin để hỗ trợ công khai.",
+      "unverified_vi": "Chưa chứng minh tài khoản đã bị truy cập.",
+      "verify_vi": "Dừng chia sẻ; đổi mật khẩu nếu đã lộ qua kênh đáng ngờ.",
+      "source_ids": [
+        "vcb-credentials"
+      ]
+    },
+    "SA_OTP_LINK_ENTRY": {
+      "title_vi": "Dẫn nhập mã qua liên kết",
+      "condition_vi": "Đề nghị nhập mã xác thực gắn với đường dẫn.",
+      "insufficient_alone_vi": "Một câu giải thích OTP mà không yêu cầu nhập mã qua link chưa khớp điều kiện.",
+      "why_vi": "Người dùng có thể đang nhập mã vào nơi không thuộc dịch vụ chính thức.",
+      "unverified_vi": "Chưa kiểm tra tên miền hoặc blacklist.",
+      "verify_vi": "Tự mở ứng dụng/địa chỉ chính thức, không đi theo link trong tin.",
+      "source_ids": [
+        "vcb-transactions"
+      ]
+    },
+    "SA_AUTHORITY_PRESSURE": {
+      "title_vi": "Mượn danh đơn vị để yêu cầu thao tác",
+      "condition_vi": "Lời tự xưng ngân hàng/cơ quan đi cùng yêu cầu nhạy cảm.",
+      "insufficient_alone_vi": "Chỉ nhắc tên ngân hàng/cơ quan, không có yêu cầu nhạy cảm, chưa đủ.",
+      "why_vi": "Danh nghĩa tạo uy tín cho yêu cầu; nội dung tự xưng không xác minh được danh tính.",
+      "unverified_vi": "Chưa kết luận người gửi thực sự giả danh.",
+      "verify_vi": "Tự tìm kênh chính thức và liên hệ lại để đối chiếu.",
+      "source_ids": [
+        "ftc-impersonation"
+      ]
+    },
+    "SA_URGENT_TRANSFER": {
+      "title_vi": "Thúc ép chuyển tiền nhanh",
+      "condition_vi": "Yêu cầu chuyển tiền kèm thời hạn hoặc áp lực gấp.",
+      "insufficient_alone_vi": "Từ “gấp” hoặc thời hạn đơn lẻ, không có yêu cầu chuyển tiền, chưa đủ.",
+      "why_vi": "Áp lực thời gian làm giảm cơ hội kiểm tra người nhận và lý do chuyển tiền.",
+      "unverified_vi": "Một yêu cầu gấp vẫn có thể hợp lệ.",
+      "verify_vi": "Dừng thao tác, kiểm tra lại với người yêu cầu qua kênh đã biết.",
+      "source_ids": [
+        "ftc-pressure"
+      ]
+    },
+    "SA_SECRECY_REQUEST": {
+      "title_vi": "Ngăn xác minh với người khác",
+      "condition_vi": "Yêu cầu tiền/mã kèm giữ bí mật hoặc cấm liên hệ.",
+      "insufficient_alone_vi": "Trao đổi riêng tư đơn thuần không kèm tiền/thông tin xác thực chưa đủ.",
+      "why_vi": "Việc cô lập người nhận làm họ khó đối chiếu câu chuyện với người đáng tin.",
+      "unverified_vi": "Chưa biết ngữ cảnh quan hệ giữa hai bên.",
+      "verify_vi": "Trao đổi độc lập với người thân/người tin cậy trước khi làm theo.",
+      "source_ids": [
+        "ftc-pressure"
+      ]
+    },
+    "SA_FAMILY_EMERGENCY": {
+      "title_vi": "Người thân cần tiền trong tình huống khẩn",
+      "condition_vi": "Lời tự nhận người thân, tình huống gấp và yêu cầu tiền.",
+      "insufficient_alone_vi": "Câu hỏi thăm hoặc kể chuyện gia đình, không yêu cầu tiền, chưa đủ.",
+      "why_vi": "Lo lắng cho người thân có thể bị khai thác để thúc đẩy chuyển tiền trước xác minh.",
+      "unverified_vi": "Chưa xác minh tình huống cấp cứu có thật.",
+      "verify_vi": "Gọi số đã lưu của người thân hoặc cơ sở được nhắc tới.",
+      "source_ids": [
+        "ftc-emergency"
+      ]
+    },
+    "SA_REMOTE_CONTROL_REQUEST": {
+      "title_vi": "Yêu cầu điều khiển hoặc chia sẻ màn hình",
+      "condition_vi": "Có yêu cầu cài/mở công cụ điều khiển hoặc chia sẻ màn hình.",
+      "insufficient_alone_vi": "Chỉ nhắc tên công cụ hoặc mô tả cách gỡ công cụ chưa đủ.",
+      "why_vi": "Quyền truy cập thiết bị có thể làm lộ thao tác hoặc thông tin đang hiển thị.",
+      "unverified_vi": "Tên ứng dụng tự nó không chứng minh mã độc.",
+      "verify_vi": "Không cấp quyền cho người chưa xác minh; ngắt phiên chia sẻ đáng ngờ.",
+      "source_ids": [
+        "ftc-remote"
+      ]
+    },
+    "SA_ADVANCE_FEE_REWARD": {
+      "title_vi": "Đóng phí trước để được nhận tiền",
+      "condition_vi": "Yêu cầu trả phí để nhận thưởng, hoàn tiền hoặc mở khóa.",
+      "insufficient_alone_vi": "Thông báo đã trúng thưởng không kèm yêu cầu đóng phí chưa đủ.",
+      "why_vi": "Lợi ích được hứa dùng để thuyết phục người nhận chuyển tiền trước.",
+      "unverified_vi": "Chưa xác minh chương trình hay khoản tiền được hứa.",
+      "verify_vi": "Xác minh qua đơn vị tổ chức chính thức trước khi thanh toán.",
+      "source_ids": [
+        "vcb-transactions"
+      ]
+    },
+    "SA_TRANSFER_FOR_INVESTIGATION": {
+      "title_vi": "Chuyển tiền để điều tra/bảo vệ tài khoản",
+      "condition_vi": "Yêu cầu chuyển tiền với lý do điều tra hoặc tài khoản an toàn.",
+      "insufficient_alone_vi": "Chỉ nhắc điều tra hoặc an toàn tài khoản mà không yêu cầu chuyển tiền chưa đủ.",
+      "why_vi": "Chuyển quyền kiểm soát tiền không phải bằng chứng tiền đang được bảo vệ.",
+      "unverified_vi": "Chưa xác minh cơ quan hoặc người nhận tiền.",
+      "verify_vi": "Dừng chuyển tiền và xác minh trực tiếp qua kênh cơ quan chính thức.",
+      "source_ids": [
+        "ftc-impersonation"
+      ]
+    },
+    "SA_RECEIPT_PRESSURE": {
+      "title_vi": "Dùng biên lai để thúc ép giao hàng",
+      "condition_vi": "Tự nhận đã thanh toán rồi yêu cầu giao hàng/hoàn tiền ngay.",
+      "insufficient_alone_vi": "Một ảnh biên lai hoặc thông báo thanh toán, không thúc ép giao/hoàn ngay, chưa đủ.",
+      "why_vi": "Ảnh biên lai không xác nhận số dư đã tăng; cần đối chiếu giao dịch ở phía người nhận.",
+      "unverified_vi": "Không kết luận ảnh biên lai thật hoặc giả.",
+      "verify_vi": "Kiểm tra tiền vào trong tài khoản của chính bạn trước khi giao hàng.",
+      "source_ids": [
+        "ais-handbook"
+      ]
+    },
+    "SA_EXTRA_PAYMENT_REQUEST": {
+      "title_vi": "Yêu cầu chuyển thêm hoặc chuyển trả",
+      "condition_vi": "Có yêu cầu chuyển thêm/trả tiền, nhắc tài khoản khác hoặc chuyển nhầm.",
+      "insufficient_alone_vi": "Kể chuyện chuyển nhầm mà không yêu cầu chuyển thêm/trả tiền chưa đủ.",
+      "why_vi": "Chuyển trả ngoài quy trình đối soát có thể đưa tiền tới bên không phải chủ giao dịch ban đầu.",
+      "unverified_vi": "Chưa xác minh nguồn tiền hoặc yêu cầu hoàn trả.",
+      "verify_vi": "Liên hệ ngân hàng để tra soát; không tự chuyển theo hướng dẫn lạ.",
+      "source_ids": [
+        "bca-mistaken-transfer"
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "id": "SC-CREDENTIAL-IMPERSONATION",
+      "title_vi": "Mượn danh đơn vị để lấy mã xác thực",
+      "all_of": [
+        "SA_AUTHORITY_PRESSURE"
+      ],
+      "any_of": [
+        "SA_OTP_REQUEST",
+        "SA_PASSWORD_REQUEST"
+      ],
+      "stages_vi": [
+        "Tạo niềm tin bằng danh nghĩa",
+        "Yêu cầu thông tin xác thực"
+      ]
+    },
+    {
+      "id": "SC-INVESTIGATION-TRANSFER",
+      "title_vi": "Lấy lý do điều tra để yêu cầu chuyển tiền",
+      "all_of": [
+        "SA_AUTHORITY_PRESSURE",
+        "SA_TRANSFER_FOR_INVESTIGATION"
+      ],
+      "any_of": [],
+      "stages_vi": [
+        "Tự xưng cơ quan",
+        "Yêu cầu đưa tiền vào nơi được chỉ định"
+      ]
+    },
+    {
+      "id": "SC-URGENT-SECRET",
+      "title_vi": "Thúc ép tiền gấp và ngăn xác minh",
+      "all_of": [
+        "SA_URGENT_TRANSFER",
+        "SA_SECRECY_REQUEST"
+      ],
+      "any_of": [],
+      "stages_vi": [
+        "Gây áp lực thời gian",
+        "Ngăn hỏi người khác",
+        "Yêu cầu chuyển tiền"
+      ]
+    },
+    {
+      "id": "SC-FAMILY-EMERGENCY",
+      "title_vi": "Mượn chuyện người thân gặp nạn để xin tiền",
+      "all_of": [
+        "SA_FAMILY_EMERGENCY"
+      ],
+      "any_of": [],
+      "stages_vi": [
+        "Tự nhận người thân",
+        "Nêu tình huống khẩn",
+        "Yêu cầu tiền"
+      ]
+    },
+    {
+      "id": "SC-ADVANCE-FEE",
+      "title_vi": "Hứa lợi ích sau khi đóng phí trước",
+      "all_of": [
+        "SA_ADVANCE_FEE_REWARD"
+      ],
+      "any_of": [],
+      "stages_vi": [
+        "Hứa nhận thưởng/hoàn tiền",
+        "Yêu cầu thanh toán trước"
+      ]
+    },
+    {
+      "id": "SC-RECEIPT-PRESSURE",
+      "title_vi": "Lấy lời báo đã thanh toán để ép giao hàng",
+      "all_of": [
+        "SA_RECEIPT_PRESSURE"
+      ],
+      "any_of": [],
+      "stages_vi": [
+        "Nói đã chuyển tiền",
+        "Thúc ép giao hàng/hoàn tiền"
+      ]
+    },
+    {
+      "id": "SC-REMOTE-CREDENTIAL",
+      "title_vi": "Truy cập thiết bị kèm yêu cầu mã hoặc mật khẩu",
+      "all_of": [
+        "SA_REMOTE_CONTROL_REQUEST"
+      ],
+      "any_of": [
+        "SA_OTP_REQUEST",
+        "SA_PASSWORD_REQUEST"
+      ],
+      "stages_vi": [
+        "Đòi truy cập màn hình/thiết bị",
+        "Đề nghị thông tin xác thực"
+      ]
+    },
+    {
+      "id": "SC-MISTAKEN-TRANSFER",
+      "title_vi": "Yêu cầu chuyển tiếp hoặc hoàn trả chưa đối soát",
+      "all_of": [
+        "SA_EXTRA_PAYMENT_REQUEST"
+      ],
+      "any_of": [],
+      "stages_vi": [
+        "Nêu chuyển thêm/chuyển nhầm",
+        "Đề nghị chuyển trả hoặc tài khoản khác"
+      ]
+    }
+  ]
+}

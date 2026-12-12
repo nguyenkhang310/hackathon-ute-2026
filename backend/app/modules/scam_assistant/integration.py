@@ -12,6 +12,7 @@ from app.services.context import AnalysisContext
 from .catalog import PATTERNS
 from .contracts import AssistantContext
 from .detector import analyze
+from .knowledge import load_knowledge
 from .prompts import INSTRUCTIONS_VI
 
 
@@ -19,7 +20,10 @@ class Candidate(ContractModel):
     code: str = Field(
         json_schema_extra={"enum": list(PATTERNS)},
         description="Chọn một mã trong catalog: "
-        + "; ".join(f"{p.code}: {p.message_vi}" for p in PATTERNS.values()),
+        + "; ".join(
+            f"{code}: {rule.condition_vi} Không đủ: {rule.insufficient_alone_vi}"
+            for code, rule in load_knowledge().rules.items()
+        ),
     )
     quote: str = Field(
         min_length=6,

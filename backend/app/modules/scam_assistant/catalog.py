@@ -118,24 +118,3 @@ PATTERNS = {
         ),
     )
 }
-
-# These are background guidance sources, NOT proof about a submitted person,
-# domain, account or transaction. No live checks are implied.
-KNOWLEDGE_SOURCES = (
-    {
-        "id": "bca-2026-scam-scenarios",
-        "title": "Cảnh báo các kịch bản lừa đảo trên không gian mạng",
-        "url": "https://bocongan.gov.vn/bai-viet/nang-cao-canh-giac-truoc-25-kich-ban-lua-dao-tren-khong-gian-mang-nam-2026-1788865614",
-        "published_at": "2026-09-08",
-        "checked_at": "2026-12-12",
-        "kind": "background_guidance",
-    },
-    {
-        "id": "bca-fake-traffic-fine",
-        "title": "Cảnh báo tin nhắn phạt nguội giả mạo",
-        "url": "https://www.bocongan.gov.vn/bai-viet/canh-bao-thu-doan-gia-danh-co-quan-cong-an-gui-tin-nhan-phat-nguoi-kem-duong-link-gia-mao-de-lua-dao-chiem-doat-tai-san-1788945012",
-        "published_at": "2026-09",
-        "checked_at": "2026-12-12",
-        "kind": "background_guidance",
-    },
-)

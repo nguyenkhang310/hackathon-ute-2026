@@ -3,6 +3,8 @@ import type { SelectedFile } from '../lib/files'
 import { MODULE_STATUS_LABEL, RISK, moduleLabel } from '../lib/labels'
 import type { ScreenConfig } from '../lib/screens'
 import type { AnalyzeResponse, Evidence } from '../lib/types'
+import { scamCatalog, scamExplanation } from '../lib/scamExplanation'
+import ScamExplanation from './ScamExplanation'
 import I from './icons'
 
 interface Props {
@@ -58,6 +60,10 @@ function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
   if (urls.length) lines.push(`Tên miền: ${urls.join(', ')}`)
   if (phones_masked.length) lines.push(`Số điện thoại: ${phones_masked.join(', ')}`)
   if (bank_accounts_masked.length) lines.push(`Số tài khoản: ${bank_accounts_masked.join(', ')}`)
+  const reference = scamExplanation(r.signals)
+  const sources = [...new Map(reference.findings.flatMap(f => f.sources).map(s => [s.url, s])).values()]
+  if (sources.length) lines.push('', `Nguồn đối chiếu (${scamCatalog.version}, hướng dẫn tham khảo):`,
+    ...sources.map(s => `• ${s.publisher}: ${s.url}`))
   return lines.join('\n')
 }
 
@@ -80,6 +86,8 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
     .slice(0, 3)
 
   const reasons = r.reasons_vi.slice(0, 3)
+  const explanation = scamExplanation(r.signals)
+  const hasExplanation = explanation.findings.length > 0
   const recs = r.recommendations_vi.slice(0, 3)
   const statuses = r.module_statuses.length
     ? r.module_statuses
@@ -131,7 +139,8 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </p>
         )}
 
-        {reasons.length > 0 && (
+        {hasExplanation && <ScamExplanation explanation={explanation} />}
+        {!hasExplanation && reasons.length > 0 && (
           <Section title={warn ? 'Điểm đáng ngờ' : 'Nhận xét'}>
             <ul className="overflow-hidden rounded-[14px] border border-line bg-white">
               {reasons.map((x) => (
@@ -148,7 +157,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </Section>
         )}
 
-        {evidence.length > 0 && (
+        {!hasExplanation && evidence.length > 0 && (
           <Section title="Bằng chứng">
             <div className="space-y-2">
               {evidence.map((ev, i) =>
