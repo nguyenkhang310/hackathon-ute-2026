@@ -40,6 +40,7 @@ def operating_metrics(
     tp = sum(y == 1 and score >= threshold for y, score in zip(labels, scores, strict=True))
     fp = sum(y == 0 and score >= threshold for y, score in zip(labels, scores, strict=True))
     fn, tn = sum(labels) - tp, len(labels) - sum(labels) - fp
+    false_negative_rate = fn / (fn + tp)
     return {
         "n": len(labels),
         "bonafide": tn + fp,
@@ -49,7 +50,8 @@ def operating_metrics(
         "false_negative": fn,
         "true_negative": tn,
         "false_alarm_rate": fp / (fp + tn),
-        "miss_rate": fn / (fn + tp),
+        "miss_rate": false_negative_rate,
+        "false_negative_rate": false_negative_rate,
         "accuracy": (tp + tn) / len(labels),
         "balanced_accuracy": 0.5 * (tp / (tp + fn) + tn / (tn + fp)),
     }

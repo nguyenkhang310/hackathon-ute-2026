@@ -151,8 +151,10 @@ Nguồn hiện hành: [VSASV của HuSTeP](https://huggingface.co/datasets/huste
 DF Arena 1B, Tamarillo Base và `mo-thecreator/Deepfake-audio-detection` dùng cùng
 revision/manifest/protocol; **mỗi thành viên có Modal account, Secret, credit và Volume riêng**.
 AASIST-L chỉ là baseline, không fine-tune. Kế hoạch hiện hành: pilot 8.000 trong development,
-full candidate 50.000; chưa tải/train full khi chưa được duyệt. Xem
-[protocol và lệnh Modal độc lập](BENCHMARK.md#7-vsasv-protocol-v2-bốn-account-modal-độc-lập).
+full candidate 50.000. Thành viên chạy `git pull origin main` từ root repo, rồi làm theo
+[lệnh Windows cho CPU, GPU smoke, artifact và benchmark](BENCHMARK.md#7-vsasv-protocol-v2-bốn-account-modal-độc-lập).
+Có thể bắt đầu adapter và smoke ngay. Huấn luyện pilot chỉ dùng manifest `VERIFIED` cùng SHA-256
+do owner bàn giao qua kênh riêng. Full 50.000 hiện chỉ có kế hoạch chọn metadata.
 Pilot tách speaker, giữ ngưỡng calibration cho evaluation, đo EER/FPR/FNR và stress
 codec. Metadata dialect/generator/recording/transcript-pair còn thiếu; không tự đoán. Đây là
 custom split từ bản train, không phải official test; xem VSASV_PILOT.md trước khi demo.

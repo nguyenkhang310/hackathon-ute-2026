@@ -1,4 +1,9 @@
-"""Compare offline model scores on one pinned, speaker-disjoint Voice manifest."""
+"""Compare offline model scores on one pinned, speaker-disjoint Voice manifest.
+
+New training exports use score metadata schema v2 with higher-is-spoof margins.
+Legacy v1 exports keep their declared orientation. Both may include measured
+peak_rss_bytes and peak_vram_bytes, with hardware and memory_scope context.
+"""
 
 import argparse
 import csv
@@ -28,6 +33,7 @@ PILOT_FULL_PARTITION = {
     "evaluation": "validation",
 }
 SCORE_DIRECTIONS = {"higher_is_spoof", "lower_is_spoof"}
+DEFAULT_MAX_FALSE_ALARM = 0.15
 SHA256 = re.compile(r"[a-f0-9]{64}")
 DATASET_RECORD_FIELDS = {
     "protocol_version",
@@ -57,6 +63,9 @@ METADATA_FIELDS = {
     "score_direction",
     "latency_scope",
 }
+MEMORY_FIELDS = ("peak_rss_bytes", "peak_vram_bytes")
+RUNTIME_DESCRIPTION_FIELDS = ("hardware", "memory_scope")
+RUNTIME_FIELDS = (*MEMORY_FIELDS, *RUNTIME_DESCRIPTION_FIELDS)
 SCORE_FIELDS = {"id", "condition", "score", "latency_ms"}
 
 
@@ -272,10 +281,11 @@ def load_scores(
     lines = iter(data.splitlines())
     metadata = _read_object(next(lines))
     if (
-        set(metadata) != METADATA_FIELDS
+        not METADATA_FIELDS <= metadata.keys()
+        or not metadata.keys() <= METADATA_FIELDS.union(RUNTIME_FIELDS)
         or metadata["type"] != "metadata"
         or type(metadata["schema_version"]) is not int
-        or metadata["schema_version"] != 1
+        or metadata["schema_version"] not in (1, 2)
         or metadata["latency_scope"] != "warm_end_to_end"
     ):
         raise ValueError("Invalid score metadata")
@@ -291,6 +301,20 @@ def load_scores(
         or metadata["score_direction"] not in SCORE_DIRECTIONS
     ):
         raise ValueError("Invalid score model metadata")
+    if metadata["schema_version"] == 2 and metadata["score_direction"] != "higher_is_spoof":
+        raise ValueError("Score schema v2 requires higher_is_spoof")
+    for field in MEMORY_FIELDS:
+        value = metadata.get(field)
+        if value is not None and (type(value) is not int or not 0 <= value < 2**53):
+            raise ValueError("Invalid peak memory bytes")
+    for field in RUNTIME_DESCRIPTION_FIELDS:
+        value = metadata.get(field)
+        if value is not None and (
+            not isinstance(value, str)
+            or not 1 <= len(value.strip()) <= 160
+            or not value.isprintable()
+        ):
+            raise ValueError("Invalid score hardware or memory scope")
     sign = 1 if metadata["score_direction"] == "higher_is_spoof" else -1
     expected = {(entry.id, condition) for entry, condition in score_targets(entries)}
     observations: dict[tuple[str, str], Observation] = {}
@@ -356,7 +380,9 @@ def _summarize(
         "precision": None,
         "recall": None,
         "f1": None,
+        "accuracy": None,
         "false_positive_rate": None,
+        "false_negative_rate": None,
         "eer": None,
         "roc_auc": None,
     }
@@ -377,7 +403,9 @@ def _summarize(
     return result
 
 
-def evaluate(manifest: Path, scores: Path, max_false_alarm: float = 0.05) -> dict[str, Any]:
+def evaluate(
+    manifest: Path, scores: Path, max_false_alarm: float = DEFAULT_MAX_FALSE_ALARM
+) -> dict[str, Any]:
     entries, manifest_hash = load_shared_manifest(manifest)
     meta, observations, scores_hash = load_scores(scores, entries, manifest_hash)
     calibration = [entry for entry in entries if entry.split == "calibration"]
@@ -397,10 +425,13 @@ def evaluate(manifest: Path, scores: Path, max_false_alarm: float = 0.05) -> dic
         ]
         for attack in ATTACK_TYPES
     }
-    return {
+    is_pilot = manifest.suffix.lower() == ".jsonl"
+    report = {
         "protocol": "shipcode-shared-voice-v1",
-        "manifest_protocol": DATASET_PROTOCOL if manifest.suffix.lower() == ".jsonl" else "csv",
+        "manifest_protocol": DATASET_PROTOCOL if is_pilot else "csv",
+        "evaluation_scope": "pilot_development" if is_pilot else "manifest_test",
         "provenance": {**meta, "score_file_sha256": scores_hash},
+        "runtime": {field: meta.get(field) for field in RUNTIME_FIELDS},
         "threshold": threshold,
         "threshold_source": "calibration/raw only",
         "threshold_score_direction": "higher_is_spoof",
@@ -419,10 +450,17 @@ def evaluate(manifest: Path, scores: Path, max_false_alarm: float = 0.05) -> dic
         "limitations": [
             "Performance metrics cover successfully scored observations. Check class coverage.",
             "Latency covers successful warm attempts only; compare equivalent hardware and scope.",
+            "Peak memory is exporter-reported; null indicates no measurement reported.",
             "Model metadata and codec transforms must match the agreed export protocol.",
             "Attack types use the same bonafide test set and pooled calibration threshold.",
         ],
     }
+    if is_pilot:
+        report["full_test"] = {
+            "status": "NOT_EVALUATED",
+            "reason": "Shared evaluator scores the verified pilot only; final test is held out.",
+        }
+    return report
 
 
 def baseline_scores(manifest: Path, audio_root: Path) -> Iterator[dict[str, Any]]:
@@ -444,7 +482,7 @@ def baseline_scores(manifest: Path, audio_root: Path) -> Iterator[dict[str, Any]
         raise ValueError("AASIST-L worker dependencies could not be initialized") from exc
     yield {
         "type": "metadata",
-        "schema_version": 1,
+        "schema_version": 2,
         "manifest_sha256": manifest_hash,
         "model_id": BASELINE_MODEL.model_id,
         "model_revision": BASELINE_MODEL.revision,
@@ -475,7 +513,12 @@ def main() -> int:
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--scores", type=Path, help="Evaluate existing scores")
     inputs.add_argument("--baseline-audio-root", type=Path, help="Export local AASIST-L scores")
-    parser.add_argument("--max-false-alarm", type=float, default=0.05)
+    parser.add_argument(
+        "--max-false-alarm",
+        type=float,
+        default=DEFAULT_MAX_FALSE_ALARM,
+        help="Maximum false-alarm rate on raw calibration (default: %(default)s)",
+    )
     parser.add_argument("--output", type=Path, help="Write to a new file instead of stdout")
     args = parser.parse_args()
     if args.baseline_audio_root is not None and args.output is None:

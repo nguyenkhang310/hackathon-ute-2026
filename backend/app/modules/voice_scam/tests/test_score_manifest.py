@@ -89,16 +89,19 @@ def test_metrics_share_one_raw_calibration_threshold(comparison):
     report = score_manifest.evaluate(manifest, score_file)
     assert report["threshold_source"] == "calibration/raw only"
     assert report["threshold"] == 0.8
+    assert report["calibration_false_alarm_target"] == 0.15
     assert report["calibration_raw"]["false_positive_rate"] == 0
     raw, telephone, mp3 = (report["test"][condition] for condition in score_manifest.CONDITIONS)
 
     assert raw["coverage"] == 1
     assert raw["precision"] == raw["recall"] == raw["f1"] == raw["false_positive_rate"] == 0.5
+    assert raw["accuracy"] == raw["false_negative_rate"] == raw["miss_rate"] == 0.5
     assert raw["roc_auc"] == 0.625
     assert raw["eer"] == 0.5
     assert raw["latency_ms"] == {"p50": 25, "p95": 40, "successful_measurements": 4}
     assert telephone["f1"] == 1
     assert telephone["false_positive_rate"] == 0
+    assert telephone["accuracy"] == 1 and telephone["false_negative_rate"] == 0
     assert mp3["coverage"] == 0.75
     assert mp3["coverage_by_class"]["spoof"] == {"expected": 2, "scored": 1}
     assert mp3["f1"] == mp3["recall"] == 0
@@ -106,6 +109,44 @@ def test_metrics_share_one_raw_calibration_threshold(comparison):
     assert mp3["latency_ms"]["successful_measurements"] == 3
     assert raw["by_attack_type"]["replay"]["coverage_by_class"]["spoof"]["expected"] == 0
     assert raw["by_attack_type"]["replay"]["recall"] is None
+    assert raw["by_attack_type"]["replay"]["false_negative_rate"] is None
+
+
+def test_default_calibration_allows_fpr_up_to_15_percent(comparison):
+    manifest, score_file, entries, header, scores = comparison
+    template = next(row for row in entries if row["id"] == "calibration-0")
+    for index in range(2, 9):
+        sample_id = f"calibration-{index}"
+        entries.append(
+            {
+                **template,
+                "id": sample_id,
+                "path": f"audio/{sample_id}.wav",
+                "speaker_id": f"speaker-{sample_id}",
+                "origin_id": f"source-{sample_id}",
+                "sha256": hashlib.sha256(sample_id.encode()).hexdigest(),
+            }
+        )
+        scores.append(
+            {
+                "id": sample_id,
+                "condition": "raw",
+                "score": 0.9 if index == 2 else 0.1,
+                "latency_ms": 5,
+            }
+        )
+    header["manifest_sha256"] = write_manifest(manifest, entries)
+    write_scores(score_file, header, scores)
+
+    default = score_manifest.evaluate(manifest, score_file)
+    strict = score_manifest.evaluate(manifest, score_file, max_false_alarm=0.05)
+
+    assert default["threshold"] == 0.8
+    assert default["calibration_raw"]["false_positive_rate"] == 0.125
+    assert default["calibration_raw"]["recall"] == 1
+    assert default["test"]["raw"]["false_positive_rate"] == 0.5
+    assert strict["threshold"] > 0.9
+    assert strict["calibration_raw"]["false_positive_rate"] == 0
 
 
 def test_lower_direction_is_declared_and_not_fit_to_test_labels(comparison):
@@ -126,6 +167,55 @@ def test_lower_direction_is_declared_and_not_fit_to_test_labels(comparison):
     assert reversed_tests["threshold"] == baseline["threshold"]
     assert reversed_tests["test"]["telephone"]["roc_auc"] == 0
     assert reversed_tests["test"]["telephone"]["score_orientation_warning"] is True
+
+
+def test_v2_requires_canonical_direction(comparison):
+    manifest, score_file, _, header, scores = comparison
+    header.update(schema_version=2, score_direction="lower_is_spoof")
+    write_scores(score_file, header, scores)
+
+    with pytest.raises(ValueError, match="v2 requires higher_is_spoof"):
+        score_manifest.evaluate(manifest, score_file)
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_optional_memory_metadata_is_reported_without_estimates(comparison, version):
+    manifest, score_file, _, header, scores = comparison
+    fields = {
+        "peak_rss_bytes": 1_073_741_824,
+        "peak_vram_bytes": None,
+        "hardware": "Windows CPU",
+        "memory_scope": "Process RSS during score export",
+    }
+    assert set(score_manifest.evaluate(manifest, score_file)["runtime"].values()) == {None}
+    header.update(schema_version=version, **fields)
+    write_scores(score_file, header, scores)
+
+    report = score_manifest.evaluate(manifest, score_file)
+
+    assert report["runtime"] == fields
+    assert {field: report["provenance"][field] for field in fields} == fields
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "error"),
+    [
+        ("peak_rss_bytes", True, "Invalid peak memory bytes"),
+        ("peak_vram_bytes", -1, "Invalid peak memory bytes"),
+        ("peak_vram_bytes", 0.5, "Invalid peak memory bytes"),
+        ("peak_vram_bytes", 2**53, "Invalid peak memory bytes"),
+        ("hardware", "", "Invalid score hardware"),
+        ("memory_scope", "process\nRSS", "Invalid score hardware"),
+        ("estimated_memory", 20, "Invalid score metadata"),
+    ],
+)
+def test_invalid_runtime_metadata_is_rejected(comparison, field, value, error):
+    manifest, score_file, _, header, scores = comparison
+    header.update(schema_version=2, **{field: value})
+    write_scores(score_file, header, scores)
+
+    with pytest.raises(ValueError, match=error):
+        score_manifest.evaluate(manifest, score_file)
 
 
 @pytest.mark.parametrize(
@@ -268,6 +358,8 @@ def test_v2_scores_verified_pilot_only_and_groups_attack_types(v2_comparison):
     }
     report = score_manifest.evaluate(manifest, score_file)
     assert report["manifest_protocol"] == "shipcode-vsasv-v2"
+    assert report["evaluation_scope"] == "pilot_development"
+    assert report["full_test"]["status"] == "NOT_EVALUATED"
     assert report["provenance"]["manifest_sha256"] == manifest_hash
     assert report["threshold"] == 0.8
     raw = report["test"]["raw"]
@@ -370,6 +462,7 @@ def test_test_condition_can_have_no_successful_spoofs(comparison):
     assert report["coverage_by_class"]["spoof"]["scored"] == 0
     assert report["eer"] is None
     assert report["recall"] is None
+    assert report["accuracy"] is report["false_negative_rate"] is None
 
 
 def test_cli_writes_aggregate_report_and_refuses_overwrite(comparison, tmp_path, monkeypatch):
@@ -391,6 +484,7 @@ def test_cli_writes_aggregate_report_and_refuses_overwrite(comparison, tmp_path,
     assert score_manifest.main() == 0
     original = output.read_bytes()
     report = json.loads(original)
+    assert report["calibration_false_alarm_target"] == 0.15
     assert report["provenance"]["manifest_sha256"] == (
         hashlib.sha256(manifest.read_bytes()).hexdigest()
     )
@@ -432,6 +526,7 @@ def test_real_optional_baseline_exports_the_matched_score_matrix(comparison, tmp
         entry["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
     write_manifest(manifest, entries)
     header, *rows = score_manifest.baseline_scores(manifest, tmp_path)
+    assert header["schema_version"] == 2 and header["score_direction"] == "higher_is_spoof"
     assert len(rows) == 14
     assert all(row["score"] is not None and row["latency_ms"] >= 0 for row in rows)
     write_scores(score_file, header, rows)

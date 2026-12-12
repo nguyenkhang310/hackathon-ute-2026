@@ -2,7 +2,11 @@
 
 import csv
 import hashlib
+import math
 import re
+import struct
+import sys
+from array import array
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -138,7 +142,7 @@ def validate_groups(entries: list[Entry]) -> None:
         raise ValueError("Matched pair metadata disagrees on speaker or source recording")
 
 
-def resolve_audio(root: Path, entry: Entry) -> Path:
+def _audio_path(root: Path, entry: Entry) -> Path:
     relative = Path(entry.path)
     if relative.is_absolute() or ".." in relative.parts or not relative.parts:
         raise ValueError("Audio path must remain under the dataset root")
@@ -155,6 +159,50 @@ def resolve_audio(root: Path, entry: Entry) -> Path:
         raise ValueError("Unsupported or escaping audio path")
     if not resolved.is_file() or resolved.stat().st_size > 10 * 1024 * 1024:
         raise ValueError("Invalid audio file")
-    if hashlib.sha256(resolved.read_bytes()).hexdigest() != entry.sha256:
-        raise ValueError("Audio checksum mismatch")
     return resolved
+
+
+def _verify_bytes(data: bytes, entry: Entry) -> None:
+    if len(data) > 10 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != entry.sha256:
+        raise ValueError("Audio checksum mismatch")
+
+
+def read_audio_bytes(root: Path, entry: Entry) -> bytes:
+    with _audio_path(root, entry).open("rb") as stream:
+        data = stream.read(10 * 1024 * 1024 + 1)
+    _verify_bytes(data, entry)
+    return data
+
+
+def resolve_audio(root: Path, entry: Entry) -> Path:
+    resolved = _audio_path(root, entry)
+    _verify_bytes(resolved.read_bytes(), entry)
+    return resolved
+
+
+def read_float_wav(data: bytes) -> tuple[array[float], int]:
+    """Decode the importer’s canonical mono IEEE float32 WAV without rescaling."""
+    if not 56 <= len(data) <= 10 * 1024 * 1024:
+        raise ValueError("Invalid canonical WAV size")
+    riff, size, wave, fmt, fmt_size, codec, channels, rate, byte_rate, align, bits = (
+        struct.unpack_from("<4sI4s4sIHHIIHH", data)
+    )
+    fact, fact_size, count, payload, payload_size = struct.unpack_from("<4sII4sI", data, 36)
+    if (
+        (riff, wave, fmt, fact, payload) != (b"RIFF", b"WAVE", b"fmt ", b"fact", b"data")
+        or (fmt_size, codec, channels, align, bits, fact_size) != (16, 3, 1, 4, 32, 4)
+        or size != len(data) - 8
+        or not 8000 <= rate <= 192000
+        or byte_rate != rate * 4
+        or payload_size != len(data) - 56
+        or payload_size != count * 4
+        or not 2 * rate <= count <= 15 * rate
+    ):
+        raise ValueError("Invalid canonical WAV header or duration")
+    samples = array("f")
+    samples.frombytes(memoryview(data)[56:])
+    if sys.byteorder != "little":
+        samples.byteswap()
+    if not all(map(math.isfinite, samples)):
+        raise ValueError("Non-finite canonical WAV samples")
+    return samples, rate

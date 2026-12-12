@@ -16,6 +16,7 @@ import httpx
 import pytest
 
 from app.modules.voice_scam.benchmarking import shared_data, shared_plan, vsasv
+from app.modules.voice_scam.benchmarking.import_vsasv import float_wav
 from app.modules.voice_scam.benchmarking.score_manifest import load_shared_manifest
 
 
@@ -174,6 +175,9 @@ class FloatSamples:
     def __len__(self):
         return len(self.values)
 
+    def __iter__(self):
+        return iter(self.values)
+
     def astype(self, dtype):
         assert dtype == "<f4"
         if sys.byteorder != "little":
@@ -241,7 +245,9 @@ def mocked_build(monkeypatch):
     fake_arrow.parquet = fake_parquet
     fake_numpy = ModuleType("numpy")
     fake_numpy.asarray = lambda values, **kwargs: FloatSamples(values)
+    fake_numpy.einsum = lambda expr, a, b, dtype: sum(x * y for x, y in zip(a, b, strict=True))
     fake_numpy.float32 = object()
+    fake_numpy.float64 = object()
     fake_numpy.isfinite = lambda samples: SimpleNamespace(
         all=lambda: all(map(math.isfinite, samples.values))
     )
@@ -667,7 +673,13 @@ def cache_receipt(record):
         "sha256": record["audio_sha256"],
         "revision": record["dataset_revision"],
         "dataset": record["dataset"],
+        "sample_rate_hz": record.get("sample_rate_hz", 8000),
+        "duration_seconds": record.get("duration_seconds", 2),
     }
+
+
+def cached_wav(amplitude=0.01, *, rate=8000, frames=16000):
+    return float_wav(FloatSamples([amplitude] * frames), rate)
 
 
 @pytest.mark.parametrize("legacy", [False, True])
@@ -677,7 +689,10 @@ def test_known_audio_omits_missing_wav_and_keeps_valid_receipt(tmp_path, legacy)
     )
     audio = tmp_path / existing["path"]
     audio.parent.mkdir()
-    audio.write_bytes(b"audio-0")
+    wav = cached_wav(rate=16000, frames=48000)
+    audio.write_bytes(wav)
+    existing["sha256"] = hashlib.sha256(wav).hexdigest()
+    del existing["sample_rate_hz"], existing["duration_seconds"]
     if legacy:
         folder = tmp_path / "progress-5000"
         folder.mkdir()
@@ -688,7 +703,9 @@ def test_known_audio_omits_missing_wav_and_keeps_valid_receipt(tmp_path, legacy)
         value = {record["id"]: record for record in (existing, missing)}
     receipt.write_text(json.dumps(value), encoding="utf-8")
 
-    assert shared_data._known_audio(tmp_path) == {existing["id"]: existing}
+    assert shared_data._known_audio(tmp_path) == {
+        existing["id"]: {**existing, "sample_rate_hz": 16000, "duration_seconds": 3.0}
+    }
     assert json.loads(receipt.read_text(encoding="utf-8")) == value
 
 
@@ -719,6 +736,31 @@ def test_known_audio_rejects_untrusted_cache(tmp_path, monkeypatch, fault):
 
     with pytest.raises(ValueError, match=error):
         shared_data._known_audio(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("wave", "reason"),
+    [
+        (cached_wav(0.0), "silent_or_too_quiet"),
+        (cached_wav(0.0001), "silent_or_too_quiet"),
+        (b"invalid WAV", "invalid_cached_audio"),
+    ],
+    ids=("silence", "quiet", "malformed"),
+)
+def test_known_audio_rejects_bad_waveform_even_with_matching_receipt(tmp_path, wave, reason):
+    cached = cache_receipt(protocol_record(0, "train", "train"))
+    cached["sha256"] = hashlib.sha256(wave).hexdigest()
+    path = tmp_path / cached["path"]
+    path.parent.mkdir()
+    path.write_bytes(wave)
+    (tmp_path / "pilot-audio-receipts.json").write_text(
+        json.dumps({cached["id"]: cached}), encoding="utf-8"
+    )
+    invalid = {}
+
+    assert shared_data._known_audio(tmp_path, invalid) == {}
+    assert invalid == {cached["id"]: reason}
+    assert path.read_bytes() == wave
 
 
 @pytest.mark.parametrize(
@@ -764,11 +806,13 @@ def test_replicate_rejects_provisional_pilot_before_materializing(tmp_path, monk
 
 def test_replicate_missing_audio_stays_partial_despite_old_receipt(tmp_path, monkeypatch):
     records = protocol_pilot_records()
+    wav = cached_wav()
+    records[1]["audio_sha256"] = hashlib.sha256(wav).hexdigest()
     info = shared_data._protocol_write(tmp_path, records, {})
     missing, existing = (cache_receipt(record) for record in records[:2])
     audio = tmp_path / existing["path"]
     audio.parent.mkdir()
-    audio.write_bytes(b"audio-1")
+    audio.write_bytes(wav)
     (tmp_path / "pilot-audio-receipts.json").write_text(
         json.dumps({record["id"]: record for record in (missing, existing)}), encoding="utf-8"
     )
@@ -790,6 +834,35 @@ def test_replicate_missing_audio_stays_partial_despite_old_receipt(tmp_path, mon
     assert json.loads((tmp_path / "replication_report.json").read_text(encoding="utf-8")) == result
 
 
+def test_replicate_publishes_exact_protocol_to_own_volume(tmp_path, monkeypatch):
+    source = tmp_path / "protocol"
+    source.mkdir()
+    root = tmp_path / "volume"
+    root.mkdir()
+    records = protocol_pilot_records()
+    info = shared_data._protocol_write(source, records, {})
+    receipts = {
+        record["sample_id"]: {
+            "sha256": record["audio_sha256"],
+            "sample_rate_hz": 16000,
+            "duration_seconds": 3.0,
+        }
+        for record in records
+    }
+    monkeypatch.setattr(shared_data, "_known_audio", lambda *_: receipts)
+    monkeypatch.setattr(shared_data, "_pilot_materialize", lambda *_: 0)
+
+    def commit():
+        for name in ("dataset_manifest.jsonl", "dataset_info.json"):
+            assert (root / name).read_bytes() == (source / name).read_bytes()
+
+    result = shared_data.prepare_pilot(
+        None, source_snapshot(), root, commit, replicate=True, protocol_root=source
+    )
+    assert result["status"] == "VERIFIED"
+    assert result["manifest_sha256"] == info["manifest_sha256"]
+
+
 @pytest.mark.parametrize("cached_before_selection", [False, True])
 def test_pilot_reselects_audio_duplicated_in_full_test(
     tmp_path, monkeypatch, cached_before_selection
@@ -809,7 +882,7 @@ def test_pilot_reselects_audio_duplicated_in_full_test(
     }
     if cached_before_selection:
         known[duplicate["sample_id"]] = duplicate_receipt
-    monkeypatch.setattr(shared_data, "_known_audio", lambda root: dict(known))
+    monkeypatch.setattr(shared_data, "_known_audio", lambda root, invalid: dict(known))
 
     exclusions = []
 
@@ -881,6 +954,11 @@ def test_smoke_exports_balanced_manifest_and_resumes_from_receipts(
     assert result["source_manifest_sha256"] == input_info["manifest_sha256"]
     assert result["pilot_status"] == "PROVISIONAL"
     assert result["model_inference"] == "NOT_TESTED"
+    verified_rows, _ = read_protocol(tmp_path / "smoke")
+    assert len(verified_rows) == 8
+    assert all(
+        row["sample_rate_hz"] == 8000 and row["duration_seconds"] == 2 for row in verified_rows
+    )
 
     def forbid_download(*args):
         pytest.fail("Resume should use the verified WAV receipts")
@@ -889,3 +967,83 @@ def test_smoke_exports_balanced_manifest_and_resumes_from_receipts(
     resumed = shared_data.smoke(None, metadata, tmp_path)
     assert resumed["download_bytes"] == resumed["resume_download_bytes"] == 0
     assert resumed["manifest_sha256"] == result["manifest_sha256"]
+
+
+def test_pilot_materializer_rejects_silence_and_records_waveform_details(tmp_path, mocked_build):
+    metadata, decoded = mocked_build
+    shard = metadata["files"][0]
+    records = [protocol_record(0, "train", "train"), protocol_record(1, "train", "train", "spoof")]
+    for record in records:
+        record.update(
+            source_shard=shard["path"],
+            source_sha256=shard["lfs"]["sha256"],
+            source_bytes=shard["size"],
+            audio_sha256=None,
+            status="PROVISIONAL",
+        )
+    decoded[0]["audio"]["array"] = [0.0] * 16000
+    decoded[1]["audio"]["sampling_rate"] = 16000
+    decoded[1]["audio"]["array"] = [0.03] * 40000
+    known, rejected = {}, {}
+
+    shared_data._pilot_materialize(None, metadata, tmp_path, records, known, rejected, lambda: None)
+
+    assert rejected == {records[0]["source_file"]: "silent_or_too_quiet"}
+    assert records[0]["sample_id"] not in known
+    assert not (tmp_path / records[0]["path"]).exists()
+    trusted = known[records[1]["sample_id"]]
+    assert trusted["sample_rate_hz"] == 16000 and trusted["duration_seconds"] == 2.5
+    assert (
+        trusted["sha256"]
+        == hashlib.sha256((tmp_path / records[1]["path"]).read_bytes()).hexdigest()
+    )
+
+
+def test_owner_upgrades_legacy_manifest_with_verified_cache_without_download(
+    tmp_path, monkeypatch, mocked_build
+):
+    metadata, _ = mocked_build
+    shard = metadata["files"][0]
+    records = [protocol_record(0, "train", "train"), protocol_record(1, "train", "train", "spoof")]
+    waveforms = [cached_wav(0), cached_wav(rate=16000, frames=48000)]
+    receipts = {}
+    for record, wav in zip(records, waveforms, strict=True):
+        record.update(
+            source_shard=shard["path"],
+            source_sha256=shard["lfs"]["sha256"],
+            source_bytes=shard["size"],
+            audio_sha256=hashlib.sha256(wav).hexdigest(),
+        )
+        audio = tmp_path / record["path"]
+        audio.parent.mkdir(exist_ok=True)
+        audio.write_bytes(wav)
+        receipt = cache_receipt(record)
+        del receipt["sample_rate_hz"], receipt["duration_seconds"]
+        receipts[record["sample_id"]] = receipt
+    (tmp_path / "pilot-audio-receipts.json").write_text(json.dumps(receipts), encoding="utf-8")
+    first = shared_data._protocol_write(tmp_path, records, {})
+
+    def forbid_download(*args):
+        pytest.fail("Prior snapshot audio should be reused or excluded without a download")
+
+    def select_remaining(rows, excluded_files):
+        assert excluded_files == {records[0]["source_file"]}
+        return [
+            {**row, "pilot_partition": "train" if row["file"] not in excluded_files else None}
+            for row in rows
+        ], {}
+
+    monkeypatch.setattr(vsasv, "download_file", forbid_download)
+    monkeypatch.setattr(shared_plan, "select_pilot", select_remaining)
+    upgraded = shared_data.prepare_pilot(None, metadata, tmp_path)
+    rows, _ = shared_data._read_protocol(tmp_path)
+
+    assert [row["sample_id"] for row in rows] == [record["sample_id"] for record in records]
+    assert upgraded["download_bytes_this_run"] == 0 and upgraded["rejected_samples"] == 1
+    assert upgraded["manifest_sha256"] != first["manifest_sha256"]
+    assert rows[0]["status"] == "PROVISIONAL" and rows[0]["sample_rate_hz"] is None
+    assert rows[0]["pilot_partition"] is None and rows[0]["duration_seconds"] is None
+    assert rows[1]["status"] == "VERIFIED" and rows[1]["sample_rate_hz"] == 16000
+    assert (
+        rows[1]["duration_seconds"] == 3 and rows[1]["audio_sha256"] == records[1]["audio_sha256"]
+    )

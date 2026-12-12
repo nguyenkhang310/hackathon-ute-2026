@@ -46,10 +46,10 @@ if protocol_directory:
     timeout=14400,
     max_containers=1,
 )
-def prepare(mode: str = "inspect", target: int = 5000) -> dict:
+def prepare(mode: str = "inspect", target: int = 5000, manifest_sha: str = "") -> dict:
     # HTTP exception strings can contain signed redirect URLs. Return only safe types.
     try:
-        return run(mode, target)
+        return run(mode, target, manifest_sha)
     except Exception as exc:
         return {
             "status": "FAILED",
@@ -59,7 +59,7 @@ def prepare(mode: str = "inspect", target: int = 5000) -> dict:
         }
 
 
-def run(mode: str, target: int) -> dict:
+def run(mode: str, target: int, manifest_sha: str = "") -> dict:
     import json
     from pathlib import Path
 
@@ -67,24 +67,49 @@ def run(mode: str, target: int) -> dict:
 
     from app.modules.voice_scam.benchmarking.vsasv import credential, snapshot
 
-    modes = ("inspect", "survey", "build", "pack", "protocol", "pilot", "replicate", "smoke")
+    modes = {
+        "inspect",
+        "survey",
+        "build",
+        "pack",
+        "protocol",
+        "pilot",
+        "replicate",
+        "smoke",
+        "verify",
+    }
     if mode not in modes:
         raise ValueError("Unknown preparation mode")
     volume.reload()
+    root = Path("/data/vsasv-shared-v1")
+    if mode == "verify":
+        from app.modules.voice_scam.benchmarking.training import AudioDataset, load_cohort
+
+        if target not in (8, 8000):
+            raise ValueError("Verify target must be 8 or 8000")
+        if target == 8:
+            root /= "smoke"
+        entries = load_cohort(root, manifest_sha, smoke=target == 8)
+        if len(entries) != target:
+            raise ValueError("Manifest sample count differs from verify target")
+        for split in ("train", "validation", "calibration", "test"):
+            dataset = AudioDataset(root, entries, split)
+            for index in range(len(dataset)):
+                dataset[index]
+        return {"status": "VERIFIED", "samples": len(entries), "manifest_sha256": manifest_sha}
     token = credential()
     if not token:
-        return {"status": "AUTH_REQUIRED", "secret": "huggingface-secret"}
+        return {"status": "AUTH_REQUIRED", "secret_env": "VSASV_HF_SECRET"}
     if mode == "pack":
         from app.modules.voice_scam.benchmarking.shared_data import pack
 
-        return pack(Path("/data/vsasv-shared-v1"), target, volume.commit)
+        return pack(root, target, volume.commit)
     with httpx.Client(
         headers={"Authorization": f"Bearer {token}"}, timeout=60, follow_redirects=True
     ) as client:
         metadata, payload = snapshot(client)
         if payload is None:
             return metadata
-        root = Path("/data/vsasv-shared-v1")
         root.mkdir(parents=True, exist_ok=True)
         if mode == "smoke":
             from app.modules.voice_scam.benchmarking.shared_data import smoke
@@ -97,8 +122,14 @@ def run(mode: str, target: int) -> dict:
         if mode in ("pilot", "replicate"):
             from app.modules.voice_scam.benchmarking.shared_data import prepare_pilot
 
+            external = Path("/protocol")
             return prepare_pilot(
-                client, metadata, root, volume.commit, replicate=mode == "replicate"
+                client,
+                metadata,
+                root,
+                volume.commit,
+                replicate=mode == "replicate",
+                protocol_root=external if external.is_dir() else None,
             )
         (root / "snapshot.json").write_text(json.dumps(metadata, indent=2))
         card = client.get(
@@ -124,7 +155,7 @@ def run(mode: str, target: int) -> dict:
 
 
 @app.local_entrypoint()
-def main(mode: str = "inspect", target: int = 5000):
+def main(mode: str = "inspect", target: int = 5000, manifest_sha: str = ""):
     import hashlib
     import json
     from pathlib import Path
@@ -141,7 +172,7 @@ def main(mode: str = "inspect", target: int = 5000):
     }
     record_path = destination / f"run-{mode}-{target}.json"
     record_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
-    result = prepare.remote(mode, target)
+    result = prepare.remote(mode, target, manifest_sha)
     record.update(state=result.get("status", "UNKNOWN"), result=result)
     record_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))

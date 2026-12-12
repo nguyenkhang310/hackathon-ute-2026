@@ -3,8 +3,10 @@
 import hashlib
 import io
 import json
+import shutil
 import time
 from collections import Counter
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
@@ -12,6 +14,7 @@ from typing import Any
 import httpx
 
 from .import_vsasv import PILOT_SHARDS, VERIFIED_REVISION
+from .manifest import read_float_wav
 from .vsasv import REPO
 
 
@@ -515,6 +518,18 @@ def file_hash(path: Path) -> str:
 
 
 PROTOCOL = "shipcode-vsasv-v2"
+PILOT_AUDIO_FIELDS = ("sample_rate_hz", "duration_seconds")
+
+
+def _silent(samples: Sequence[float]) -> bool:
+    # Same RMS boundary as the runtime, at the source sampling rate.
+    energy_floor = len(samples) * 0.001**2
+    try:
+        import numpy as np
+    except ImportError:
+        return sum(sample * sample for sample in samples) < energy_floor
+    values = np.asarray(samples)
+    return bool(np.einsum("i,i->", values, values, dtype=np.float64) < energy_floor)
 
 
 def _protocol_write(root: Path, records: list[dict], info: dict) -> dict:
@@ -608,7 +623,7 @@ def _protocol_write(root: Path, records: list[dict], info: dict) -> dict:
     return result
 
 
-def _known_audio(root: Path) -> dict[str, dict]:
+def _known_audio(root: Path, invalid: dict[str, str] | None = None) -> dict[str, dict]:
     """Read committed receipts from earlier exports, without rewriting any cache."""
     known: dict[str, dict] = {}
     for folder in sorted(root.glob("progress-*")):
@@ -621,7 +636,11 @@ def _known_audio(root: Path) -> dict[str, dict]:
     if receipt.exists():
         known.update(json.loads(receipt.read_text()))
 
-    def verify(item):
+    resolved_root = root.resolve()
+
+    def verify(
+        item: tuple[str, dict[str, Any]],
+    ) -> tuple[str, dict[str, Any] | None, str | None] | None:
         identity, entry = item
         if (
             len(identity) != 24
@@ -630,18 +649,41 @@ def _known_audio(root: Path) -> dict[str, dict]:
         ):
             raise ValueError("Invalid cached audio path/ID")
         path = root / entry["path"]
-        if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+        if path.is_symlink() or not path.resolve().is_relative_to(resolved_root):
             raise ValueError("Cached audio symlink forbidden")
         if path.is_file():
-            if file_hash(path) != entry["sha256"]:
+            with path.open("rb") as stream:
+                wav = stream.read(10 * 1024**2 + 1)
+            if len(wav) > 10 * 1024**2:
+                return identity, None, "audio_exceeds_10MiB"
+            if hashlib.sha256(wav).hexdigest() != entry["sha256"]:
                 raise ValueError("Cached audio checksum mismatch")
-            return identity, entry
+            try:
+                samples, rate = read_float_wav(wav)
+            except ValueError:
+                return identity, None, "invalid_cached_audio"
+            if _silent(samples):
+                return identity, None, "silent_or_too_quiet"
+            return (
+                identity,
+                {**entry, "sample_rate_hz": rate, "duration_seconds": len(samples) / rate},
+                None,
+            )
         return None
 
     # Volume latency dominates thousands of small files; bounded parallel verification
     # retains content checks without serial network round trips for every WAV.
     with ThreadPoolExecutor(max_workers=8) as pool:
-        return dict(item for item in pool.map(verify, known.items()) if item is not None)
+        checked = {}
+        for result in pool.map(verify, known.items()):
+            if result is None:
+                continue
+            identity, entry, error = result
+            if entry is not None:
+                checked[identity] = entry
+            elif invalid is not None and error is not None:
+                invalid[identity] = error
+        return checked
 
 
 def make_protocol(client, metadata: dict, root: Path, commit=lambda: None) -> dict:
@@ -698,6 +740,8 @@ def make_protocol(client, metadata: dict, root: Path, commit=lambda: None) -> di
                 "pilot_partition": row["pilot_partition"],
                 "path": f"audio/{identity}.wav",
                 "audio_sha256": digest,
+                "sample_rate_hz": None,
+                "duration_seconds": None,
                 "status": "VERIFIED" if digest else "PROVISIONAL",
                 "origin_scope": "speaker_proxy",
             }
@@ -711,14 +755,19 @@ def make_protocol(client, metadata: dict, root: Path, commit=lambda: None) -> di
 def _read_protocol(root: Path, source: Path | None = None) -> tuple[list[dict], dict]:
     location = source or root
     manifest = location / "dataset_manifest.jsonl"
-    info = json.loads((location / "dataset_info.json").read_text())
+    info_path = location / "dataset_info.json"
+    if manifest.stat().st_size > 128 * 1024**2 or info_path.stat().st_size > 2 * 1024**2:
+        raise ValueError("Protocol exceeds size cap")
+    info = json.loads(info_path.read_text(encoding="utf-8"))
     if file_hash(manifest) != info["manifest_sha256"]:
         raise ValueError("Protocol manifest/info mismatch")
     if info["dataset_revision"] != VERIFIED_REVISION or info["protocol_version"] != PROTOCOL:
         raise ValueError("Protocol revision mismatch")
-    if manifest.stat().st_size > 128 * 1024**2:
-        raise ValueError("Protocol exceeds size cap")
-    records = [json.loads(line) for line in manifest.read_text().splitlines() if line.strip()]
+    records = [
+        json.loads(line)
+        for line in manifest.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
     return records, info
 
 
@@ -735,7 +784,7 @@ def _pilot_materialize(client, metadata, root, records, known, rejected, commit)
     members = {x["path"]: x for x in metadata["files"]}
     groups: dict[str, list[dict]] = {}
     for record in records:
-        if not record["pilot_partition"]:
+        if not record["pilot_partition"] or record["source_file"] in rejected:
             continue
         source = members.get(record["source_shard"])
         expected_id = hashlib.sha256(
@@ -753,17 +802,17 @@ def _pilot_materialize(client, metadata, root, records, known, rejected, commit)
         ):
             raise ValueError("Protocol source identity mismatch")
         cached = known.get(expected_id)
-        if cached and (root / cached["path"]).is_file():
-            digest = file_hash(root / cached["path"])
-            if digest != cached["sha256"] or (
-                record["audio_sha256"] and record["audio_sha256"] != digest
-            ):
+        if cached:
+            if record["audio_sha256"] and record["audio_sha256"] != cached["sha256"]:
                 raise ValueError("Cached protocol audio checksum mismatch")
         else:
             groups.setdefault(record["source_shard"], []).append(record)
     cache = root / "pilot-temporary-shard"
     cache.mkdir(exist_ok=True)
-    (root / "audio").mkdir(exist_ok=True)
+    audio_dir = root / "audio"
+    audio_dir.mkdir(exist_ok=True)
+    if audio_dir.is_symlink() or not audio_dir.resolve().is_relative_to(root.resolve()):
+        raise ValueError("Pilot audio directory escapes its root")
     downloaded = 0
     for shard, wanted in sorted(groups.items()):
         source = members[shard]
@@ -808,6 +857,9 @@ def _pilot_materialize(client, metadata, root, records, known, rejected, commit)
             if not 2 <= len(samples) / rate <= 15:
                 rejected[record["source_file"]] = "outside_2_to_15_seconds"
                 continue
+            if _silent(samples):
+                rejected[record["source_file"]] = "silent_or_too_quiet"
+                continue
             data = float_wav(samples, rate)
             if len(data) > 10 * 1024**2:
                 rejected[record["source_file"]] = "audio_exceeds_10MiB"
@@ -816,6 +868,8 @@ def _pilot_materialize(client, metadata, root, records, known, rejected, commit)
             if record["audio_sha256"] and digest != record["audio_sha256"]:
                 raise ValueError("Recreated audio differs from canonical checksum")
             path = root / record["path"]
+            if path.is_symlink():
+                raise ValueError("Pilot audio symlink forbidden")
             if path.exists():
                 if file_hash(path) != digest:
                     raise ValueError("Existing audio differs from source")
@@ -829,6 +883,8 @@ def _pilot_materialize(client, metadata, root, records, known, rejected, commit)
                 "sha256": digest,
                 "revision": VERIFIED_REVISION,
                 "dataset": REPO,
+                "sample_rate_hz": rate,
+                "duration_seconds": len(samples) / rate,
             }
         del parquet
         gc.collect()
@@ -852,27 +908,37 @@ def _pilot_materialize(client, metadata, root, records, known, rejected, commit)
     return downloaded
 
 
-def prepare_pilot(client, metadata, root: Path, commit=lambda: None, *, replicate=False) -> dict:
+def prepare_pilot(
+    client, metadata, root: Path, commit=lambda: None, *, replicate=False, protocol_root=None
+) -> dict:
     """Owner fills pilot from frozen full candidates; members reproduce exact locked rows."""
     from .shared_plan import select_pilot
 
     if metadata["revision"] != VERIFIED_REVISION or metadata["dataset"] != REPO:
         raise ValueError("Source revision needs review")
-    external = Path("/protocol")
-    records, info = _read_protocol(root, external if external.is_dir() else None)
+    protocol = protocol_root or root
+    records, info = _read_protocol(root, protocol)
     if replicate and info.get("pilot_status") != "VERIFIED":
         raise ValueError("Replication requires canonical VERIFIED pilot, not candidates")
     if replicate:
         from .score_manifest import load_shared_manifest
 
-        entries, _ = load_shared_manifest(
-            (external if external.is_dir() else root) / "dataset_manifest.jsonl"
-        )
+        entries, _ = load_shared_manifest(protocol / "dataset_manifest.jsonl")
         if len(entries) != info["pilot_samples"]:
             raise ValueError("Canonical pilot count mismatch")
-    known = _known_audio(root)
+    invalid_cache: dict[str, str] = {}
+    known = _known_audio(root, invalid_cache)
     rejection_path = root / "pilot-rejections.json"
-    rejected = json.loads(rejection_path.read_text()) if rejection_path.exists() else {}
+    rejected = (
+        json.loads(rejection_path.read_text()) if not replicate and rejection_path.exists() else {}
+    )
+    rejected.update(
+        {
+            r["source_file"]: invalid_cache[r["sample_id"]]
+            for r in records
+            if r["sample_id"] in invalid_cache
+        }
+    )
     downloaded = 0
     started = time.monotonic()
     # Bounded fill attempts; quotas may remain PROVISIONAL, never draw from final test.
@@ -917,14 +983,23 @@ def prepare_pilot(client, metadata, root: Path, commit=lambda: None, *, replicat
         for record in records:
             cached = known.get(record["sample_id"])
             if cached and record["pilot_partition"] and record["source_file"] not in rejected:
-                record.update(audio_sha256=cached["sha256"], status="VERIFIED")
+                details = {field: cached[field] for field in PILOT_AUDIO_FIELDS}
+                if any(record.get(field) not in (None, value) for field, value in details.items()):
+                    raise ValueError("Protocol audio metadata differs from verified WAV")
+                record.update(audio_sha256=cached["sha256"], status="VERIFIED", **details)
             elif not replicate:
-                record.update(audio_sha256=None, status="PROVISIONAL")
+                record.update(
+                    audio_sha256=None,
+                    sample_rate_hz=None,
+                    duration_seconds=None,
+                    status="PROVISIONAL",
+                )
         if replicate:
             missing = [
                 r["sample_id"]
                 for r in records
-                if r["pilot_partition"] and r["sample_id"] not in known
+                if r["pilot_partition"]
+                and (r["sample_id"] not in known or r["source_file"] in rejected)
             ]
             result = {
                 "status": "VERIFIED" if not missing else "PARTIAL",
@@ -933,6 +1008,12 @@ def prepare_pilot(client, metadata, root: Path, commit=lambda: None, *, replicat
                 "download_bytes_this_run": downloaded,
                 "seconds_this_run": time.monotonic() - started,
             }
+            if not missing and protocol != root:
+                for name in ("dataset_manifest.jsonl", "dataset_info.json"):
+                    destination = root / name
+                    temporary = destination.with_suffix(destination.suffix + ".tmp")
+                    shutil.copyfile(protocol / name, temporary)
+                    temporary.replace(destination)
             atomic_json(root / "replication_report.json", result)
             commit()
             return result
@@ -943,6 +1024,11 @@ def prepare_pilot(client, metadata, root: Path, commit=lambda: None, *, replicat
         seconds_this_run=time.monotonic() - started,
         rejected_samples=len(rejected),
     )
+    # At the refill limit retain the frozen rows, but remove any unverified pilot membership.
+    for record in records:
+        if record["pilot_partition"] and record["status"] != "VERIFIED":
+            record["pilot_partition"] = None
+    atomic_json(rejection_path, rejected)
     result = _protocol_write(root, records, info)
     commit()
     return result
@@ -971,13 +1057,24 @@ def smoke(client, metadata, root: Path, commit=lambda: None) -> dict:
         raise ValueError("Smoke requires both labels in all pilot partitions")
     destination = root / "smoke"
     destination.mkdir(exist_ok=True)
-    known = _known_audio(destination)
-    rejected: dict[str, str] = {}
+    invalid_cache: dict[str, str] = {}
+    known = _known_audio(destination, invalid_cache)
+    rejected = {
+        r["source_file"]: invalid_cache[r["sample_id"]]
+        for r in chosen
+        if r["sample_id"] in invalid_cache
+    }
     downloaded = _pilot_materialize(client, metadata, destination, chosen, known, rejected, commit)
     if rejected or any(r["sample_id"] not in known for r in chosen):
         raise ValueError("Smoke selected source clip failed audio validation")
     for record in chosen:
-        record.update(audio_sha256=known[record["sample_id"]]["sha256"], status="VERIFIED")
+        cached = known[record["sample_id"]]
+        record.update(
+            audio_sha256=cached["sha256"],
+            status="VERIFIED",
+            sample_rate_hz=cached["sample_rate_hz"],
+            duration_seconds=cached["duration_seconds"],
+        )
     report = _protocol_write(destination, chosen, {"purpose": "SMOKE_ONLY"})
     entries, digest = load_shared_manifest(destination / "dataset_manifest.jsonl")
     resumed_bytes = _pilot_materialize(
