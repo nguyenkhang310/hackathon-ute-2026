@@ -101,6 +101,16 @@ Thêm mới:
 - **Phát hiện hạn mức (cho Nghĩa, O-02, và cả nhóm):** free tier `gemini-3-flash-preview` = **20 request/ngày/project/model**, `gemini-3.8-flash-tts` = **10/ngày**; cả 4 key của Trung Khang đều hết sau ~1 giờ dev, reset khoảng 15:00 giờ VN. Mỗi case tối đa 3 lời gọi AI, nên mỗi project chỉ đủ ~6 lần phân tích thật/ngày. Cần: dùng mock khi dev, để dành hạn mức cho demo, cân nhắc model khác (hạn mức tính theo model) hoặc bật billing nếu team đồng ý.
 - **Fixture audio:** TTS có lúc đọc cả câu hướng dẫn giọng vào audio; VS08 còn lỗi này (ghi trong `cases.json`). Sẽ tạo lại và xác minh bằng ASR khi hạn mức reset.
 
+## Cần chốt với Long — `coverage_complete` của Voice (ảnh hưởng SAFE)
+
+Góp ý từ review tài liệu (PR #3), đúng theo D-06: "rule-only fallback thiếu bước cần thiết là coverage incomplete".
+
+- **Hiện tại:** `expected_risk` trong `fixtures/cases.json` và số đo của `evaluate.py` là của **riêng lớp rule**, không phải kết luận cuối của sản phẩm. Ví dụ VS06 (xin tiền né từ khóa) ra SAFE ở lớp rule.
+- **Đề xuất của TK:** pipeline bắt buộc của Voice = `speech_presence` → ASR → rule → **bước model**. Module chỉ đặt `coverage_complete=true` khi cả bốn bước xong và `parse_model_output(...).complete` là true.
+  - Model lỗi, hết hạn mức hoặc output bị loại → `coverage_complete=false`, `analysis_mode=RULES_ONLY`, status PARTIAL. Rule vẫn có thể nâng lên SUSPICIOUS/DANGEROUS, nhưng **không bao giờ SAFE**.
+  - Hệ quả: khi hết hạn mức AI, cuộc gọi bình thường hiển thị UNKNOWN/NEED_REVIEW thay vì "Chưa thấy dấu hiệu". Chấp nhận được, vì báo nhầm SAFE cho một cuộc gọi lừa đảo nguy hiểm hơn.
+- **Cần Long xác nhận** trong L-02 (fusion) trước khi TK viết `analyze()`. Sau khi chốt, TK sẽ đổi tên trường trong `cases.json` thành `expected_rule_risk` cho khỏi hiểu nhầm.
+
 ## Câu hỏi phản biện (theo code thật)
 
 1. **"Hệ thống có phát hiện giọng deepfake không?"** Không. Module phân tích *nội dung* lời thoại sau ASR và hướng dẫn xác minh qua kênh khác. Không có model xác thực giọng (O-07).
