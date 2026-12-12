@@ -79,6 +79,10 @@ export function Panel({ children, style }: PropsWithChildren<{ style?: StyleProp
   const { colors } = useApp();
   return <View style={[{ backgroundColor: colors.surface, gap: 16 }, style]}>{children}</View>;
 }
+export function Group({ children }: PropsWithChildren) {
+  const { colors } = useApp();
+  return <View style={{ backgroundColor: colors.grouped, borderRadius: 22, borderCurve: 'continuous', padding: 18, gap: 16 }}>{children}</View>;
+}
 export function Row({ title, subtitle, icon, onPress, color, trailing, last = false, disabled = false, testID }: {
   title: string; subtitle?: string; icon?: IconName; onPress?: () => void; color?: string; trailing?: ReactNode; last?: boolean; disabled?: boolean; testID?: string;
 }) {

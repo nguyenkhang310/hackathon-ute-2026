@@ -7,9 +7,10 @@ import { Glass, Label } from './ui';
 import { Icon, type IconName } from './icon';
 
 const items: Record<string, { id: string; title: string; icon: IconName }> = {
-  '(home)': { id: 'home', title: 'Kiểm tra', icon: 'scan' },
+  '(home)': { id: 'home', title: 'Tổng quan', icon: 'home' },
+  '(scan)': { id: 'scan', title: 'Kiểm tra', icon: 'scan' },
   '(history)': { id: 'history', title: 'Lịch sử', icon: 'clock' },
-  '(guide)': { id: 'guide', title: 'Cẩm nang', icon: 'guide' },
+  '(library)': { id: 'library', title: 'Thư viện', icon: 'grid' },
 };
 export function WebDock({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors, haptic } = useApp();
@@ -25,6 +26,8 @@ export function WebDock({ state, emitter, navigateToTab }: BottomTabBarProps) {
             if (event.defaultPrevented) return;
             if (!active) { haptic(); navigateToTab(route.key); }
             else if (item.id === 'home') router.dismissTo('/');
+            else if (item.id === 'scan') router.dismissTo('/scan');
+            else if (item.id === 'library') router.dismissTo('/library');
           }}
           style={({ pressed }) => ({ flex: 1, minHeight: 62, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 34,
             backgroundColor: active ? colors.raised : 'transparent', opacity: pressed ? 0.5 : 1 })}>

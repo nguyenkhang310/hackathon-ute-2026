@@ -41,9 +41,12 @@ def test_login_shell_is_not_a_posting() -> None:
         )
 
 
-@pytest.mark.parametrize("redirect", [False, True])
-def test_pinned_fetch_honors_byte_cap_and_revalidates_redirect(
-    monkeypatch: pytest.MonkeyPatch, redirect: bool
+@pytest.mark.parametrize(
+    ("upstream_status", "failure"),
+    [(200, "SOURCE_TOO_LARGE"), (302, "SOURCE_URL_REJECTED"), (403, "SOURCE_ACCESS_DENIED")],
+)
+def test_pinned_fetch_reports_transport_failures(
+    monkeypatch: pytest.MonkeyPatch, upstream_status: int, failure: str
 ) -> None:
     real_client = httpx.AsyncClient
     requests: list[httpx.Request] = []
@@ -57,8 +60,10 @@ def test_pinned_fetch_honors_byte_cap_and_revalidates_redirect(
         assert request.url.host == "93.184.216.34"
         assert request.headers["host"] == request.extensions["sni_hostname"] == "jobs.example.org"
         assert not {"cookie", "authorization"} & set(request.headers)
-        if redirect:
+        if upstream_status == 302:
             return httpx.Response(302, headers={"Location": "https://127.0.0.1/"})
+        if upstream_status == 403:
+            return httpx.Response(403)
         return httpx.Response(200, headers={"Content-Type": "text/html"}, stream=ResponseStream())
 
     def client(**kwargs: object) -> httpx.AsyncClient:
@@ -68,9 +73,7 @@ def test_pinned_fetch_honors_byte_cap_and_revalidates_redirect(
     monkeypatch.setattr(posting_page, "_public_ipv4", resolve)
     monkeypatch.setattr(posting_page.httpx, "AsyncClient", client)
     monkeypatch.setattr(posting_page, "MAX_HTML", len(HTML))
-    with pytest.raises(
-        SourceFailure, match="SOURCE_URL_REJECTED" if redirect else "SOURCE_TOO_LARGE"
-    ):
+    with pytest.raises(SourceFailure, match=failure):
         asyncio.run(posting_page.read_posting(URL, 8))
     assert len(requests) == 1
 

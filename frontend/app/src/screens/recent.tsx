@@ -45,7 +45,7 @@ export default function Recent() {
         >
           <Button
             title={saveHistory ? 'Kiểm tra nội dung' : 'Mở cài đặt'}
-            onPress={() => saveHistory ? router.navigate('/') : router.push('/settings')}
+            onPress={() => saveHistory ? router.navigate('/scan') : router.push('/settings')}
           />
         </Empty>
       ) : (

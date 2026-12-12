@@ -13,7 +13,7 @@ export default function Guide() {
   const [query, setQuery] = useState('');
   const articles = searchArticles(query);
   return <Screen testID="guide-screen">
-    <ModuleHeader title="Cẩm nang" />
+    <ModuleHeader title="Cẩm nang" backTo="/library" />
     <View style={{ minHeight: 48, borderRadius: radius.medium, backgroundColor: colors.raised,
       flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10 }}>
       <Icon name="search" size={20} color={colors.faint} />

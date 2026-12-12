@@ -2,7 +2,17 @@
 
 Owner: Nguyên Khang. Phạm vi commit: `frontend/app/`. Source backend/web và thay đổi đồng đội được giữ nguyên. Yêu cầu giao app trong phiên này là quyền triển khai mới, thay cho mô tả giữ chỗ native trước đó.
 
-## Bố cục Kiểm tra, Lịch sử, Cẩm nang
+## Khôi phục giao diện cũ và ổn định form nhập liệu
+
+- Giữ logo ShipCODE, SF Symbols đơn sắc, Liquid Glass và các khối bo góc 22 pt của bản trước. Trang Tổng quan trở lại với lưới kiểm tra nhanh, thống kê phiên và kết quả gần đây. Thanh dưới có Tổng quan, Kiểm tra, Lịch sử, Thư viện; Cẩm nang nằm trong Thư viện. Không khôi phục dữ liệu mẫu hoặc các phần bản xem trước.
+- `screens/overview.tsx`, `scan.tsx`, `library.tsx` sắp xếp nội dung; `components/ui.tsx` dùng lại Group của thiết kế cũ. Các form chuyển vào stack Kiểm tra có anchor `/scan`, Cẩm nang có anchor `/library`. Nút quay lại, tab và các deep link tiếp tục hoạt động.
+- `screens/check.tsx` giữ khung nhập nhiều dòng 176 pt, cuộn trong ô và điều chỉnh chiều cao theo cỡ chữ hệ thống. Bộ đếm luôn chiếm chỗ. Tắt large title ở form và đặt `Stack.Screen` ngoài chu kỳ render từng ký tự. Giữ một cơ chế keyboard inset native trên iOS, không thêm handler cuộn theo focus hoặc animation bàn phím. Bản nháp, validation, consent, hủy và xử lý lỗi API giữ nguyên.
+- Typecheck, lint, **25 unit test** và export iOS/Android/web thành công. Chrome có **105 kiểm tra giao diện**, **22 kiểm tra trạng thái** và **6 kiểm tra luồng PASS**, 0 runtime errors. Ma trận 11 màn ở sáu độ rộng 320–1024 px và bốn tab. Chín ca mới kiểm ba ô Tin nhắn/Tuyển dụng/Liên kết ở 320/390/430 px, nhập dài, focus/blur lặp, di chuyển con trỏ và xóa hết; chiều cao và khoảng cách đến nút gửi ổn định, văn bản nhiều dòng cuộn trong ô.
+- Đã xem ảnh Tổng quan sáng/tối, form Tin nhắn và Thư viện trên Chrome. Bàn phím, caret và khoảng cách khi mở bàn phím trên **iPhone chưa được agent kiểm chứng trực tiếp**; người dùng đã chọn tự kiểm tra Expo Go. Không xem ảnh Chrome hoặc export là bằng chứng native.
+
+Điểm cần nắm khi bàn giao: ô nhập dài cuộn ở đâu? Trong editor, nên các nút phía dưới giữ nguyên vị trí trong bố cục. Vì sao dùng header gọn? Để thao tác focus không đồng thời làm tiêu đề lớn co lại. Kiểm thử Chrome chứng minh gì? Các khung và điều hướng web ổn định; thao tác bàn phím iOS vẫn cần kiểm tra trên thiết bị.
+
+## Bố cục Kiểm tra, Lịch sử, Cẩm nang — đợt trước, đã thay thế
 
 - Trang đầu mở thẳng một nhóm bốn loại kiểm tra. Bốn form mở trong stack Kiểm tra. Nút Cài đặt cạnh logo và lối vào bài xử lý chuyển tiền đều hoạt động từ trang đầu.
 - Các trang mô phỏng, thống kê mẫu và tệp ví dụ đã được gỡ khỏi app. Lịch sử dùng response của phiên. Bộ lọc và thao tác xóa mở khi người dùng cần. Màn kết quả đưa hướng xử lý lên ngay sau nhãn nguy cơ và giữ mode/trạng thái từ API.
