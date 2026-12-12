@@ -142,7 +142,9 @@ async def _analyze(prepared: PreparedInput, context: AnalysisContext) -> dict[st
                     context=context,
                     prepared=prepared,
                 )
-            job = job_response(report, context, phishing_checked=has_urls).model_dump()
+            job = job_response(
+                report, context, prepared.text, phishing_checked=has_urls
+            ).model_dump()
         except Exception:
             # One missing module must not discard the other detectors' evidence.
             job = {

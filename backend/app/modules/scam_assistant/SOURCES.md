@@ -1,22 +1,34 @@
-# Nguồn và cách tái sử dụng — NK-02
+# Nguồn và quyết định tái sử dụng — Scam Assistant
 
-Đối chiếu ngày 2026-12-12. Các link không được gọi trong detector và không biến thành bằng chứng reputation cho tin nhắn người dùng.
+Kiểm tra 12/12/2026. Nguồn quy tắc hiện hành là `knowledge.json`, phiên bản `sa-knowledge-2026.12.12.1`. Tám tài liệu dưới đây là cơ sở biên soạn giải thích theo từng hành vi; không phải blacklist hoặc kết quả tra cứu một cá nhân/tài khoản. Không sao chép nguyên tài liệu vào repo.
 
-| Nguồn | Áp dụng vào code | Giới hạn |
+| Nguồn | Đơn vị / vị trí | Quy tắc liên quan |
 | --- | --- | --- |
-| [Google Gemini — structured outputs](https://aistudio.google.com/docs/structured-output) | JSON schema nhỏ, runtime validation, enum code/confidence, không cho model đặt hard/risk | JSON đúng cấu trúc không đảm bảo ý nghĩa đúng. Length/uniqueItems vẫn cần kiểm tra phía Python. Đã gọi SDK thật trong diagnostic; kết quả/giới hạn ở LIVE_TESTS.md, chưa phải tích hợp provider production. |
-| [Google Gemini — image understanding](https://aistudio.google.com/docs/image-understanding) | Adapter vision cho PNG/JPEG qua provider chung, xử lý unreadable/partial | Đã thử vision thật trên ba ảnh synthetic, có đối chiếu text hai ảnh rõ; không suy ra độ chính xác tổng quát. Xem LIVE_TESTS.md để phân biệt lỗi dịch vụ và mock. |
-| [Google python-genai](https://github.com/googleapis/python-genai) | Giữ SDK client/config ở provider chung do Nghĩa phụ trách | Module không cài SDK/khởi tạo client/model/key riêng. |
-| [Scam-Shield-AI](https://github.com/Nexsoium-labs/Scam-Shield-AI) — Apache-2.0 tại lúc xem | Tham khảo cách tách rule và AI, kiểm tra quote thật, lời khuyên từ catalog, giữ rule khi AI lỗi | Code Python trong NK-02 tự viết; không vendor/copy implementation TypeScript, UI, score registry, dataset hoặc model. Chưa audit hay chứng nhận repo tham khảo. |
-| [Bộ Công an — cảnh báo 25 kịch bản lừa đảo](https://bocongan.gov.vn/bai-viet/nang-cao-canh-giac-truoc-25-kich-ban-lua-dao-tren-khong-gian-mang-nam-2026-1788865614) | Bối cảnh Việt Nam: giả danh, OTP, chuyển tiền, cài ứng dụng và xác minh độc lập | Chỉ kiến thức phòng tránh chung. Không chứng minh ai/tài khoản nào đang lừa đảo. |
-| [Bộ Công an — tin nhắn phạt nguội giả](https://www.bocongan.gov.vn/bai-viet/canh-bao-thu-doan-gia-danh-co-quan-cong-an-gui-tin-nhan-phat-nguoi-kem-duong-link-gia-mao-de-lua-dao-chiem-doat-tai-san-1788945012) | Khuyến nghị xác minh qua kênh chính thức thay vì tin lời tự xưng/link | Không có kết nối cơ sở dữ liệu công an hoặc kiểm tra phạt thật. |
+| [Vietcombank — Bảo vệ OTP, PIN và mật khẩu](https://vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2026/10/26/MKTTT_Website_Canh-bao-ung-dung-chiem-quyen-dieu-khien-thiet-bi) | Vietcombank · Khuyến cáo, mục 5 | OTP_REQUEST, PASSWORD_REQUEST |
+| [Vietcombank — Hướng dẫn giao dịch an toàn](https://digibankm5.vietcombank.com.vn/get_file/ibomni/html/huong-dan-giao-dich-an-toan.html) | Vietcombank · Phần I, nguyên tắc 1–3 | OTP_LINK_ENTRY, ADVANCE_FEE_REWARD |
+| [Cẩm nang nhận diện và phòng chống lừa đảo trực tuyến](https://vkist.mst.gov.vn/vkist-media/2023/t7/20/cam_nang_nhan_dien_va_phong_tranh_ldtt_7493280830.pdf#page=10) | Cục An toàn thông tin, Bộ TT&TT (2023) · Mục 4: Biên lai; mục 5: người thân cấp cứu | RECEIPT_PRESSURE |
+| [Cảnh giác thủ đoạn chuyển nhầm tiền và yêu cầu chuyển trả](https://bocongan.gov.vn/bai-viet/canh-giac-thu-doan-lua-dao-va-quy-trinh-xu-ly-an-toan-khi-chuyen-nham-tien-qua-tai-khoan-1770361075) | Bộ Công an · Nhận diện thủ đoạn; xử lý qua ngân hàng | EXTRA_PAYMENT_REQUEST |
+| [How To Avoid Imposter Scams](https://consumer.ftc.gov/features/how-avoid-imposter-scams) | FTC (Hoa Kỳ) · Signs of an Imposter Scam | AUTHORITY_PRESSURE, TRANSFER_FOR_INVESTIGATION |
+| [Unexpected calls that claim your money is at risk](https://consumer.ftc.gov/consumer-alerts/2026/01/how-handle-unexpected-calls-claim-your-money-risk) | FTC (Hoa Kỳ) · Verify independently; do not keep the call secret | URGENT_TRANSFER, SECRECY_REQUEST |
+| [Scammers Use Fake Emergencies To Steal Your Money](https://consumer.ftc.gov/articles/scammers-use-fake-emergencies-steal-your-money) | FTC (Hoa Kỳ) · Urgency, secrecy and independent family verification | FAMILY_EMERGENCY |
+| [FTC asking for access to your computer? It’s a scam.](https://consumer.ftc.gov/consumer-alerts/2018/04/ftc-asking-access-your-computer-its-scam) | FTC (Hoa Kỳ) · Requests for remote computer access | REMOTE_CONTROL_REQUEST |
 
-Không tải tập tin nhắn cá nhân, trọng số mô hình hoặc blacklist không rõ giấy phép vào repo. Fixtures text/ảnh được tự tạo trong task, chưa được cả team review nhãn. Không sao chép số liệu đánh giá hay thành tích của dự án tham khảo sang sản phẩm này.
+Cẩm nang 2023 được dùng cho một số thủ đoạn cụ thể; không tự coi mọi khuyến nghị cũ trong tài liệu là quy tắc đúng hiện nay (ví dụ HTTPS không chứng minh website an toàn). FTC được dùng cho cơ chế hành vi, không suy diễn thủ tục pháp lý Hoa Kỳ sang Việt Nam. Mọi explanation đều là câu chữ của team, có điều chưa xác minh và điều kiện chưa đủ kết luận.
 
-Model đối chiếu bổ sung: [Gemini 3.8 Flash](https://aistudio.google.com/docs/models/gemini-3.8-flash) và [Gemini 4 Hydrogen](https://aistudio.google.com/docs/models/gemini-4-hydrogen). Cả model list và lời gọi thật được kiểm tra; model local cuối cùng chọn `gemini-3.5-flash-lite` theo yêu cầu Nguyên Khang, sau các lượt kiểm tra Hydrogen/Flash trước đó. Không cấu hình alias Gemini 2.5 đã deprecated/auto-route theo [tài liệu hiện tại](https://aistudio.google.com/docs/models/gemini-2.5-flash).
+## GitHub đã kiểm tra
 
-Model chốt theo người dùng: [Gemini 3.5 Flash-Lite](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite). Theo [hướng dẫn API](https://aistudio.google.com/docs/whats-new-gemini-3.6#api-changes-and-parameter-updates), bỏ temperature/top_p/top_k đã deprecated; diagnostic không gửi các tham số này. Không tự đổi model fallback khi gặp lỗi.
+| Repo / revision đã xem | Quan sát | Quyết định |
+| --- | --- | --- |
+| [Nexsoium-labs/Scam-Shield-AI](https://github.com/Nexsoium-labs/Scam-Shield-AI), `fb09e19de85002db5f918d0a36e1232090ca9a91` | License Apache-2.0. Đã đọc README, `lib/analysis/run-hybrid-analysis.ts` và `lib/risk/score.ts`: rule + AI, exact-quote grounding, dedup, family caps và safety floors. | Tham khảo phân tách bằng chứng/decision và chống đếm lặp. Code NK tự viết; không vendor TypeScript, không đem thang điểm 0–100 của repo vào sản phẩm chưa calibration. Không dùng sao/star hoặc README thay cho audit chất lượng. |
+| [tocong282/vietnamese-fraud-detection](https://github.com/tocong282/vietnamese-fraud-detection), `e2342379fd7e76cc6144e6a06ce568182c8706b4` | README mô tả PhoBERT classifier, dữ liệu gồm ví dụ synthetic; metadata GitHub không có SPDX license ở revision đã xem. | Chưa xác minh đủ giấy phép/provenance để vendor model/dữ liệu. Không thêm dependency Torch/Transformers, không gửi dữ liệu người dùng đến dịch vụ của repo. Có thể đánh giá riêng sau khi chốt điều kiện tái sử dụng. |
+| [hoangvt2501/data_scam](https://github.com/hoangvt2501/data_scam), `966f71543dbadb1fd2b607a06356cb35a99414cd` | README mô tả 29 nhóm kịch bản và hội thoại tổng hợp/dịch; metadata không có SPDX license ở revision đã xem. | Tham khảo phạm vi taxonomy, không nhập corpus hoặc dùng nhãn làm ground truth. Tám scenario của NK là tổ hợp các rule đã có, không tuyên bố hỗ trợ đủ 29 nhóm. |
 
-## Transport ảnh ở đợt nối API
+Không clone/chạy ứng dụng của các repo, không import corpus chat thật/weights/blacklist chưa review. Chỉ đọc mã và metadata công khai trong lượt này. Source checks qua web/GitHub không phải audit bảo mật hay xác nhận accuracy.
 
-[Google Gemini image understanding](https://ai.google.dev/gemini-api/docs/image-understanding): tham khảo gửi ảnh inline qua SDK. Runtime dùng google-genai đã khóa, cùng provider/client/budget với text; không upload ảnh bằng Files API hoặc fetch URL người dùng. Khả năng model/account được kiểm tra bằng fixture synthetic thật, không suy ra độ chính xác chung từ tài liệu.
+## SDK và nguyên tắc giải thích
+
+- [Google Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output): dùng schema và kiểm tra output; JSON hợp lệ không chứng minh ý nghĩa đúng.
+- [Google Gemini image understanding](https://ai.google.dev/gemini-api/docs/image-understanding): gửi ảnh qua provider chung; OCR có thể sai, không xác minh giao dịch từ ảnh.
+- Rule catalog/counterexamples được gắn vào schema gửi Gemini từ cấu hình server; người dùng không cung cấp nguồn hay đổi rule. Quote phải khớp nội dung đã mask và qua guard ngữ cảnh.
+
+Chi tiết triển khai, giới hạn và kiểm thử: [REFERENCE_GUIDE.md](REFERENCE_GUIDE.md).
