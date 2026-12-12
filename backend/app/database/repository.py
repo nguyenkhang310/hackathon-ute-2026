@@ -1,33 +1,68 @@
-"""Repository boundary awaiting Long's session/sync-async decision.
+"""Atomic async persistence of masked metadata using Long's session factory.
 
-There is deliberately no database connection or pretend successful save here.
-An implementation must insert the entire bundle in ONE transaction and roll it
-back on any failure, mapping failures to PERSISTENCE_UNAVAILABLE without an SDK
-or driver message. Async sessions or a sync repository in a worker thread are
-both possible; the integration owner must select exactly one.
+The caller must redact free text before constructing records. This repository
+never stores raw inputs, opens inference calls, or shares sessions across saves.
 """
 
-from collections.abc import Awaitable, Sequence
+from collections.abc import Sequence
 from typing import Protocol
-from uuid import UUID
+from uuid import uuid4
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.services.context import AnalysisFailure
 
 from .models import AnalysisCase, ModuleExecution, Signal
 
 
 class AnalysisRepository(Protocol):
-    """Provisional return type, not a settled runtime session contract.
-
-    Inputs must contain only masked metadata. No raw input, prompt, transcript,
-    URL credentials/path/query/fragment or file content may be stored. Apply
-    TK's privacy helper before constructing records; ORM types cannot establish
-    that arbitrary free text has been redacted. Do not expose a public history.
-    """
-
-    def save_analysis(
+    async def save_analysis(
         self,
         case: AnalysisCase,
         signals: Sequence[Signal],
         executions: Sequence[ModuleExecution],
-    ) -> UUID | Awaitable[UUID]:
-        """Persist atomically; concrete sync/async adapter remains BLOCKED."""
+    ) -> None:
+        """Save masked records atomically or raise a safe AnalysisFailure."""
         ...
+
+
+class SQLAlchemyAnalysisRepository:
+    def __init__(self, *, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self.session_factory = session_factory
+
+    async def save_analysis(
+        self,
+        case: AnalysisCase,
+        signals: Sequence[Signal],
+        executions: Sequence[ModuleExecution],
+    ) -> None:
+        """One transaction per bundle; cancellation propagates after rollback.
+
+        A caller may supply IDs or leave them unset. Never rebind a child already
+        associated with a different case. Constraint/driver errors stay private.
+        """
+        try:
+            if not isinstance(case, AnalysisCase):
+                raise ValueError("Invalid case record")
+            children: list[Signal | ModuleExecution] = [*signals, *executions]
+            if any(not isinstance(row, Signal) for row in signals) or any(
+                not isinstance(row, ModuleExecution) for row in executions
+            ):
+                raise ValueError("Invalid child record")
+            if case.id is None:
+                case.id = uuid4()
+            if any(row.case_id is not None and row.case_id != case.id for row in children):
+                raise ValueError("Mismatched case reference")
+            if len({row.module for row in executions}) != len(executions):
+                raise ValueError("Duplicate module execution")
+            for row in children:
+                row.case_id = case.id
+            async with self.session_factory.begin() as session:
+                session.add(case)
+                # No relationships are declared: flush parent before child FKs.
+                await session.flush()
+                session.add_all(children)
+                await session.flush()
+        except Exception:
+            # CancelledError is a BaseException and must keep propagating.
+            raise AnalysisFailure("PERSISTENCE_UNAVAILABLE") from None

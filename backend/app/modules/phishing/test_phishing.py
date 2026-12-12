@@ -1,14 +1,16 @@
-"""Offline rule/standalone tests; these do not verify shared API integration."""
+"""Offline rules and shared-schema integration; no HTTP or live dependency test."""
 
 import asyncio
-from contextlib import ExitStack, contextmanager
 import json
+import unittest
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 
 from app.modules.phishing import detector, rules
+from app.schemas.analysis import ExtractedEntities, ModuleResult, PreparedInput, Signal
+from app.services.context import AnalysisContext
 from app.services.preprocessing.text import extract_entities
 
 
@@ -41,7 +43,11 @@ class URLRuleTests(unittest.TestCase):
         with forbid_network():
             for case in self.cases:
                 with self.subTest(case=case["id"]):
-                    raw = case.get("url", case.get("url_prefix", "") + case.get("repeat", "") * case.get("repeat_count", 0))
+                    raw = case.get(
+                        "url",
+                        case.get("url_prefix", "")
+                        + case.get("repeat", "") * case.get("repeat_count", 0),
+                    )
                     if not case["valid"]:
                         with self.assertRaises(rules.URLValidationError):
                             rules.analyze_url(raw)
@@ -67,13 +73,25 @@ class URLRuleTests(unittest.TestCase):
         raw = self.cases[6]["url"]
         with forbid_network():
             rendered = json.dumps(rules.analyze_url(raw), ensure_ascii=False)
-        for marker in ("fixture-user", "fixture-password", "private-fixture-token", "fixture-query-secret", "fixture-fragment-secret"):
+        for marker in (
+            "fixture-user",
+            "fixture-password",
+            "private-fixture-token",
+            "fixture-query-secret",
+            "fixture-fragment-secret",
+        ):
             self.assertNotIn(marker, rendered)
         self.assertNotIn("?", rendered)
         self.assertNotIn("#", rendered)
 
     def test_invalid_values_have_safe_error_messages(self):
-        for raw in (None, 1, [], "https://fixture-error-secret.example:bad/", "javascript:fixture-error-secret"):
+        for raw in (
+            None,
+            1,
+            [],
+            "https://fixture-error-secret.example:bad/",
+            "javascript:fixture-error-secret",
+        ):
             with self.subTest(kind=type(raw).__name__):
                 with self.assertRaises(rules.URLValidationError) as raised:
                     rules.validate_url(raw)
@@ -91,13 +109,16 @@ class URLRuleTests(unittest.TestCase):
                     rules.validate_url(raw)
                 with self.assertRaises(rules.URLValidationError):
                     rules.analyze_url(raw)
-                result = detector.analyze_standalone({"input_type": "url", "urls": [raw], "text": None, "extraction_complete": True})
+                result = detector.analyze_standalone(
+                    {"input_type": "url", "urls": [raw], "text": None, "extraction_complete": True}
+                )
                 self.assertFalse(result["coverage_complete"])
                 self.assertNotEqual("SUCCEEDED", result["status"])
 
     def test_valid_bracketed_ipv6_optional_port_and_userinfo_are_supported(self):
         for raw in (
-            "https://[2001:db8::10]/", "https://[2001:db8::10]:443/",
+            "https://[2001:db8::10]/",
+            "https://[2001:db8::10]:443/",
             "https://fixture-user:fixture-password@[2001:db8::10]:8443/",
             "https://[::ffff:192.0.2.1]/",
         ):
@@ -125,7 +146,9 @@ class DetectorStandaloneTests(unittest.TestCase):
         self.assertNotIn("risk_level", result)
 
     def test_mixed_invalid_url_marks_coverage_incomplete(self):
-        result = detector.analyze_standalone(self.prepared(["https://portal.example/", "ftp://bad.invalid/"]))
+        result = detector.analyze_standalone(
+            self.prepared(["https://portal.example/", "ftp://bad.invalid/"])
+        )
         self.assertEqual("PARTIAL", result["status"])
         self.assertFalse(result["coverage_complete"])
 
@@ -135,13 +158,17 @@ class DetectorStandaloneTests(unittest.TestCase):
         self.assertFalse(result["coverage_complete"])
 
     def test_unreadable_qr_does_not_claim_complete(self):
-        result = detector.analyze_standalone(self.prepared([], input_type="qr", extraction_complete=False))
+        result = detector.analyze_standalone(
+            self.prepared([], input_type="qr", extraction_complete=False)
+        )
         self.assertFalse(result["coverage_complete"])
         self.assertNotEqual("SUCCEEDED", result["status"])
 
     def test_shared_binding_missing_is_explicit(self):
         with self.assertRaises(detector.SharedSchemaUnavailable):
-            asyncio.run(detector.analyze(self.prepared(["https://portal.example/"]), SimpleNamespace()))
+            asyncio.run(
+                detector.analyze(self.prepared(["https://portal.example/"]), SimpleNamespace())
+            )
 
     def test_explicit_factory_receives_contract_payload(self):
         sentinel = object()
@@ -151,10 +178,15 @@ class DetectorStandaloneTests(unittest.TestCase):
             captured.update(payload)
             return sentinel
 
-        result = asyncio.run(detector.analyze(self.prepared(["https://portal.example/"]), SimpleNamespace(module_result_factory=factory)))
+        result = asyncio.run(
+            detector.analyze(
+                self.prepared(["https://portal.example/"]),
+                SimpleNamespace(module_result_factory=factory),
+            )
+        )
         self.assertIs(sentinel, result)
         self.assertEqual("phishing", captured["module"])
-        # This is factory wiring only, not validation by Long's absent schema.
+        # This checks only the factory hook; shared schema validation is tested below.
 
 
 class EntityExtractionTests(unittest.TestCase):
@@ -162,6 +194,7 @@ class EntityExtractionTests(unittest.TestCase):
         raw_url = "https://portal.example/private-token?token=fixture-entity-secret"
         with forbid_network():
             entities = extract_entities("Xem " + raw_url)
+        self.assertIsInstance(entities, ExtractedEntities)
         self.assertIn(raw_url, entities.urls)
         self.assertNotIn("fixture-entity-secret", repr(entities))
 
@@ -176,6 +209,83 @@ class EntityExtractionTests(unittest.TestCase):
     def test_text_limit_rejects_oversize(self):
         with self.assertRaises(ValueError):
             extract_entities("x" * 10001)
+
+
+class DetectorSharedContractTests(unittest.IsolatedAsyncioTestCase):
+    def context(self):
+        return AnalysisContext(
+            mask_text=lambda value: "[nội dung đã che]", extract_entities=extract_entities
+        )
+
+    async def test_shared_result_validates_and_sensitive_url_stays_private(self):
+        raw = "https://fixture-user:fixture-password@192.0.2.10/private-fixture-token?token=fixture-query-secret#fixture-fragment-secret"
+        prepared = PreparedInput(input_type="url", urls=[raw], extraction_complete=True)
+        shared = self.context()
+        with forbid_network():
+            result = await detector.analyze(prepared, shared)
+        self.assertIsInstance(result, ModuleResult)
+        self.assertEqual("phishing", result.module)
+        self.assertEqual("SUCCEEDED", result.status)
+        self.assertTrue(result.coverage_complete)
+        self.assertEqual("RULES_ONLY", result.analysis_mode)
+        self.assertEqual(0, shared.budget.calls_used)
+        self.assertTrue(result.signals)
+        self.assertTrue(
+            all(
+                isinstance(signal, Signal) and not signal.hard and signal.source == "rule"
+                for signal in result.signals
+            )
+        )
+        rendered = result.model_dump_json() + repr(prepared)
+        for secret in (
+            "fixture-user",
+            "fixture-password",
+            "private-fixture-token",
+            "fixture-query-secret",
+            "fixture-fragment-secret",
+        ):
+            self.assertNotIn(secret, rendered)
+        self.assertNotIn("risk_level", result.model_dump())
+
+    async def test_shared_mixed_url_input_keeps_valid_evidence_and_incomplete_status(self):
+        prepared = PreparedInput(
+            input_type="url",
+            urls=["https://192.0.2.10/", "ftp://unverified.invalid/"],
+            extraction_complete=True,
+        )
+        with forbid_network():
+            result = await detector.analyze(prepared, self.context())
+        self.assertIsInstance(result, ModuleResult)
+        self.assertEqual("PARTIAL", result.status)
+        self.assertFalse(result.coverage_complete)
+        self.assertEqual("MODULE_FAILED", result.error_code)
+        self.assertTrue(result.signals)
+
+    async def test_shared_unreadable_qr_has_safe_error_and_no_complete_coverage(self):
+        prepared = PreparedInput(input_type="qr", extraction_complete=False)
+        with forbid_network():
+            result = await detector.analyze(prepared, self.context())
+        self.assertIsInstance(result, ModuleResult)
+        self.assertEqual("PARTIAL", result.status)
+        self.assertFalse(result.coverage_complete)
+        self.assertEqual("QR_UNREADABLE", result.error_code)
+        self.assertTrue(result.limitations_vi)
+
+    async def test_more_than_sixty_four_signals_returns_bounded_partial_result(self):
+        prepared = PreparedInput(
+            input_type="url",
+            urls=[f"https://192.0.2.{index}/" for index in range(1, 66)],
+            extraction_complete=True,
+        )
+        with forbid_network():
+            result = await detector.analyze(prepared, self.context())
+        self.assertIsInstance(result, ModuleResult)
+        self.assertEqual(64, len(result.signals))
+        self.assertLessEqual(len(result.entities.urls), 100)
+        self.assertEqual("PARTIAL", result.status)
+        self.assertFalse(result.coverage_complete)
+        self.assertEqual("MODULE_FAILED", result.error_code)
+        self.assertTrue(result.limitations_vi)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """Initial masked analysis metadata. NOT applied to PostgreSQL yet.
 
-Requires Long to install/lock Alembic and configure the shared migration env.
+Uses the shared Alembic config and async migration environment.
 Generated from the reviewed ERD mappings; SQL is frozen in this revision.
 Do not import live application metadata from a migration.
 """
@@ -41,7 +41,7 @@ UPGRADE_STATEMENTS = (
 	PRIMARY KEY (id),
 	CONSTRAINT ck_execution_module CHECK (module IN ('phishing','scam_assistant','voice_scam','job_scam')),
 	CONSTRAINT ck_execution_status CHECK (status IN ('SUCCEEDED','PARTIAL','FAILED','NOT_SUPPORTED')),
-	CONSTRAINT ck_execution_error CHECK (safe_error_code IS NULL OR safe_error_code IN ('PROVIDER_UNAVAILABLE','PROVIDER_TIMEOUT','UNSUPPORTED_MODALITY','INVALID_PROVIDER_OUTPUT','BUDGET_EXCEEDED','EXTRACTION_FAILED','QR_UNREADABLE','MODULE_TIMEOUT','MODULE_FAILED','PERSISTENCE_UNAVAILABLE')),
+	CONSTRAINT ck_execution_error CHECK (safe_error_code IS NULL OR safe_error_code IN ('PROVIDER_UNAVAILABLE','PROVIDER_TIMEOUT','UNSUPPORTED_MODALITY','INVALID_PROVIDER_OUTPUT','BUDGET_EXCEEDED','EXTRACTION_FAILED','NO_SPEECH_DETECTED','QR_UNREADABLE','MODULE_TIMEOUT','MODULE_FAILED','PERSISTENCE_UNAVAILABLE')),
 	CONSTRAINT uq_execution_case_module UNIQUE (case_id, module),
 	FOREIGN KEY(case_id) REFERENCES analysis_case (id) ON DELETE CASCADE
 )""",
@@ -50,7 +50,7 @@ UPGRADE_STATEMENTS = (
 	id UUID NOT NULL,
 	case_id UUID NOT NULL,
 	module VARCHAR(24) NOT NULL,
-	code VARCHAR(64) NOT NULL,
+	code VARCHAR(80) NOT NULL,
 	severity VARCHAR(8) NOT NULL,
 	hard BOOLEAN NOT NULL,
 	source VARCHAR(16) NOT NULL,

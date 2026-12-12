@@ -1,17 +1,11 @@
 """Phishing rules adapter; shared-schema construction belongs to integration."""
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
 
 from app.modules.phishing.rules import URLValidationError, analyze_url
+from app.schemas.analysis import ModuleResult, PreparedInput
+from app.services.context import AnalysisContext
 from app.services.preprocessing.text import MAX_TEXT_CHARS, MAX_URLS, extract_entities
-
-if TYPE_CHECKING:
-    # Temporary static placeholders only. Long supplies his actual schema factory;
-    # these are deliberately not another set of runtime/shared data models.
-    from typing import Any as AnalysisContext
-    from typing import Any as ModuleResult
-    from typing import Any as PreparedInput
 
 _LIMITATIONS = [
     "Chỉ kiểm tra chuỗi URL tại chỗ; không truy cập website hoặc theo chuyển hướng.",
@@ -33,20 +27,32 @@ def _get(value, key, default=None):
 
 def _result(status: str, *, complete: bool = False, error: str | None = None) -> dict:
     return {
-        "module": "phishing", "status": status, "coverage_complete": complete,
-        "signals": [], "entities": {"urls": [], "phones_masked": [], "bank_accounts_masked": []},
-        "analysis_mode": "RULES_ONLY", "limitations_vi": list(_LIMITATIONS), "error_code": error,
+        "module": "phishing",
+        "status": status,
+        "coverage_complete": complete,
+        "signals": [],
+        "entities": {"urls": [], "phones_masked": [], "bank_accounts_masked": []},
+        "analysis_mode": "RULES_ONLY",
+        "limitations_vi": list(_LIMITATIONS),
+        "error_code": error,
     }
 
 
 def analyze_standalone(input_data) -> dict:
     """Execute real local rules and return a plain payload, NOT a shared ModuleResult.
 
-    This entrypoint permits honest standalone verification while Long's shared
-    schemas/context/entrypoint are absent. No final risk_level is calculated.
+    This entrypoint also supports standalone verification. The async entrypoint
+    binds it to Long's shared ModuleResult. No final risk_level is calculated.
     """
     input_type = _get(input_data, "input_type")
-    if not isinstance(input_type, str) or input_type not in {"text", "url", "image", "qr", "audio", "job"}:
+    if not isinstance(input_type, str) or input_type not in {
+        "text",
+        "url",
+        "image",
+        "qr",
+        "audio",
+        "job",
+    }:
         return _result("NOT_SUPPORTED")
     text = _get(input_data, "text")
     candidates = _get(input_data, "urls", [])
@@ -96,12 +102,25 @@ def analyze_standalone(input_data) -> dict:
                 result["signals"].append(signal)
     if failures:
         result.update(status="PARTIAL" if successes else "FAILED", error_code="MODULE_FAILED")
-        result["limitations_vi"].append("Có URL không hợp lệ hoặc scheme chưa hỗ trợ; không phân tích phần đó.")
+        result["limitations_vi"].append(
+            "Có URL không hợp lệ hoặc scheme chưa hỗ trợ; không phân tích phần đó."
+        )
     elif not extraction_complete:
         result.update(status="PARTIAL", error_code="EXTRACTION_FAILED")
-        result["limitations_vi"].append("Bước trích xuất chưa hoàn tất; kết quả chỉ áp dụng cho URL đã có.")
+        result["limitations_vi"].append(
+            "Bước trích xuất chưa hoàn tất; kết quả chỉ áp dụng cho URL đã có."
+        )
     else:
         result["coverage_complete"] = True
+    if len(result["signals"]) > 64:
+        # ModuleResult caps signals at 64 even though input accepts 100 URLs.
+        # Keep bounded evidence and report the omitted findings explicitly.
+        result["signals"] = result["signals"][:64]
+        result.update(status="PARTIAL", coverage_complete=False)
+        result["error_code"] = result["error_code"] or "MODULE_FAILED"
+        result["limitations_vi"].append(
+            "Vượt giới hạn 64 tín hiệu trả về; cần xem xét thêm các URL còn lại."
+        )
     return result
 
 
