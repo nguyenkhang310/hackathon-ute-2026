@@ -1,10 +1,19 @@
 # ShipCODE SENTINAL — API contract v1
 
-**Trạng thái:** đặc tả đã chốt; đã có schema nội bộ/module tối thiểu và Job Scam chạy ở cấp module, chưa có HTTP endpoint/AnalysisResponse thực thi. **Writer:** Long. Đổi field/enum phải cập nhật tài liệu, Pydantic, fixture, test và caller liên quan cùng một thay đổi.
+**Trạng thái:** có HTTP local cho Scam Assistant (text/ảnh) và AnalysisResponse thực thi; các module còn lại chưa ghép vào HTTP. **Writer:** Long. Đổi field/enum phải cập nhật tài liệu, Pydantic, fixture, test và caller liên quan cùng một thay đổi.
 
-Phần đã hiện thực: `backend/app/schemas/analysis.py` (`PreparedInput`, `ExtractedEntities`, `Entities`, `Signal`, `ModuleResult`) và `backend/app/services/context.py` (`AnalysisContext`, provider protocol, safe failure, budget). Context inject `mask_text`, `extract_entities`, `provider`, mode/deadline/budget; có `prepared_entities` dùng lại kết quả preprocessing. `reviewed_hard_rules` là cấu hình server sau review, mặc định rỗng; không nhận từ HTTP. PreparedInput là kiểu nội bộ, **không** dùng thay request schema công khai. SDK/helpers thật và HTTP handler còn phải tích hợp; xem README Job Scam và status Long.
+Phần đã hiện thực: `backend/app/schemas/analysis.py` (`PreparedInput`, `ExtractedEntities`, `Entities`, `Signal`, `ModuleResult`) và `backend/app/services/context.py` (`AnalysisContext`, provider protocol, safe failure, budget). Context inject `mask_text`, `extract_entities`, `provider`, mode/deadline/budget; có `prepared_entities` dùng lại kết quả preprocessing. `reviewed_hard_rules` là cấu hình server sau review, mặc định rỗng; không nhận từ HTTP. PreparedInput là kiểu nội bộ, **không** dùng thay request schema công khai. Nguyên Khang được người dùng cho phép bổ sung phần nối chung tối thiểu ngày 12/12/2026: `app/main.py`, `schemas/http.py`, `services/analysis.py` và vision trên provider chung. Xem [bàn giao tích hợp](../backend/app/modules/scam_assistant/INTEGRATION.md). Job Scam vẫn chạy độc lập; không đồng nghĩa đã ghép HTTP toàn hệ thống.
 
 **Cập nhật phạm vi 12/12/2026:** Voice/audio dừng, Trung Khang cùng Long làm Job Scam độc lập theo plan mục 3.4/8. Các enum/type `voice_scam`, `audio`, task `analyze_voice` và mô tả ASR bên dưới giữ cho tương thích/lịch sử; không có cam kết hỗ trợ hiện tại và không phải việc mới của TK. Routing/audio không bật cho tới quyết định mở lại và nghiệm thu riêng. Không đổi field/enum runtime trong đợt phân công này.
+
+## Phạm vi HTTP local đã triển khai — 12/12/2026
+
+- `GET /api/v1/health` không gọi AI; `POST /api/v1/analyze` hiện nhận text JSON và ảnh PNG/JPEG multipart. JSON file trả 422; input URL/job/QR/audio/video hoặc hint module chưa ghép trả 415. Các form frontend vẫn mở để từng owner tích hợp, không dùng mock che lỗi API.
+- Request/response strict ở `schemas/http.py`; không đổi field/enum v1. Lỗi validation được rút gọn, không echo input. Upload dùng helper TK + handle theo case; kiểm bytes/size/pixels, PNG/JPEG tối đa 10 MiB/20 MP, xóa sau mọi đường thoát. Tổng HTTP body tối đa 11 MiB trước multipart parser.
+- Text → Scam Assistant; ảnh → vision provider chung → text + lời nhập kèm có nhãn nguồn → cùng detector. Tổng nội dung tối đa 10.000 ký tự; vượt sau ghép đánh incomplete. Ảnh mờ vẫn incomplete dù có lời nhập kèm. Model/quote invalid, AI lỗi hoặc bước cần thiết thiếu không được trả SAFE. Có URL trong text nhưng Phishing chưa ghép: NEED_REVIEW/PARTIAL theo evidence.
+- Tổng hợp tạm dành riêng Scam Assistant theo D-06, không phải fusion ba module của Long. Allowlist hard phía server: OTP, password/PIN, phí trước nhận thưởng/mở khóa; model không set hard. Gọi một module, không gọi Job/Phishing/Voice lén từ detector.
+- Một provider/client pool, deadline 60 giây/case, timeout tối đa 30 giây/call, budget tối đa 3 attempts gồm retry. Một text thường 1 call; ảnh rõ thường 2. Text mask trước AI; ảnh gốc có thể chứa PII trong pixel, giao diện nhắc che trước khi gửi Google. Strip metadata không phải che pixel.
+- Chỉ chạy loopback `127.0.0.1:8000`, Vite proxy `/api`. Origin local 5173; không bật cross-origin API cho website bất kỳ. Giới hạn 20 requests/phút và 2 phân tích đồng thời theo process cho test local; không phải auth, quota theo user hay giải pháp DDoS. Không DB/history/auth mới/deploy trong đợt này. Response `Cache-Control: no-store`.
 
 ## 1. HTTP và transport
 

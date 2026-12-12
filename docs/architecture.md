@@ -1,6 +1,6 @@
 # ShipCODE SENTINAL — Thiết kế dự kiến
 
-**Trạng thái:** thiết kế phục vụ triển khai, chưa phải sơ đồ hệ thống đã chạy. **Writer:** Long. Nguyên Khang review UX, Nghĩa review data/provider, Trung Khang review trust boundary. Khi code đổi phải cập nhật sơ đồ.
+**Trạng thái:** có luồng local Scam Assistant đã chạy ở mục riêng; các sơ đồ tổng thể còn là thiết kế phục vụ tích hợp. **Writer:** Long. Nguyên Khang review UX, Nghĩa review data/provider, Trung Khang review trust boundary. Khi code đổi phải cập nhật sơ đồ.
 
 ## 1. Ranh giới và luồng dữ liệu
 
@@ -10,7 +10,26 @@ HTTP → validate → preprocessing một lần → routing xác định → mod
 
 Nguồn contract/interface: [api.md](api.md). Quy tắc risk/security/giới hạn: [decisions.md](decisions.md). Source runtime ở `backend/app`, task/status theo [plan.md](../plan.md).
 
-Binding đã triển khai một phần ngày 12/12/2026: shared schemas/context, Job Scam core, session factory lazy tại `app/core/database.py`, và `app/services/media.py` ghép file handle theo case với helper TK-01. Repository nhận `async_sessionmaker[AsyncSession]`, mở session/transaction **sau fusion**, không chia sẻ session qua detector hay các task. Orchestration/HTTP/Fusion và repository/migration N-03 chưa có tại checkout đã kiểm; các sơ đồ dưới vẫn là thiết kế, không chứng minh một luồng đã tích hợp.
+Binding đã triển khai một phần ngày 12/12/2026: shared schemas/context, Job Scam core, session factory lazy tại `app/core/database.py`, và `app/services/media.py` ghép file handle theo case với helper TK-01. Repository nhận `async_sessionmaker[AsyncSession]`, mở session/transaction **sau fusion**, không chia sẻ session qua detector hay các task. HTTP và tổng hợp một module nay đã có tại app/main.py và services/analysis.py; global routing/fusion ba module và persistence chưa ghép. Các sơ đồ tổng thể dưới đây vẫn là thiết kế, không chứng minh luồng đủ ba module/DB.
+
+## Luồng local đã chạy — Scam Assistant
+
+Ngày 12/12, theo quyền bổ sung API/vision tối thiểu của Nguyên Khang, đã có `app.main:app` và response schema v1. Đây là luồng đã thử bằng Gemini thật + Chrome, chưa phải toàn bộ thiết kế ba detector/DB bên dưới.
+
+```mermaid
+flowchart LR
+  W[Web React] -->|Vite proxy /api| H[FastAPI local: validate, body limit, rate limit]
+  H --> T[Text đã chuẩn bị]
+  H --> F[TK upload validation + handle theo case]
+  F --> V[Vision trên provider chung: strip metadata, chép chữ]
+  V --> T
+  T --> S[Scam Assistant: rules + text AI + quote validation]
+  S --> R[Tổng hợp một module theo D-06 + response validation]
+  R --> W
+  F --> C[Temp cleanup sau xử lý/lỗi]
+```
+
+Không ghi DB, không fetch URL, không ghép Job/Phishing/Voice. Text/ảnh dùng cùng AnalysisContext/budget, không thêm SDK client trong module. Các form khác trên web được giữ mở để owner nối module; không chứng minh đã hỗ trợ phía server. Chi tiết file, giới hạn và test tại [bàn giao NK](../backend/app/modules/scam_assistant/INTEGRATION.md).
 
 ## 2. System Architecture — dự kiến
 

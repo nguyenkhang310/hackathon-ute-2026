@@ -1,25 +1,36 @@
-# ShipCODE SENTINAL — Status của Nguyên Khang
+# ShipCODE SENTINAL — Status Nguyên Khang
 
-Chỉ **Nguyên Khang/agent của người này** cập nhật file. Task/acceptance ở `plan.md`, phạm vi module tại `backend/app/modules/scam_assistant/AGENTS.md` (đường dẫn tính từ root).
+Cập nhật 12/12/2026. Chỉ Nguyên Khang/agent của người này sửa file. Task catalog ở `plan.md`; [bàn giao chi tiết](../../app/modules/scam_assistant/INTEGRATION.md) là nguồn cách chạy, file, test và giới hạn hiện tại.
 
-Đã chuẩn bị tài liệu/cấu trúc, **chưa có code hoặc test runtime hoàn thành**. Không suy ra task DONE từ việc có thư mục/fixture.
+## Trạng thái hiện tại
 
-| Task | Trạng thái | Bằng chứng / dependency / người nhận tích hợp |
+| Task | Trạng thái | Bằng chứng / phần còn lại |
 | --- | --- | --- |
-| NK-01 | TODO | Chưa bắt đầu triển khai |
-| NK-02 | TODO | Chưa bắt đầu triển khai |
-| NK-03 | TODO | Chưa bắt đầu triển khai |
-| NK-04 | TODO | Chưa bắt đầu triển khai |
+| NK-01 | DONE — web foundation | React/TS/Vite, npm lock, logo chính chủ; Arial cho nội dung, giữ wordmark SENTINAL italic/gradient. Frontend riêng đã push main `09045db`. |
+| NK-02 | DONE trong phạm vi text/ảnh local | Scam Assistant 12 nhóm rule/model grounded, adapter schema/context thật, Gemini 3.5 Flash-Lite qua provider chung, upload/image cleanup và giới hạn. Không bao gồm Job/Phishing/DB/production. |
+| NK-03 | DONE trong phạm vi text/ảnh local | Web → Vite proxy → FastAPI chung → Gemini thật → kết quả có quote/hướng xử lý. Ảnh mờ incomplete; lời nhập kèm có nguồn riêng, không làm ảnh mờ thành hoàn tất. |
+| NK-04 | PARTIAL | Đã thử Chrome desktop 1440×1000 và responsive 390×844, mạng lỗi/cancel, 14 trang, ảnh rõ/mờ, typecheck/build/tests. Còn điện thoại vật lý, ghép toàn hệ thống, deployment và diễn tập team. |
 
-Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay trạng thái ghi branch/commit, lệnh và kết quả thực tế; không sửa status người khác.
+Người dùng đã cho phép bổ sung HTTP API và vision tối thiểu vào file chung ngày 12/12 sau pull. Long + TK tiếp tục Job Scam độc lập; không khôi phục Voice. Không viết status/module của đồng đội, không tạo server riêng cho từng người.
 
-## Bàn giao theo task
+## Giao diện đã bàn giao
 
-- Task / ngày / branch / commit:
-- Hành vi đã làm và file liên quan:
-- Input → output, lỗi/fallback:
-- Dependency/interface/env cần người khác biết:
-- Lệnh kiểm tra + mode + kết quả quan sát được:
-- Hạn chế / blocker / phần chưa test:
-- Người nhận tích hợp / bước tiếp theo:
-- Kiến thức và câu hỏi phản biện theo code thật:
+- `09045db`: toàn bộ frontend có form tin nhắn/ảnh, URL/QR, tuyển dụng; bỏ màn chặn “chờ backend” theo yêu cầu. JSON/multipart có module_hint đúng tab, địa chỉ proxy cấu hình qua env public. API lỗi không tự fallback mock.
+- `e5af9ac`: biểu đồ Tổng quan dạng đường xanh/cam/xám, tooltip theo ngày, chọn 7/14/30 ngày, bật/tắt đường, phím mũi tên/Home/End/Escape; không thêm số giả để làm mượt dữ liệu. Đã xem desktop/mobile screenshot, không tràn ngang.
+- Dải chỉ số mới sáu ô theo ảnh người dùng: bo tròn/bóng nhẹ, vạch ngăn mảnh, Arial/tabular numbers. Tỷ trọng lấy từ lịch sử; tăng/giảm chỉ tính khi có mẫu kỳ trước, không sinh phần trăm tùy ý.
+- Trang history/community/graph/AI Defense còn prototype trong RAM. Các form được mở cho team ghép, không nghĩa API đã hỗ trợ mọi modality. Native/Telegram/video không được bổ sung trong đợt này.
+
+## Kiểm chứng
+
+- Sau khi đồng bộ Job Scam tại `ec78f8b`: `cd backend && .venv/bin/pytest -q` → **1252 passed, 2 skipped, 26 subtests passed**. Hai skip cần optional QR; một warning deprecation Starlette/httpx được giữ nguyên.
+- Ruff check phần NK/image/API/provider: PASS. Format check: 34 files. Mypy strict 18 file runtime đã qua; 6 file tích hợp chạy lại sau đổi context cũng qua.
+- `cd frontend/web && npm test` → **20 passed**; `npm run build` → PASS, gồm TypeScript. Biểu đồ/stats mới được browser check tooltip/keyboard/legend/period/mobile.
+- Live HTTP provider chung SDK 2.34.0, model `gemini-3.5-flash-lite`: tin xin OTP và ảnh OTP DANGEROUS/ANALYZED/REAL, tin phòng tránh OTP không cảnh báo, ảnh mờ NEED_REVIEW/UNKNOWN/REAL. Chrome web text/ảnh/ordinary đã chạy thật. Lượt cuối ảnh mờ + lời nhập OTP DANGEROUS/PARTIAL/REAL; sidebar layout đúng và mobile không tràn.
+- Trước prompt v2 có ca tin thường trả ambiguous_context/UNKNOWN. Đã phân biệt thiếu danh tính với thiếu nội dung cần thiết; không ép mọi tin thường thành SAFE. Lịch sử SDK diagnostic trước đợt tích hợp được giữ tại [LIVE_TESTS](../../app/modules/scam_assistant/LIVE_TESTS.md), không trộn làm benchmark HTTP mới.
+- Dữ liệu kiểm thử synthetic; không gửi dữ liệu người thật. Key chỉ ở root .env bị Git ignore; không đưa vào frontend hoặc báo cáo. Chưa deploy.
+
+## Bàn giao tiếp
+
+Long tiếp nhận `app/main.py`, `schemas/http.py`, `services/analysis.py` cho routing/global fusion/persistence; đợt này chỉ chạy Scam Assistant. Nghĩa tiếp tục provider/Phishing/data; provider text và vision đang chung client pool, budget tối đa 3 attempts/case. TK tiếp tục review privacy/upload; ảnh trong pixel vẫn có thể chứa PII dù metadata đã bỏ.
+
+Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệt đối. Global fusion ba module, QR, auth/history server, Telegram, DB và production chưa được nghiệm thu. Cách chạy, trade-off và ba câu phản biện: [INTEGRATION.md](../../app/modules/scam_assistant/INTEGRATION.md).

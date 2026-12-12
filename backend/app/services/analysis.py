@@ -1,0 +1,124 @@
+"""Local Scam Assistant integration; other detectors remain unbound for this release.
+
+Minimal shared entrypoint authorized by NK on 12/12. Long can extend routing here
+without changing HTTP callers. No persistence, URL fetch, Job/Voice execution.
+"""
+
+from typing import Literal, cast
+
+from app.modules.scam_assistant.contracts import ModuleResult as AssistantResult
+from app.modules.scam_assistant.guidance import build_guidance
+from app.modules.scam_assistant.integration import analyze_shared, module_context
+from app.schemas.analysis import ErrorCode, ModuleResult, PreparedInput
+from app.schemas.http import AnalysisRequest, AnalysisResponse, ModuleExecution
+from app.services.context import AnalysisContext
+from app.services.media import validated_media
+from app.services.preprocessing.files import FileLimits, UploadLike
+from app.services.preprocessing.image import extract_image_text
+
+
+def response_for(result: ModuleResult, context: AnalysisContext) -> AnalysisResponse:
+    # A URL needs Phishing routing, not just Scam Assistant. Never SAFE while absent.
+    missing_route = bool(result.entities.urls)
+    complete = result.coverage_complete and not missing_route
+    hard = any(signal.hard for signal in result.signals)
+    risk: Literal["DANGEROUS", "SUSPICIOUS", "SAFE", "UNKNOWN"] = (
+        "DANGEROUS"
+        if hard
+        else "SUSPICIOUS"
+        if result.signals
+        else ("SAFE" if complete and result.analysis_mode == "REAL" else "UNKNOWN")
+    )
+    guidance = build_guidance(cast(AssistantResult, result.model_dump()))
+    limits = list(result.limitations_vi)
+    if missing_route:
+        limits.append(
+            "Có liên kết nhưng chưa kết nối module Phishing; chưa kiểm tra độ tin cậy của liên kết."
+        )
+    limits.append(
+        "Chỉ đánh giá nội dung; chưa xác minh người gửi, giao dịch hoặc lưu kết quả trên máy chủ."
+    )
+    return AnalysisResponse(
+        case_id=context.request_id,
+        status="ANALYZED" if complete else "PARTIAL" if result.signals else "NEED_REVIEW",
+        category="GENERIC_SCAM" if result.signals else "UNKNOWN",
+        risk_level=risk,
+        analysis_mode=result.analysis_mode,
+        signals=result.signals,
+        reasons_vi=guidance["reasons_vi"],
+        recommendations_vi=guidance["recommendations_vi"],
+        entities=result.entities,
+        modules_run=["scam_assistant"],
+        module_statuses=[
+            ModuleExecution(
+                module=result.module, status=result.status, error_code=result.error_code
+            )
+        ],
+        limitations_vi=limits,
+    )
+
+
+async def analyze_request(
+    data: AnalysisRequest,
+    context: AnalysisContext,
+    upload: UploadLike | None = None,
+) -> AnalysisResponse:
+    if data.input_type == "image" and upload is not None:
+        async with validated_media(upload, "image", context, FileLimits()) as file:
+            extracted = await extract_image_text(file, module_context(context))
+            # Preserve typed context with explicit provenance. Even when context
+            # exists, unreadable/cropped OCR keeps the whole image case incomplete.
+            text = extracted["text"]
+            extra_limits = []
+            complete = extracted["complete"]
+            if data.text and data.text.strip():
+                text = (
+                    "NỘI DUNG NGƯỜI DÙNG NHẬP KÈM ẢNH:\n"
+                    + data.text.strip()
+                    + "\nCHỮ ĐỌC TỪ ẢNH:\n"
+                    + (text or "[Chưa đọc được]")
+                )
+                extra_limits.append(
+                    "Đã xét cả lời nhập kèm và chữ đọc từ ảnh; "
+                    "lời nhập không xác minh nội dung ảnh."
+                )
+            if text and len(text) > 10_000:
+                text, complete = text[:10_000], False
+                extra_limits.append(
+                    "Tổng nội dung vượt giới hạn; chỉ xét phần đầu, cần kiểm tra thêm."
+                )
+            prepared = PreparedInput(
+                input_type="image",
+                text=text,
+                extraction_source="ocr",
+                extraction_complete=complete,
+                source=data.source,
+            )
+            result = await analyze_shared(prepared, context)
+            result.limitations_vi = list(
+                dict.fromkeys(
+                    [
+                        *result.limitations_vi,
+                        *extracted["limitations_vi"],
+                        *extra_limits,
+                        "Ảnh có thể bị đọc sai; đối chiếu bằng chứng với ảnh gốc.",
+                    ]
+                )
+            )[:20]
+            if extracted["analysis_mode"] == "REAL":
+                result.analysis_mode = "REAL"
+            if extracted["error_code"] and not result.coverage_complete:
+                # Codes have already passed the image adapter's allowlist.
+                result.error_code = cast(ErrorCode, extracted["error_code"])
+    else:
+        result = await analyze_shared(
+            PreparedInput(
+                input_type="text",
+                text=data.text,
+                extraction_source="user_text",
+                extraction_complete=True,
+                source=data.source,
+            ),
+            context,
+        )
+    return response_for(result, context)
