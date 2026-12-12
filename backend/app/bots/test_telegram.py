@@ -125,7 +125,7 @@ class ConfigTests(unittest.TestCase):
             }],
         )
         text = format_result(result)
-        self.assertIn("CHƯA ĐỦ DỮ LIỆU", text)
+        self.assertIn("CẦN KIỂM TRA THÊM", text)
         self.assertIn("Mới kiểm tra được một phần", text)
         self.assertNotIn("https://", text)
         self.assertNotIn("private-value", text)
@@ -145,13 +145,17 @@ class ConfigTests(unittest.TestCase):
     def test_formatter_separates_sections_and_preserves_server_decision(self):
         for risk, label in (
             ("SAFE", "CHƯA PHÁT HIỆN RỦI RO"), ("SUSPICIOUS", "ĐÁNG NGỜ"),
-            ("DANGEROUS", "NGUY HIỂM"), ("UNKNOWN", "CHƯA ĐỦ DỮ LIỆU"),
+            ("DANGEROUS", "NGUY HIỂM"), ("UNKNOWN", "CẦN KIỂM TRA THÊM"),
         ):
             with self.subTest(risk=risk):
                 text = format_result(payload(
                     risk_level=risk, status="ANALYZED", analysis_mode="REAL",
                 ))
                 self.assertTrue(text.splitlines()[0].endswith(label))
+                self.assertEqual(
+                    "Chưa thể kết luận an toàn hay lừa đảo." in text,
+                    risk == "UNKNOWN",
+                )
                 self.assertIn("\n\n🔎 Vì sao?\n• ", text)
                 self.assertIn("\n\n🛡 Bạn nên làm\n• ", text)
                 self.assertIn("\n\nℹ️ Đã phân tích · Phân tích thực tế", text)
