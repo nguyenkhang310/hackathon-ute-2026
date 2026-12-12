@@ -206,3 +206,8 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
   Đã kiểm chuyển động trên 390/1440 px, không tràn ngang. Cả Dock và nền tôn trọng
   prefers-reduced-motion. 79 test web qua trước thêm nền CSS; typecheck/build cuối qua,
   cảnh báo chunk hiện 503,32 kB (gzip 149,56 kB).
+- Theo phản hồi nền còn quá nhẹ, tăng chu kỳ trôi thành 16/23 giây, quãng di chuyển
+  đến 400 px theo chiều ngang, tăng độ rõ của gradient cam và scale nhẹ theo vòng.
+  Kiểm ảnh Chrome cách nhau 2 giây, vùng nền lộ cạnh rail đã thay đổi màu ở toàn bộ
+  vùng 24 × 550 px. Chế độ giảm chuyển động vẫn tắt hiệu ứng. Build/typecheck qua,
+  JS bundle vẫn có cảnh báo 503 kB. Đồng bộ thêm cập nhật Telegram trước khi push.

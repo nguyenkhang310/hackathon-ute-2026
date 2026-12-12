@@ -528,23 +528,29 @@
   .app-backdrop::after {
     content: "";
     position: absolute;
-    width: 42rem;
-    height: 58rem;
-    left: -18rem;
-    bottom: -18rem;
+    width: 52rem;
+    height: 64rem;
+    left: -17rem;
+    bottom: -22rem;
     border-radius: 50%;
-    background: radial-gradient(ellipse, rgb(255 215 183 / 0.7), transparent 68%);
-    animation: ambient-warm-drift 36s ease-in-out infinite;
+    background: radial-gradient(
+      ellipse,
+      rgb(255 181 119 / 0.58),
+      rgb(255 214 181 / 0.46) 38%,
+      transparent 70%
+    );
+    animation: ambient-warm-drift 16s linear infinite;
+    animation-delay: -2s;
     will-change: transform;
   }
   .app-backdrop::after {
-    width: 36rem;
-    height: 44rem;
-    left: -4rem;
-    bottom: -23rem;
-    background: radial-gradient(ellipse, rgb(255 228 204 / 0.6), transparent 68%);
-    animation-duration: 46s;
-    animation-delay: -18s;
+    width: 44rem;
+    height: 50rem;
+    left: -6rem;
+    bottom: -25rem;
+    background: radial-gradient(ellipse, rgb(255 204 162 / 0.6), transparent 68%);
+    animation-duration: 23s;
+    animation-delay: -9s;
     animation-direction: reverse;
   }
   .wordmark {
@@ -1165,15 +1171,15 @@
 
 @keyframes ambient-warm-drift {
   0%, 100% {
-    transform: translate3d(-25px, 35px, 0) rotate(-8deg);
+    transform: translate3d(-40px, 100px, 0) rotate(-12deg) scale(1);
   }
   25% {
-    transform: translate3d(90px, -55px, 0) rotate(5deg);
+    transform: translate3d(160px, -200px, 0) rotate(8deg) scale(1.12);
   }
   50% {
-    transform: translate3d(160px, 5px, 0) rotate(12deg);
+    transform: translate3d(360px, -40px, 0) rotate(24deg) scale(0.94);
   }
   75% {
-    transform: translate3d(30px, 80px, 0) rotate(-3deg);
+    transform: translate3d(100px, 180px, 0) rotate(4deg) scale(1.06);
   }
 }
