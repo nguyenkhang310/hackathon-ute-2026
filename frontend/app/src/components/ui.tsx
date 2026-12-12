@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, V
   useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '@/state/app-state';
 import { radius, shadow, space } from '@/theme/tokens';
@@ -18,7 +19,12 @@ export function Label({ children, size = 17, weight = '400', muted, style, selec
     flexShrink: 1 }, style]}>{children}</Text>;
 }
 export function Brand({ compact = false }: { compact?: boolean }) {
-  return <View style={{ alignItems: 'center', gap: 5 }}><Label size={compact ? 20 : 24} weight="600">SENTINAL</Label><Label size={13} muted>ShipCODE</Label></View>;
+  const { colors } = useApp();
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+    <View style={{ width: compact ? 38 : 54, height: compact ? 38 : 54, borderRadius: 12, backgroundColor: '#ffffff', padding: 2 }}>
+      <Image source={require('../../assets/brand/shipcode-logo.png')} contentFit="contain" style={{ width: '100%', height: '100%' }} accessibilityLabel="Logo ShipCODE" />
+    </View><View style={{ gap: 0 }}><Label size={compact ? 16 : 24} weight="700">SENTI<Text style={{ color: colors.accent }}>NAL</Text></Label><Label size={compact ? 10 : 13} muted>ShipCODE</Label></View>
+  </View>;
 }
 export function Glass({ children, style, interactive = false }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; interactive?: boolean }>) {
   const { colors, isDark, reduceTransparency } = useApp();

@@ -16,8 +16,11 @@ const voice = z.object({
   segments: z.array(z.object({ start_seconds: z.number(), end_seconds: z.number(),
     bonafide_logit: z.number().finite(), spoof_logit: z.number().finite(), model_preference: z.string() })),
   limitations_vi: lines,
+  acoustic_summary: z.object({ spoof_margin: z.number().finite(), conflicting_segments: z.boolean() }).nullish(),
 });
 const phishing = z.object({
+  url_findings: z.array(z.object({ display_url: line, ascii_hostname: line, unicode_hostname: line,
+    observations: z.array(z.object({ code: z.string(), severity: z.string(), start: z.number(), end: z.number(), message_vi: line, example_vi: line })) })).optional(),
   ml: z.object({ status: z.enum(['ok', 'unavailable', 'invalid']), probability_phishing: z.number().min(0).max(1).nullable(),
     threshold: z.number().min(0).max(1).nullable(), predicted_phishing: z.boolean().nullable(), model_id: z.string().nullable() }),
   rules: z.object({ status: z.enum(['ok', 'partial', 'unavailable']), signal_count: z.number().int().nonnegative() }),
@@ -25,7 +28,16 @@ const phishing = z.object({
     provider: z.string().nullable(), checked_at: z.string().nullable(), threat_types: lines, limitations_vi: lines }),
   stages: z.array(z.object({ name: z.string(), status: z.string(), detail_vi: line })),
   explanation_vi: line.optional(),
+  evaluation: z.object({ model_id: z.string(), dataset: z.string(), status: z.literal('EXPLORATORY_REUSED_TEST_SPLIT'),
+    test_urls: z.number().int().nonnegative(), unseen_domains: z.number().int().nonnegative(), threshold: z.number(), feature_names: lines,
+    methods: z.array(z.object({ name: z.string(), precision: z.number(), recall: z.number(), f1: z.number(), p95_ms: z.number().nullable(),
+      matrix: z.tuple([z.tuple([z.number(), z.number()]), z.tuple([z.number(), z.number()])]) })), limitations_vi: lines }).optional(),
 });
+const job = z.object({ risk_index: z.number().int().min(0).max(100).nullable(), band: z.enum(['LOW', 'CAUTION', 'HIGH', 'VERY_HIGH', 'INSUFFICIENT']),
+  band_vi: line, index_note_vi: line, headline_vi: line,
+  criteria: z.array(z.object({ code: z.string(), label_vi: line, status: z.enum(['HIT', 'CLEAR']), points: z.number(), why_vi: line, advice_vi: line,
+    evidence: line.nullable(), basis: z.array(z.object({ title: line, url: z.string() })) })).optional(),
+  wage: z.object({ explanation_vi: line }).nullish(), floors_vi: lines.optional(), verify_steps_vi: lines.optional(), not_checked_vi: lines.optional() });
 export const analysisSchema = z.object({
   case_id: z.string().min(1), status: z.enum(['ANALYZED', 'NEED_REVIEW', 'PARTIAL', 'ERROR']),
   category: z.enum(['PHISHING', 'GENERIC_SCAM', 'VOICE_SCAM', 'JOB_SCAM', 'MULTI', 'UNKNOWN']),
@@ -36,7 +48,7 @@ export const analysisSchema = z.object({
   modules_run: z.array(moduleName), module_statuses: z.array(z.object({ module: moduleName,
     status: z.enum(['SUCCEEDED', 'PARTIAL', 'FAILED', 'NOT_SUPPORTED']), error_code: z.string().nullable() })),
   limitations_vi: lines, transcript_masked_vi: line.nullish(),
-  voice_assessment: voice.nullish(), phishing_details: phishing.nullish(),
+  voice_assessment: voice.nullish(), phishing_details: phishing.nullish(), job_details: job.nullish(),
 }).superRefine((value, ctx) => {
   if (value.risk_level === 'SAFE' && (value.status !== 'ANALYZED' || value.analysis_mode !== 'REAL' || value.signals.length)) {
     ctx.addIssue({ code: 'custom', message: 'Incomplete assessment cannot be SAFE' });
@@ -49,7 +61,7 @@ export const analysisSchema = z.object({
 export type Analysis = z.infer<typeof analysisSchema>;
 export type CheckKind = 'message' | 'link' | 'job' | 'voice';
 export type Risk = Analysis['risk_level'];
-export type Media = { uri: string; name: string; mime: string; size: number; file?: File };
+export type Media = { uri: string; name: string; mime: string; size: number; file?: File; owned?: boolean };
 export type Submission = {
   kind: CheckKind; text: string; linkMode: 'url' | 'qr'; media: Media | null; externalAudio: boolean;
 };

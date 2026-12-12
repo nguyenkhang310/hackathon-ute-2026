@@ -5,9 +5,9 @@ import { useApp } from '@/state/app-state';
 export default function TabLayout() {
   const { colors } = useApp();
   return <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg }, animation: 'none' }} tabBar={props => <WebDock {...props} />}>
-    <Tabs.Screen name="(message)" options={{ title: 'Tin nhắn' }} />
-    <Tabs.Screen name="(link)" options={{ title: 'Liên kết' }} />
-    <Tabs.Screen name="(job)" options={{ title: 'Tuyển dụng' }} />
-    <Tabs.Screen name="(voice)" options={{ title: 'Giọng nói' }} />
+    <Tabs.Screen name="(home)" options={{ title: 'Tổng quan' }} />
+    <Tabs.Screen name="(scan)" options={{ title: 'Kiểm tra' }} />
+    <Tabs.Screen name="(community)" options={{ title: 'Cộng đồng' }} />
+    <Tabs.Screen name="(library)" options={{ title: 'Thư viện' }} />
   </Tabs>;
 }

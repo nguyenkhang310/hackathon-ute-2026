@@ -2,6 +2,23 @@
 
 Owner: Nguyên Khang. Phạm vi commit: `frontend/app/`. Source backend/web và thay đổi đồng đội được giữ nguyên. Yêu cầu giao app trong phiên này là quyền triển khai mới, thay cho mô tả giữ chỗ native trước đó.
 
+## Đợt thương hiệu, tổng quan và đối chiếu web — PASS trên Chrome
+
+- Owner/phạm vi: chỉ `frontend/app/`. Đã đồng bộ thay đổi backend của nhóm bằng fast-forward, không ghi backend/root config/API chung.
+- Thêm logo góc trái + tên SENTINAL, tổng quan, bốn tab cấp cao và đầy đủ 14 đích PageId của web. Luồng và nguồn dữ liệu từng đích tại [PARITY.md](PARITY.md).
+- TypeScript strict, lint: PASS. **29 unit test PASS** gồm đối chiếu đủ PageId web, ngày/biên thống kê, sample không SAFE giả, deep link không nhận thuộc tính prototype, CSV chống công thức, che số, Job/URL schema và giữ nhãn backend.
+- Expo Doctor **20/20**, `npm audit` **0 vulnerabilities** tại thời điểm chạy. `npm ci --dry-run --ignore-scripts` chấp nhận lockfile; không gọi đây là một lần cài sạch. Thêm `expo-asset`, `expo-sharing` theo SDK bằng agent CLI; Expo Go có sẵn hai native module này.
+- Export **iOS/Android/web PASS**. Dùng `expo-router/native-tabs` và `unstable_settings.anchor` theo SDK đang cài; không dùng prop Stack đã bị loại hoặc import NativeTabs deprecated.
+- Ma trận cuối trên production static 8082: **165 UI checks + 13 state checks + 12 feature checks PASS, 0 runtime errors**. `test:ui`: 21 màn hình × sáu độ rộng 320/360/390/430/768/1024, bốn tab và các nhánh kết quả/bằng chứng/theme/xóa. `test:states`: MIME/size/consent/cancel/ERROR/draft riêng/deep link/storage/dark/chữ web 150%. `test:features`: logo đã tải, thống kê mẫu 7/14 ngày và chọn cột, tìm/lọc/mở lịch sử, tạo/chi tiết/ẩn danh/hữu ích báo cáo, Graph/focus/prefill không tự gửi, người thân/che số/xác nhận xóa, Agent/pause/quyền/approve/log/CSV lọc, Gateway/log, hồ sơ/validation, thông báo, ba asset mẫu, Job criteria/lương không hạ verdict và tắt ghi lịch sử mới, tám màn tối và chỉ hai tùy chọn persist.
+- Bài test chọn đúng màn đang hoạt động khi navigator giữ các màn phía sau ở trạng thái inert; chờ back navigation hoàn tất trước chuyển document. Không force-click hoặc bỏ qua assertion. Lỗi mở tab vào Job thay vì trang chọn module đã được sửa bằng anchor rõ ràng và ma trận cuối kiểm lại.
+- HTTP thật qua UI dev 8081 → Metro proxy → backend: tin tuyển dụng tự soạn yêu cầu phí 500.000 đồng, **HTTP 200 / REAL / PARTIAL / SUSPICIOUS**, Job index **60/100**, **19 criteria**, mở được màn kết quả; không interceptor. Evidence `artifacts/studio-live-job.json`, `studio-live-job-390.png`. Chỉ kiểm transport/render; không gọi đây là benchmark detector.
+- Đã xem ảnh tổng quan sáng/tối, cộng đồng có báo cáo, Graph, thư viện và Job thật. Màu chỉ ở logo/nhận diện, dữ liệu và trạng thái cảnh báo; các symbol còn lại đơn sắc. Report/screenshot `studio-*` ignored.
+- `npm run phone` đã kiểm nhận đúng Expo đang chạy và in URL LAN, proxy health HTTP 200. QR/manifest LAN và luồng validation API không cần mở backend ra LAN. Không tạo tunnel/public deployment hoặc EAS project.
+- Native trên thiết bị / Simulator vẫn **NOT TESTED bởi agent**: chưa tự nghiệm thu camera, bàn phím, Dynamic Type, chia sẻ CSV/file, haptic, SF Symbols hoặc Liquid Glass trên iPhone/Android. Export bundle/ảnh Chrome không thay cho kiểm thử thiết bị; người dùng đã có Expo Go có thể reload bản hiện hành.
+- Cộng đồng/Graph/Gateway/Agent/Logs/danh sách người thân/notification là bản xem trước hoặc RAM tương ứng web. Chưa gửi báo cáo, SMS, invitation, email, push hoặc thực thi công cụ; không có auth/2FA/backend đồng bộ mới. Chỉ theme/rung persist; file mẫu đóng gói không bị dọn như cache picker.
+
+## Các đợt trước (lịch sử)
+
 ## Đợt chỉnh theo ảnh Apple Music — PASS trên Chrome
 
 - Chuyển sang bốn tab chức năng ở dock dưới: Tin nhắn, Liên kết, Tuyển dụng, Giọng nói; giữ URL cũ qua redirect và bản nháp riêng theo tab.

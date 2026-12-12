@@ -15,7 +15,7 @@ export function RecentRow({ item, last = false }: { item: RecentResult; last?: b
     style={({ pressed }) => ({ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: last ? 0 : 1,
       borderBottomColor: colors.line, backgroundColor: pressed ? colors.raised : colors.surface })}>
     <Icon name={check.icon as IconName} size={25} />
-    <View style={{ flex: 1, gap: 3 }}><Label size={15} weight="500">{check.title}</Label><Label size={14} weight="500" style={{ color }}>{RISK_LABEL[risk]}</Label>
+    <View style={{ flex: 1, gap: 3 }}><Label size={15} weight="500">{item.analysis.reasons_vi[0] || check.title}</Label><Label size={14} weight="500" style={{ color }}>{RISK_LABEL[risk]}</Label>
       {item.analysis.analysis_mode === 'MOCK' && <Label size={12} muted>Dữ liệu giả lập</Label>}</View>
     <View style={{ alignItems: 'flex-end', gap: 6 }}><Label size={12} muted>{new Date(item.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</Label><Icon name="next" size={14} color={colors.faint} /></View>
   </Pressable>;
