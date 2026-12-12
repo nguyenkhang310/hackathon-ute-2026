@@ -34,3 +34,8 @@ evaluation-output/
 /backend/features-data/nghia/*.md
 # Shared team status is published; other personal Markdown stays local.
 !/backend/features-data/nghia/status.md
+
+# Secrets kept in personal notes: never commit API keys.
+*api_key*
+*api-key*
+*apikey*
