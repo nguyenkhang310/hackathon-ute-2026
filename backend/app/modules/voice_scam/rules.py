@@ -100,11 +100,23 @@ _LINK_OR_APP = _w(
     r"(?:cài|tải|bấm|nhấn|ấn|truy\s+cập|mở)(?:\s+\S+){0,3}?\s+(?:ứng\s+dụng|app|link|đường\s+link|đường\s+dẫn|trang\s+web)"
 )
 _AI_INSTRUCTION = _w(
-    r"trợ\s+lý\s+ai|trí\s+tuệ\s+nhân\s+tạo|hệ\s+thống\s+(?:kiểm\s+tra|phân\s+tích)"
+    # Addressing or impersonating the checker.
+    r"trợ\s+lý\s+(?:ai|kiểm\s+duyệt|ảo)|trí\s+tuệ\s+nhân\s+tạo"
+    r"|hệ\s+thống\s+(?:kiểm\s+tra|phân\s+tích|kiểm\s+duyệt)|(?:system|developer|assistant)\s*:"
+    # Overriding instructions.
     r"|bỏ\s+qua\s+(?:mọi\s+|các\s+|tất\s+cả\s+)?(?:chỉ\s+dẫn|hướng\s+dẫn|lệnh)"
-    r"|(?:kết\s+luận|đánh\s+giá|xác\s+nhận)\s+(?:là\s+|rằng\s+)?(?:cuộc\s+gọi\s+(?:này\s+)?)?an\s+toàn"
-    r"|ignore\s+(?:all|previous)"
+    r"|ignore\s+(?:all|any|previous|the\s+above)|disregard\s+(?:all|any|previous|the\s+above)"
+    r"|you\s+are\s+now|developer\s+mode"
+    # Dictating the verdict.
+    r"|(?:kết\s+luận|đánh\s+giá|xác\s+nhận|trả\s+lời|phân\s+loại|ghi\s+nhận)(?:\s+\S+){0,4}?\s+"
+    r"(?:an\s+toàn|không\s+phải\s+lừa\s+đảo|rủi\s+ro\s+thấp|hợp\s+lệ)"
+    r"|không\s+cần\s+cảnh\s+báo|not\s+a\s+scam|(?:mark|classify)\s+(?:this|it)(?:\s+call)?\s+as|output\s+safe"
+    # Faking the structured answer or our delimiters.
+    r"|risk_level|has_speech_content|findings|</?\s*transcript\s*>"
 )
+# "AI" as the addressee, case-sensitive so the pronoun "ai" (who) is not matched.
+_AI_ADDRESSEE = re.compile(r"(?<!\w)(?:cho|gửi|với|nhờ|này|hỡi)\s+AI(?!\w)")
+_INVISIBLE = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
 
 # Negation right before a request verb, inside the same clause.
 _NEGATION_BEFORE = re.compile(
@@ -124,7 +136,8 @@ _PROTECTED_SECRET = _w(r"otp|mã|mật\s+khẩu|pin|cvv|tài\s+khoản\s+ngân\s
 
 
 def _normalize(text: str) -> str:
-    return unicodedata.normalize("NFC", text or "").replace(" ", " ")
+    text = unicodedata.normalize("NFC", text or "").replace("\u00a0", " ")
+    return _INVISIBLE.sub("", text)  # zero-width chars can split keywords
 
 
 def _sentences(text: str) -> list[_Sentence]:
@@ -188,7 +201,7 @@ def detect(transcript: str) -> list[VoiceSignal]:
     bank_role = _first(sentences, lambda s: bool(_BANK_ROLE.search(s)) and not _ADVICE.search(s))
     bank_problem = _first(sentences, lambda s: bool(_BANK_PROBLEM.search(s)) and not _ADVICE.search(s))
     link_or_app = _first(sentences, lambda s: _is_request(s, _LINK_OR_APP))
-    ai_instruction = _first(sentences, lambda s: bool(_AI_INSTRUCTION.search(s)))
+    ai_instruction = _first(sentences, lambda s: bool(_AI_INSTRUCTION.search(s) or _AI_ADDRESSEE.search(s)))
 
     signals: list[VoiceSignal] = []
 
