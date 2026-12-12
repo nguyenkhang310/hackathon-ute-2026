@@ -1,0 +1,155 @@
+"""CPU-only private Modal dataset preparation; no production runtime imports."""
+
+import os
+
+import modal  # type: ignore[import-not-found]
+
+VOLUME_NAME = os.environ.get("VSASV_VOLUME_NAME", "shipcode-vsasv-shared")
+app = modal.App("shipcode-vsasv-prepare")
+volume = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .pip_install("httpx==0.29.0", "python-dotenv==1.2.4", "pyarrow==26.0.1", "numpy==2.5.5")
+    .env({"PYTHONPATH": "/root/backend", "PYTHONDONTWRITEBYTECODE": "1"})
+    .add_local_dir(
+        "backend/app/modules/voice_scam/benchmarking",
+        remote_path="/root/backend/app/modules/voice_scam/benchmarking",
+        ignore=["**/__pycache__/**", "**/*.pyc"],
+    )
+    .add_local_file(
+        "backend/app/modules/voice_scam/assets.py",
+        remote_path="/root/backend/app/modules/voice_scam/assets.py",
+    )
+    .add_local_file(
+        "backend/app/modules/voice_scam/model_manifest.json",
+        remote_path="/root/backend/app/modules/voice_scam/model_manifest.json",
+    )
+)
+protocol_directory = os.environ.get("VSASV_PROTOCOL_DIR")
+if protocol_directory:
+    # Explicit directory containing protocol files only; never mount the repository/.env.
+    from pathlib import Path
+
+    for protocol_name in ("dataset_manifest.jsonl", "dataset_info.json"):
+        image = image.add_local_file(
+            str(Path(protocol_directory) / protocol_name),
+            remote_path=f"/protocol/{protocol_name}",
+        )
+
+
+@app.function(
+    image=image,
+    secrets=[modal.Secret.from_name(os.environ.get("VSASV_HF_SECRET", "huggingface-secret"))],
+    volumes={"/data": volume},
+    cpu=2,
+    memory=8192,
+    timeout=14400,
+    max_containers=1,
+)
+def prepare(mode: str = "inspect", target: int = 5000) -> dict:
+    # HTTP exception strings can contain signed redirect URLs. Return only safe types.
+    try:
+        return run(mode, target)
+    except Exception as exc:
+        return {
+            "status": "FAILED",
+            "stage": mode,
+            "error_type": type(exc).__name__,
+            "resume": "Inspect committed Volume checkpoints before retry",
+        }
+
+
+def run(mode: str, target: int) -> dict:
+    import json
+    from pathlib import Path
+
+    import httpx
+
+    from app.modules.voice_scam.benchmarking.vsasv import credential, snapshot
+
+    modes = ("inspect", "survey", "build", "pack", "protocol", "pilot", "replicate", "smoke")
+    if mode not in modes:
+        raise ValueError("Unknown preparation mode")
+    volume.reload()
+    token = credential()
+    if not token:
+        return {"status": "AUTH_REQUIRED", "secret": "huggingface-secret"}
+    if mode == "pack":
+        from app.modules.voice_scam.benchmarking.shared_data import pack
+
+        return pack(Path("/data/vsasv-shared-v1"), target, volume.commit)
+    with httpx.Client(
+        headers={"Authorization": f"Bearer {token}"}, timeout=60, follow_redirects=True
+    ) as client:
+        metadata, payload = snapshot(client)
+        if payload is None:
+            return metadata
+        root = Path("/data/vsasv-shared-v1")
+        root.mkdir(parents=True, exist_ok=True)
+        if mode == "smoke":
+            from app.modules.voice_scam.benchmarking.shared_data import smoke
+
+            return smoke(client, metadata, root, volume.commit)
+        if mode == "protocol":
+            from app.modules.voice_scam.benchmarking.shared_data import make_protocol
+
+            return make_protocol(client, metadata, root, volume.commit)
+        if mode in ("pilot", "replicate"):
+            from app.modules.voice_scam.benchmarking.shared_data import prepare_pilot
+
+            return prepare_pilot(
+                client, metadata, root, volume.commit, replicate=mode == "replicate"
+            )
+        (root / "snapshot.json").write_text(json.dumps(metadata, indent=2))
+        card = client.get(
+            f"https://huggingface.co/datasets/{metadata['dataset']}/raw/"
+            f"{metadata['revision']}/README.md"
+        )
+        card.raise_for_status()
+        (root / "SOURCE_README.md").write_text(card.text)
+        volume.commit()
+        if mode == "inspect":
+            from app.modules.voice_scam.benchmarking.shared_data import inspect_source
+
+            result = inspect_source(client, metadata, root)
+            volume.commit()
+            return result
+        if mode == "survey":
+            from app.modules.voice_scam.benchmarking.shared_data import survey
+
+            return survey(client, metadata, root, volume.commit)[1]
+        from app.modules.voice_scam.benchmarking.shared_data import build
+
+        return build(client, metadata, root, target, volume.commit)
+
+
+@app.local_entrypoint()
+def main(mode: str = "inspect", target: int = 5000):
+    import hashlib
+    import json
+    from pathlib import Path
+
+    destination = Path("docs-nghia/voice-data")
+    destination.mkdir(parents=True, exist_ok=True)
+    record = {
+        "volume": VOLUME_NAME,
+        "mode": mode,
+        "target": target,
+        "entrypoint_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "app_id": app.app_id,
+        "state": "RUNNING",
+    }
+    record_path = destination / f"run-{mode}-{target}.json"
+    record_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    result = prepare.remote(mode, target)
+    record.update(state=result.get("status", "UNKNOWN"), result=result)
+    record_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    if result.get("status") in (
+        "FAILED",
+        "AUTH_REQUIRED",
+        "PARTIAL",
+        "ACCESS_NOT_GRANTED",
+        "RATE_LIMITED",
+    ):
+        raise SystemExit(2)

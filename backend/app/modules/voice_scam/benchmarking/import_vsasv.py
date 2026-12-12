@@ -30,7 +30,13 @@ SEED = "shipcode-vsasv-v1"
 VERIFIED_REVISION = "92de668616780ed4f3d7f58a82262f82b56b4557"
 # Chosen using schema/type/size probes only, before model scores. Never add a shard to improve EER.
 PILOT_SHARDS = (200, 384, 0, 80, 256, 352, 416, 424)
-TYPE_MAP = {"bonafide": "bonafide", "voice_conversion": "spoof", "adversarial_attack": "spoof"}
+# The full pinned 432-shard survey also contains 760 replay attack examples.
+TYPE_MAP = {
+    "bonafide": "bonafide",
+    "voice_conversion": "spoof",
+    "adversarial_attack": "spoof",
+    "replay": "spoof",
+}
 
 
 def split_for(speaker: str) -> str:
@@ -62,9 +68,9 @@ def float_wav(samples: Any, rate: int) -> bytes:
 
 
 def export(snapshot_path: Path, output: Path, per_class: int = 48) -> dict[str, Any]:
-    import numpy as np
-    import pyarrow as pa  # type: ignore[import-untyped]
-    import pyarrow.parquet as pq  # type: ignore[import-untyped]
+    import numpy as np  # type: ignore[import-not-found]
+    import pyarrow as pa  # type: ignore[import-not-found,import-untyped]
+    import pyarrow.parquet as pq  # type: ignore[import-not-found,import-untyped]
 
     token = credential()
     if not token:

@@ -170,3 +170,180 @@ Các bước xử lý của model mới được ghi trong manifest của model 
 mốc chẩn đoán baseline sau khi đã xem kết quả. Khi chọn model từ một tập đã xem, cần một tập
 evaluation độc lập mới để xác nhận lựa chọn. Format bàn giao model và ví dụ manifest ở
 [Voice README](README.md#chọn-model-và-bàn-giao-checkpoint).
+
+## 7. VSASV protocol v2: bốn account Modal độc lập
+
+### Bắt đầu nhanh — shared infrastructure
+
+Từ root repo, dùng Python 3.12 và Modal CLI `1.7.0` (đã smoke test):
+
+```powershell
+python -m pip install modal==1.7.0
+modal setup
+```
+
+Tạo Secret cá nhân trong Modal Dashboard, chứa `HF_TOKEN` có quyền dataset; không gửi token
+qua chat hoặc đặt token trong lệnh lưu history. Image CPU tự cài dependency khóa tại
+`prepare_shared.py`: httpx 0.29.0, python-dotenv 1.2.4, pyarrow 26.0.1, numpy 2.5.5.
+Không thay dependency/lock production. Evaluator dùng môi trường backend hiện có
+(`uv sync --frozen --group dev` từ `backend/`); baseline cần optional Voice environment riêng.
+Script chuẩn bị chỉ khai báo CPU; mỗi model tự cấu hình GPU/model dependencies sau.
+Muốn dùng data trong GPU job riêng: mount `modal.Volume.from_name('<volume-cua-ban>')`
+tại `/data`, đọc `/data/vsasv-shared-v1/`; reload trước khi đọc cập nhật và commit sau khi
+ghi checkpoint. Không cần tài khoản hoặc Volume của Nghĩa.
+
+Nhận hai file protocol qua kênh riêng; khi còn PROVISIONAL chỉ chuẩn bị adapter và smoke,
+chưa train/evaluate chính thức. Tự chạy `protocol` cũng tạo candidate từ revision/seed cố định,
+nhưng mọi người phải đối chiếu hash của owner trước khi dùng cùng cohort.
+
+```powershell
+$env:VSASV_VOLUME_NAME = '<volume-smoke-rieng>'
+$env:VSASV_HF_SECRET = '<secret-cua-ban>'
+$env:VSASV_PROTOCOL_DIR = '<thu-muc-hai-file-protocol>'
+modal run backend/app/modules/voice_scam/benchmarking/prepare_shared.py --mode smoke --target 8
+```
+
+Smoke tải thật 8 mẫu đủ hai nhãn/bốn partition, kiểm source shard/WAV hash, parser và
+resume không tải lại; lưu trong `vsasv-shared-v1/smoke/`. Đây là SMOKE_ONLY, không được gọi
+là pilot chính thức. Nếu clip candidate không đạt quality gate, smoke fail rõ; owner phải
+validate/reselect cohort, không tự bỏ kiểm tra audio. Dùng Volume smoke riêng mỗi protocol.
+
+Đã thực thi trên Modal CPU, app `ap-ytuNcts9k5aq1Qcn9112mi`: 8 mẫu, 6 shard,
+447.743.172 byte tải, resume 0 byte, `SMOKE_VERIFIED`. Manifest smoke SHA-256
+`e19fdd7e1b7a4f152b00e477954f9f32a46b4d92106f53fec00b15fb602c44c7`.
+Evaluator cũng chạy với manifest thật và score tổng hợp có đánh dấu rõ để kiểm metrics;
+đây không phải bằng chứng chất lượng model. Chưa chạy trên account ba thành viên;
+khả năng độc lập đã kiểm qua Volume mới rỗng và tên Secret/Volume cấu hình riêng.
+Strict mypy toàn script offline còn lỗi annotation; không coi đó là kiểm tra đã đạt.
+Windows focused regression: 153 passed, 2 skipped (NumPy thiếu ở backend venv và quyền
+symlink Windows); Ruff scoped đạt. Pilot candidate hiện đủ 8.000 metadata rows, SHA-256
+`1003a71c5856903c6fe190d0783f4baa8eb9513f88c198633cda6831413d2723`,
+vẫn PROVISIONAL cho tới khi audio validate. Hash sẽ đổi khi owner chốt WAV/rejections.
+
+Phân công: Nghĩa — Ishiki Deepfake 0.5 Compact 86.8M; Long — DF Arena 1B;
+Trung Khang — Tamarillo Voice Deepfake Guard Base; Nguyên Khang —
+`mo-thecreator/Deepfake-audio-detection`. AASIST-L chỉ là baseline, không fine-tune.
+SEA-Spoof đã hủy. Mỗi người dùng account, Secret, Volume, GPU và credit riêng.
+Không có Volume dùng chung giữa các tài khoản; chỉ chia sẻ protocol và script.
+
+Dataset [VSASV](https://huggingface.co/datasets/hustep-lab/VSASV-Dataset), revision khóa
+`92de668616780ed4f3d7f58a82262f82b56b4557`, CC-BY-NC-4.0, gated.
+Dùng nghiên cứu phi thương mại, giữ attribution, không công khai audio hoặc token.
+[Paper Interspeech 2024](https://www.isca-archive.org/interspeech_2024/hoang24b_interspeech.html).
+Từng thành viên phải có quyền truy cập phù hợp, không chuyển token giữa tài khoản.
+
+Khảo sát metadata đủ 432 shard, 220.963 mẫu, 1.141 speaker:
+
+| utt_type | Số mẫu | Binary label |
+| --- | ---: | --- |
+| bonafide | 98.305 | bonafide |
+| voice_conversion | 60.949 | spoof |
+| adversarial_attack | 60.949 | spoof |
+| replay | 760 | spoof |
+
+`label` gốc là speaker ID. Nguồn không có utt_type TTS, không được suy diễn mọi spoof là
+AI deepfake. Ưu tiên báo kết quả voice_conversion, vẫn giữ các nhóm còn lại riêng.
+Metadata khảo sát truyền 29.793.611 byte; không tải toàn bộ 69,22 GB chỉ để khảo sát.
+Card cho biết bản phát hành thiếu một phần so với paper, không có taxonomy generator/dialect.
+
+### Cohort và ranh giới pilot/final
+
+| Partition | FULL candidate | PILOT |
+| --- | ---: | ---: |
+| train | 35.000 | 5.600 |
+| validation | 5.000 | 800 |
+| calibration | 2.500 | 400 |
+| final test / pilot evaluation | 7.500 | 1.200 |
+
+Full speaker split cố định theo SHA-256 với seed `shipcode-vsasv-shared-v1`.
+Pilot train thuộc full train, pilot calibration thuộc full calibration. Pilot validation
+và pilot evaluation đều thuộc full validation, nhưng tách speaker bằng subpartition cố định.
+**Không có final test trong pilot.** Full test không dùng chọn checkpoint/ngưỡng;
+validation phục vụ chọn checkpoint, calibration chỉ chốt threshold.
+
+Loại khỏi final test speaker xuất hiện trong tám shard pilot cũ (30 speaker bị loại bảo thủ
+vì không có manifest 171 mẫu cũ tại checkout). Kiểm ID và checksum trùng. Nguồn chưa xác minh
+original recording/matched pair của mọi chuyển đổi: chỉ chứng minh speaker-disjoint;
+**recording-disjointness còn NOT VERIFIED**. Không gọi đây là official held-out benchmark.
+
+`dataset_manifest.jsonl` khóa dataset/revision, source shard/hash/byte size, row ID, source file,
+sample ID, speaker, utt_type, binary label, full partition, pilot partition, audio path/hash,
+provenance và status từng row. `dataset_info.json` có manifest SHA-256, count/speaker từng
+partition, quota, seed, giới hạn và trạng thái. Full cohort luôn PROVISIONAL khi chưa validate
+full audio. Pilot chỉ VERIFIED khi đủ quota, không leakage/trùng và mọi pilot WAV đã xác minh.
+Không thay tên file candidate thành final để bỏ qua bước này.
+
+Audio: IEEE float32 WAV tại sample rate gốc, không int16 quantization/resample/denoise.
+Nguồn float64 chuyển float32 theo importer cũ; không tuyên bố bit-exact so với float64 nguồn.
+Cohort mono, finite, 2–15 giây, WAV tối đa 10 MiB. Mỗi model tự preprocessing phù hợp.
+Archive gzip nén lossless các WAV đã xuất. Các clip ngoài cohort có rejection reason.
+
+### Chủ protocol: tạo candidate, chốt pilot
+
+Chạy từ root, Python có Modal CLI. Secret cá nhân chứa HF_TOKEN, không in token.
+Các lệnh dưới không khai báo GPU. Không chạy hai audio writer cùng lúc trên cùng Volume.
+Job metadata có thể đọc receipt immutable và xuất file protocol riêng khi exporter cũ đang chạy.
+
+```powershell
+$env:VSASV_VOLUME_NAME = '<volume-ca-nhan>'
+$env:VSASV_HF_SECRET = '<secret-ca-nhan>'
+modal run -d backend/app/modules/voice_scam/benchmarking/prepare_shared.py --mode protocol --target 8000
+modal run -d backend/app/modules/voice_scam/benchmarking/prepare_shared.py --mode pilot --target 8000
+modal volume get <volume-ca-nhan> /vsasv-shared-v1/dataset_manifest.jsonl docs-nghia/voice-data/protocol/dataset_manifest.jsonl
+modal volume get <volume-ca-nhan> /vsasv-shared-v1/dataset_info.json docs-nghia/voice-data/protocol/dataset_info.json
+```
+
+`protocol` dùng cache metadata; nếu chưa có mới khảo sát. `pilot` tái sử dụng WAV/receipt cũ,
+chỉ đọc shard có mẫu pilot còn thiếu. Nếu source clip không hợp lệ, owner ghi rejection và
+chọn mẫu thay thế từ cùng FULL candidate và đúng nhóm speaker. Không dùng model score
+để chọn mẫu. Bản 5k/20k cũ chỉ là cache lịch sử, không phải cohort training hiện hành.
+Đợt 5k đã xuất 4.527 mẫu/134 speaker, 1.490.455.272 byte audio trong 531,39 giây build;
+đọc 55 shard/5.804.541.545 byte. Không cộng con số này thành pilot 8k.
+
+### Ba thành viên khác: tái tạo đúng pilot trên Modal riêng
+
+Nhận hai file protocol từ owner qua kênh riêng; kiểm SHA-256 khớp dataset_info. Chờ
+`pilot_status=VERIFIED` trước khi train. Không cần tải audio từ máy Nghĩa.
+
+```powershell
+modal profile activate <profile-cua-ban>
+$env:VSASV_VOLUME_NAME = '<volume-rieng-cua-ban>'
+$env:VSASV_HF_SECRET = '<secret-rieng-co-HF_TOKEN>'
+$env:VSASV_PROTOCOL_DIR = '<thu-muc-chi-chua-hai-file-protocol>'
+modal run -d backend/app/modules/voice_scam/benchmarking/prepare_shared.py --mode replicate --target 8000
+```
+
+Script chỉ mount hai file protocol, benchmarking và hai file metadata asset phụ thuộc,
+không mount repo/.env/optional venv. Manifest trên `/protocol`, Volume riêng trên `/data`;
+WAV nằm `/data/vsasv-shared-v1/audio/`. Hash shard và từng WAV phải khớp canonical manifest.
+Resume dùng lại receipt/audio đúng hash. Không xóa cache hay đổi account âm thầm.
+Nếu một mẫu lỗi, replication report là PARTIAL, liệt kê missing sample IDs; không tự thay
+mẫu hoặc bỏ khỏi denominator. Owner phân biệt lỗi tải tạm thời với lỗi dữ liệu thật và
+phát hành lại manifest/info cùng hash mới cho cả bốn người nếu phải đổi cohort.
+Không trộn benchmark từ hai manifest hash. Chưa tự động tải/train full 50k.
+
+### Evaluator chung
+
+Mỗi model xuất JSONL: một metadata row rồi đúng calibration/raw và evaluation ×
+raw/telephone/mp3_64k. Thiếu/thừa/trùng row bị từ chối. Ca inference lỗi phải có score null,
+để coverage giảm. Ngưỡng duy nhất từ calibration/raw, giữ cho mọi attack type/codec.
+
+```json
+{"type":"metadata","schema_version":1,"manifest_sha256":"<64hex>","model_id":"<id>","model_revision":"<revision>","checkpoint_sha256":"<64hex>","score_direction":"higher_is_spoof","latency_scope":"warm_end_to_end"}
+{"id":"<sample_id>","condition":"raw","score":0.3,"latency_ms":12.0}
+```
+
+Score direction chốt trước test: higher_is_spoof hoặc lower_is_spoof; không đảo khi AUC xấu.
+Score là margin/raw output, không tự gọi là xác suất. Stress recipe ở evaluate.transform,
+model tự preprocessing riêng. Latency warm gồm decode/preprocess/inference, không tính tải
+model hoặc tạo stress fixture; chỉ so cùng thiết bị/threads hoặc tách bảng CPU/GPU.
+
+```powershell
+cd backend
+.venv/Scripts/python.exe -m app.modules.voice_scam.benchmarking.score_manifest --manifest ../docs-nghia/voice-data/protocol/dataset_manifest.jsonl --scores ../docs-nghia/voice-data/ishiki.jsonl --output ../docs-nghia/voice-data/ishiki-report.json
+```
+
+Đo Precision/Recall/F1/FPR, confusion matrix, EER/AUC, coverage từng lớp, latency p50/p95.
+Báo riêng VC/adversarial/replay so với bonafide, chung threshold; không suy TTS. CSV legacy
+vẫn được hỗ trợ. JSONL có pilot PROVISIONAL bị từ chối toàn bộ, không tự bỏ row để nâng điểm.
+Evaluator sẵn sàng không có nghĩa bốn model đã benchmark hoặc đạt chất lượng tiếng Việt.

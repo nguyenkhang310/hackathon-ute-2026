@@ -145,11 +145,15 @@ luyện trên ASVspoof 2019 LA, chưa fine-tune trên giọng Việt. `authentic
 Nhận ra một bản TTS tiếng Việt không chứng minh chống voice-cloning mới tốt. Không phát hiện
 mọi replay, partial spoof, danh tính người nói hoặc lừa đảo chỉ từ waveform. Không có video.
 
-Nguồn ưu tiên NK-V02: [VSASV của HuSTeP](https://huggingface.co/datasets/hustep-lab/VSASV-Dataset)
-(CC BY-NC 4.0, gated; tác giả thông báo một phần dữ liệu thiếu) và
-[SEA-Spoof](https://huggingface.co/datasets/Jack-ppkdczgx/SEA-Spoof) có tiếng Việt nhưng yêu cầu
-duyệt nghiên cứu phi thương mại. Đã dùng token được cấp quyền để lấy subset VSASV; chưa tải
-SEA-Spoof. Pilot tách speaker, giữ ngưỡng calibration cho evaluation, đo EER/FPR/FNR và stress
+Nguồn hiện hành: [VSASV của HuSTeP](https://huggingface.co/datasets/hustep-lab/VSASV-Dataset)
+(CC BY-NC 4.0, gated; tác giả thông báo một phần dữ liệu thiếu).
+**Đã hủy kế hoạch SEA-Spoof** theo quyết định team. Bộ dữ liệu chung cho Ishiki Compact,
+DF Arena 1B, Tamarillo Base và `mo-thecreator/Deepfake-audio-detection` dùng cùng
+revision/manifest/protocol; **mỗi thành viên có Modal account, Secret, credit và Volume riêng**.
+AASIST-L chỉ là baseline, không fine-tune. Kế hoạch hiện hành: pilot 8.000 trong development,
+full candidate 50.000; chưa tải/train full khi chưa được duyệt. Xem
+[protocol và lệnh Modal độc lập](BENCHMARK.md#7-vsasv-protocol-v2-bốn-account-modal-độc-lập).
+Pilot tách speaker, giữ ngưỡng calibration cho evaluation, đo EER/FPR/FNR và stress
 codec. Metadata dialect/generator/recording/transcript-pair còn thiếu; không tự đoán. Đây là
 custom split từ bản train, không phải official test; xem VSASV_PILOT.md trước khi demo.
 
