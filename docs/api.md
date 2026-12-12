@@ -335,6 +335,35 @@ bổ sung của scorecard hiện luôn `hard=false`; cùng một mã phí/nạp 
 trùng khi detector Job đã phát mã đó. `job_details` không chứng minh danh tính người tuyển,
 nội dung trong link, hay tính thật của bài đăng.
 
+**Bổ sung 12/12 tối (TK, additive, không đổi field cũ):**
+
+- *AI duyệt tín hiệu từ khóa.* Khi chạy REAL, Job gửi kèm các tín hiệu luật tìm được; Gemini trả
+  thêm `rule_reviews` (nội bộ, không ra HTTP) với `CONFIRMED|NOT_A_DEMAND`. Tín hiệu bị AI gỡ
+  biến mất khỏi `signals`/`criteria` và được ghi vào `limitations_vi` ("AI đã xem lại tín hiệu
+  từ khóa … không phải yêu cầu ứng viên; đã bỏ"). Mẫu đòi tiền rõ ràng (nạp tiền để nhận việc,
+  phí giữ chỗ/hồ sơ, đặt cọc, OTP/mật khẩu…) **không** gỡ được. Khi AI đã đọc tin, scorecard chỉ
+  tự thêm tiêu chí tiền từ từ khóa nếu khớp mẫu rõ ràng đó. AI lỗi → luật như cũ.
+- *Mã tín hiệu mới* (hard=false, source rule/model): `JOB_DOCUMENT_HOLD`, `JOB_SECRECY_PRESSURE`,
+  `JOB_MINOR_TARGETING`, `JOB_ABROAD_LURE`. `JOB_WAGE_ANOMALY` không còn được scorecard phát
+  thêm; lương chỉ cộng điểm ở tiêu chí `WAGE`.
+- *Tra mã số thuế.* Tin ghi rõ "MST/mã số thuế/mã số doanh nghiệp: 10 hoặc 13 số" → backend tra
+  `api.vietqr.io/v2/business/{mst}` (timeout 4–5 s, cache 6 giờ, chỉ gửi MST). Tiêu chí mới nhóm E:
+  `TAX_NOT_FOUND` (+25, signal `JOB_TAX_INVALID`), `TAX_INACTIVE` (+20, `JOB_TAX_INACTIVE`),
+  `TAX_NAME_MISMATCH` (+20, `JOB_TAX_MISMATCH`); nhóm H: `TAX_VERIFIED` (−10). Có một trong ba tiêu
+  chí xấu → chỉ số tối thiểu 50. Chỉ so tên khi tin có tên công ty ("Công ty: X" hoặc "Công ty
+  TNHH/CP X …"); MST thật mà tin không ghi tên → không cộng/trừ điểm, bước xác minh nêu tên đăng
+  ký. Các signal này source `reputation`, hard=false. Dịch vụ lỗi/hết
+  giờ/mã trả khác → **không** coi là "không tồn tại", chỉ ghi vào `not_checked_vi`. Tắt bằng env
+  `JOB_TAX_LOOKUP=off`.
+- *Lương theo nghề.* `wage` thêm `market_label_vi`, `market_median_million`, `market_p90_million`
+  (triệu/tháng; `null` nếu không đoán được nghề hoặc trả theo đơn). Nguồn: 4.700 tin VietJobs
+  (MIT, 7/2025) trong `modules/job_scam/wage_market.json`. Mức thấp của tin ≤ p90 của nghề và
+  không phải hoa hồng → `WAGE` 0 điểm; `explanation_vi` nêu trung vị/p90.
+- *Chống nhầm từ đồng dạng khi bỏ dấu.* Tin có dấu: "tiến/tiên", "chuyên/chuyến", "kiểm tra",
+  "dao động", "hợp đồng"… không còn khớp các luật tiền/phí. Câu mô tả nhiệm vụ của vị trí (vd
+  "thu chi tiền mặt", "kiểm tra hồ sơ thanh toán") không tính là đòi tiền ứng viên; tín hiệu bị bỏ
+  được ghi trong `limitations_vi`.
+
 ### Hybrid Phishing đã triển khai — bổ sung 12/12/2026
 
 `AnalysisResponse` có thể có `phishing_details`; frontend cũ được phép bỏ qua. Response được kiểm bằng Pydantic `schemas/http.py:AnalysisResponse`; frontend kiểm Zod và HTTP tests kiểm contract. Shared `ModuleResult` không đổi.

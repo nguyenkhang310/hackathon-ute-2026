@@ -104,7 +104,7 @@ def test_legal_basis_quotes_the_verified_articles() -> None:
         (
             "Việc nhẹ tại nhà, không cần kinh nghiệm, 500k-1tr/ngày, 1-2 tiếng mỗi ngày.",
             "WAGE",
-            "JOB_WAGE_ANOMALY",
+            "WAGE_POINTS_ONLY",
         ),
     ],
 )
@@ -116,7 +116,11 @@ def test_each_risky_behaviour_is_scored_with_a_quote(
     row = next(c for c in result.scorecard.criteria if c.code == criterion)
     assert row.evidence and row.basis
     all_codes = codes(result) | {s.code for s in report_for(text).module_result.signals}
-    assert signal in all_codes
+    if signal == "WAGE_POINTS_ONLY":
+        # A high wage is a weak sign: it adds points but never raises a signal on its own.
+        assert not all_codes & {"JOB_WAGE_ANOMALY"}
+    else:
+        assert signal in all_codes
 
 
 @pytest.mark.parametrize(

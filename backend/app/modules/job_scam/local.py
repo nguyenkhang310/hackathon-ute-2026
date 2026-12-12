@@ -130,6 +130,12 @@ def extract_entities(text: str) -> ExtractedEntities:
     )
 
 
+_TAX_CODE = re.compile(
+    r"(?i)(?:\bmst\b|mã số thuế|ma so thue|mã số doanh nghiệp|ma so doanh nghiep|tax code)"
+    r"\s*(?:là|la|:|：|\.)?\s*(\d{10}(?:-\d{3})?)(?![\d-])"
+)
+
+
 def extract_facts(
     text: str, company_name: str | None = None, job_title: str | None = None
 ) -> JobFacts:
@@ -166,4 +172,5 @@ def extract_facts(
         company_website=company_website,
         salary_min_vnd=minimum,
         salary_max_vnd=maximum,
+        tax_code=tax.group(1) if (tax := _TAX_CODE.search(text)) else None,
     )

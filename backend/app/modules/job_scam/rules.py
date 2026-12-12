@@ -5,6 +5,7 @@ import unicodedata
 from dataclasses import dataclass
 from types import MappingProxyType
 
+from app.modules.job_scam.textnorm import is_toned, neutralise
 from app.schemas.analysis import Severity
 
 
@@ -34,6 +35,19 @@ RULES = MappingProxyType(
         ),
         "JOB_INCOME_PROMISE": RuleDefinition(
             "low", "Có lời hứa thu nhập dễ dàng; riêng dấu hiệu này chưa chứng minh lừa đảo."
+        ),
+        # Detected by the AI reader or the scorecard; never by detect_rules().
+        "JOB_DOCUMENT_HOLD": RuleDefinition(
+            "medium", "Có yêu cầu giữ/thế chấp bản chính giấy tờ tùy thân hoặc văn bằng."
+        ),
+        "JOB_SECRECY_PRESSURE": RuleDefinition(
+            "medium", "Có yêu cầu giấu người thân hoặc xóa tin nhắn."
+        ),
+        "JOB_MINOR_TARGETING": RuleDefinition(
+            "medium", "Tin nhắm tới người dưới 15 tuổi hoặc bỏ qua giấy tờ tùy thân."
+        ),
+        "JOB_ABROAD_LURE": RuleDefinition(
+            "medium", "Có lời mời đi làm nước ngoài kiểu việc nhẹ lương cao, bỏ qua thủ tục."
         ),
     }
 )
@@ -76,7 +90,9 @@ _TOPUP = re.compile(
     r"nop(?=\s+(?:phi|tien|coc|truoc|khoan|mot khoan|[0-9])))\b"
 )
 _FEE = re.compile(r"\b(?:phi|tien coc|dat coc|ky quy)\b")
-_MONEY = re.compile(r"\b(?:tien|so du|phi|dong|vnd|trieu|nghin|ngan|[0-9]+[.,]?[0-9]*k)\b")
+_MONEY = re.compile(
+    r"\b(?:tien|so du|phi|dong|vnd|trieu|nghin|ngan(?!\s+hang)|[0-9]+[.,]?[0-9]*k)\b"
+)
 _JOB_CONDITION = re.compile(
     r"\b(?:nhan viec|nhan ho so|ung tuyen|tuyen dung|kich hoat|giu cho|phong van|"
     r"bat dau (?:cong viec|lam viec)|truoc khi (?:lam|nhan)|ho so)\b"
@@ -110,7 +126,7 @@ _RECRUITER_RECIPIENT = re.compile(
 )
 _EMPLOYER_PAYS = re.compile(
     r"\b(?:cong ty|doanh nghiep|nha tuyen dung|chung toi)\s+"
-    r"(?:(?:se|truc tiep|chu dong)\s+)?(?:chi tra|thanh toan|hoan tra|hoan lai|dong|nap|tra)\b"
+    r"(?:(?:se|truc tiep|chu d[oq]ng)\s+)?(?:chi tra|thanh toan|hoan tra|hoan lai|dong|nap|tra)\b"
 )
 _DEMAND = re.compile(r"\b(?:can|phai|yeu cau|bat buoc|vui long|hay|ung vien|chi can)\b")
 _URGENCY = re.compile(r"\b(?:ngay|gap|trong \d+ phut|truoc \d+ gio)\b")
@@ -125,6 +141,18 @@ _HYPE = re.compile(
 _REVIEW_QUESTION = re.compile(
     r"\b(?:co nen|co phai|can tu van|kiem tra|danh gia|toi nhan duoc|ho nhan|ho noi)\b"
 )
+
+
+# Unambiguous demands that an AI review may NOT clear (anti prompt-injection safety net).
+_STRONG_DEMAND = re.compile(
+    r"\b(?:de (?:duoc )?(?:nhan|lam|giu cho|kich hoat|mo khoa|rut)|giu cho|giu suat|kich hoat|"
+    r"phi (?:ho so|dang ky|dao tao|giu cho)|dat coc|ky quy|truoc khi (?:di lam|nhan viec|lam)|"
+    r"nap (?:them|tien)|ma otp|mat khau)\b"
+)
+
+
+def strong_demand(text: str) -> bool:
+    return bool(_STRONG_DEMAND.search(normalize(neutralise(text))))
 
 
 def clauses(text: str) -> list[str]:
@@ -193,12 +221,18 @@ def detect_rules(text: str) -> list[RuleFinding]:
     if not _JOB_CONTEXT.search(normalize(text)):
         return []
     findings: dict[str, RuleFinding] = {}
+    toned = is_toned(text)
+
+    def view(part: str) -> str:
+        # Tone-aware: "thăng tiến", "chuyên nghiệp", "kiểm tra", "dao động" are not money words.
+        return normalize(neutralise(part, toned))
+
     parts = clauses(text)
     cursor = 0
     for index, original in enumerate(parts):
         start = text.index(original, cursor)
         cursor = start + len(original)
-        clause = normalize(original)
+        clause = view(original)
         if is_advisory(original):
             continue
         pays = _positive_actions(_PAY, clause)
@@ -222,8 +256,8 @@ def detect_rules(text: str) -> list[RuleFinding]:
             # never link unrelated paragraphs or scan the entire document.
             if (
                 re.fullmatch(r"[,.!?][ \t]*", separator)
-                and _NEXT_TASK.search(normalize(following))
-                and _TASK.search(normalize(following))
+                and _NEXT_TASK.search(view(following))
+                and _TASK.search(view(following))
                 and not is_advisory(following)
                 and next_start + len(following) - start <= 320
             ):

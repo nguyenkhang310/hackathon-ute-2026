@@ -15,6 +15,8 @@ class JobFacts(ContractModel):
     company_website: str | None = Field(default=None, max_length=2048, repr=False)
     salary_min_vnd: int | None = Field(default=None, ge=0)
     salary_max_vnd: int | None = Field(default=None, ge=0)
+    # Public business identifier (TK): verified against the tax registry through VietQR.
+    tax_code: str | None = Field(default=None, pattern=r"^\d{10}(?:-\d{3})?$")
 
     @model_validator(mode="after")
     def salary_order(self) -> Self:
