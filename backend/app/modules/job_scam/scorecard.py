@@ -67,7 +67,8 @@ EXTRA_SIGNALS = {
 # --- Deterministic patterns on fold()ed text (lower-case, no tone marks, same length). ---
 _CLAUSE = re.compile(r"[^\n;!?]+?(?:\.(?!\d)|[\n;!?]|$)")
 _NEGATED = re.compile(
-    r"\b(?:mien phi|khong (?:thu|mat|can dong|can nop|yeu cau|bao gio)|ho tro|cong ty chiu|"
+    r"\b(?:mien phi|khong (?:thu|mat|(?:can |phai )?(?:dong|nop|nap|ung|chuyen|thanh toan)|"
+    r"yeu cau|bao gio)|ho tro|cong ty chiu|"
     r"duoc cap|duoc phat|khong co bat ky)\b"
 )
 _FEE = re.compile(

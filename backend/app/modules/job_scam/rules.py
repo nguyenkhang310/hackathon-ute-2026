@@ -98,6 +98,13 @@ _JOB_CONDITION = re.compile(
     r"bat dau (?:cong viec|lam viec)|truoc khi (?:lam|nhan)|ho so)\b"
 )
 _TASK = re.compile(r"\b(?:nhiem vu|hoa hong|don hang|tai khoan lam viec|rut tien)\b")
+# Require the payment and the release of job earnings in the same clause.
+_WITHDRAWAL_PAYMENT = re.compile(
+    r"\b(?:bu\s+(?:so du am|tien|\d[\d.,]*\s*(?:k|trieu|nghin|vnd|dong|d)\b)|"
+    r"(?:thanh toan|dong|nop)\s+(?:tien\s+)?(?:thue|phi))"
+    r"[^.!?;\n]{0,45}?\b(?:de|moi duoc|truoc khi)\s+"
+    r"(?:he thong\s+)?(?:rut|giai ngan|mo khoa)\s+(?:tien|hoa hong|thu nhap)\b"
+)
 _SHARE = re.compile(r"\b(?:gui|cung cap|doc|giao|chuyen|chia se)\b")
 _SECRET = re.compile(r"\b(?:otp|mat khau|ma xac thuc|thong tin dang nhap)\b")
 _NEGATED = re.compile(r"\b(?:khong|chua|chang|dung|cam)(?:\s+\w+){0,7}\s*$")
@@ -152,7 +159,8 @@ _STRONG_DEMAND = re.compile(
 
 
 def strong_demand(text: str) -> bool:
-    return bool(_STRONG_DEMAND.search(normalize(neutralise(text))))
+    view = normalize(neutralise(text))
+    return bool(_STRONG_DEMAND.search(view) or _positive_actions(_WITHDRAWAL_PAYMENT, view))
 
 
 def clauses(text: str) -> list[str]:
@@ -266,7 +274,9 @@ def detect_rules(text: str) -> list[RuleFinding]:
         codes: list[str] = []
         if pays and fee and job_condition and demanded and not employer_pays and not paperwork_cost:
             codes.append("JOB_UPFRONT_FEE")
-        if topups and money and task and not employer_pays:
+        if not employer_pays and (
+            (topups and money and task) or _positive_actions(_WITHDRAWAL_PAYMENT, clause)
+        ):
             codes.append("JOB_TASK_TOPUP")
         if _requests_secret(shares, clause) and not employer_pays:
             codes.append("JOB_CREDENTIAL_REQUEST")

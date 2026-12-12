@@ -97,6 +97,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
     .slice(0, 3)
 
   const reasons = r.reasons_vi.slice(0, 3)
+  const jobBasis = r.job_details?.criteria?.filter(c => c.status === 'HIT' && c.evidence && c.basis.length).slice(0, 3) ?? []
   const explanation = scamExplanation(r.signals)
   const hasExplanation = explanation.findings.length > 0
   const onlyPhishing = r.modules_run.length === 1 && r.modules_run[0] === 'phishing' && !!r.phishing_details
@@ -241,6 +242,25 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         )}
 
         {r.phishing_details && <PhishingDetails details={r.phishing_details} />}
+
+        {jobBasis.length > 0 && (
+          <Section title="Nguồn đối chiếu">
+            <ul className="space-y-2 text-[15px]">
+              {jobBasis.map(criterion => (
+                <li key={criterion.code} className="rounded-[14px] border border-line px-4 py-3">
+                  <p className="font-medium text-ink">{criterion.label_vi}</p>
+                  <ul className="mt-1 space-y-1">
+                    {criterion.basis.map(source => (
+                      <li key={source.url}>
+                        <a className="text-navy underline underline-offset-2" href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
 
         {recs.length > 0 && (
           <Section title="Nên làm gì">

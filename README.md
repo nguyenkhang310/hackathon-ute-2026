@@ -46,7 +46,7 @@ plan.md                           # Task, dependency, nghiệm thu, prompt giao 
 AGENTS.md                         # Quy tắc chung và quyền sở hữu
 ```
 
-**Ba luồng đã ghép trong một HTTP backend:** Scam Assistant text/ảnh dùng code Nguyên Khang; Job Scam dùng `JobScamModule.assess()` của Long + Trung Khang và danh mục kênh tuyển dụng; URL/QR dùng Hybrid Phishing của Nghĩa. Nội dung có URL được bổ sung Phishing, giữ mức cảnh báo cao nhất giữa các detector. OCR một lần, budget Gemini chung và metadata được lưu qua một repository PostgreSQL. Việc ghép này không bật đọc website tuyển dụng trực tiếp.
+**Ba luồng đã ghép trong một HTTP backend:** Scam Assistant text/ảnh dùng code Nguyên Khang; Job Scam dùng `JobScamModule.assess()` của Long + Trung Khang và danh mục kênh tuyển dụng; URL/QR dùng Hybrid Phishing của Nghĩa. Nội dung có URL được bổ sung Phishing, giữ mức cảnh báo cao nhất giữa các detector. OCR một lần, budget Gemini chung và metadata được lưu qua một repository PostgreSQL. Tab Tuyển dụng có thể [đọc một bài đăng công khai từ link HTTPS](backend/app/modules/job_scam/README.md#dán-link-bài-tuyển-dụng-trên-web).
 
 Xem [Job Scam CLI](backend/app/modules/job_scam/README.md) và [Scam Assistant](backend/app/modules/scam_assistant/INTEGRATION.md) cho kiểm chứng component riêng. Các trang history/community/graph trên web là prototype. Voice optional theo bổ sung ở đầu README; video chưa hỗ trợ. Safe Browsing đã kiểm kết nối live; camera điện thoại thật chưa kiểm chứng.
 

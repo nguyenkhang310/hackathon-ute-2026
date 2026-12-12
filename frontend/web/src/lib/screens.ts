@@ -26,7 +26,7 @@ export const SCREENS: ScreenConfig[] = [
     kind: 'textImage',
     textInputType: 'job',
     fieldLabel: 'Nội dung tuyển dụng',
-    placeholder: 'Dán nội dung tuyển dụng tại đây…',
+    placeholder: 'Dán link bài tuyển dụng hoặc nội dung tin…',
   },
   { id: 'voice', nav: 'Giọng nói', kind: 'media', fieldLabel: 'Bản ghi WAV hoặc MP3' },
 ]

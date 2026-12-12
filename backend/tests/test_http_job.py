@@ -5,10 +5,12 @@ Rules-only (no provider configured), so no AI call is made. Synthetic text only.
 
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.modules.job_scam import posting_page
 from app.services import phishing_pipeline as pipeline
 
 FEE = "Tuyển CTV đóng gói hàng tại nhà. Đóng 200.000đ phí giữ chỗ để được nhận việc ngay."
@@ -38,6 +40,13 @@ def offline_phishing(monkeypatch: pytest.MonkeyPatch) -> None:
         return {"status": "NOT_CONFIGURED"}
 
     monkeypatch.setattr(pipeline, "lookup_threat", not_configured)
+
+    async def no_public_dns(_: str) -> str:
+        from app.modules.job_scam.sources import SourceFailure
+
+        raise SourceFailure("SOURCE_UNAVAILABLE")
+
+    monkeypatch.setattr(posting_page, "_public_ipv4", no_public_dns)
 
 
 def analyze(payload: dict[str, object]) -> tuple[int, dict[str, Any]]:
@@ -157,14 +166,58 @@ def test_pasted_link_of_unknown_company_stays_unknown() -> None:
     assert body["phishing_details"]["ml"]["predicted_phishing"] is False
 
 
-@pytest.mark.parametrize(
-    "link", ["https://www.facebook.com/share/p/1DynTTPRXr/", "https://share.google/XWLGLkAHU3"]
-)
-def test_bare_social_link_explains_links_are_not_opened(link: str) -> None:
-    status, body = analyze({"input_type": "job", "module_hint": "job_scam", "text": link})
+def test_bare_social_link_asks_for_content_without_resolving_host(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def no_dns(_: str) -> str:
+        pytest.fail("A restricted platform must not be opened")
+
+    monkeypatch.setattr(posting_page, "_public_ipv4", no_dns)
+    status, body = analyze(
+        {"input_type": "job", "text": "https://www.facebook.com/share/p/example/"}
+    )
     assert status == 200 and body["risk_level"] == "UNKNOWN" and body["signals"] == []
-    assert "không tự mở link" in body["reasons_vi"][0]
+    assert "mạng xã hội" in body["reasons_vi"][0]
     assert "chụp màn hình" in body["reasons_vi"][1]
+
+
+@pytest.mark.parametrize(
+    ("detail", "risky"),
+    [
+        ("Bạn cần bù 500k mới được rút hoa hồng.", True),
+        ("Cần thanh toán thuế thu nhập trước khi hệ thống giải ngân hoa hồng.", True),
+        ("Lương cố định 8 triệu và hoa hồng doanh số, không nạp tiền để nhận việc.", False),
+        ("Công ty khấu trừ thuế trực tiếp từ hoa hồng theo quy định.", False),
+        ("Cảnh giác lừa đảo: bạn cần bù 500k mới được rút hoa hồng là dấu hiệu lừa đảo.", False),
+    ],
+)
+def test_job_link_content_reaches_current_rules_and_sources(
+    monkeypatch: pytest.MonkeyPatch, detail: str, risky: bool
+) -> None:
+    async def read(url: str, _seconds: float) -> posting_page.PostingPage:
+        assert url == "https://viec-lam.invalid/viec/1"
+        html = (
+            "<html><head><meta charset='utf-8'></head><body><main><article>"
+            "<h1>Tuyển cộng tác viên bán hàng</h1><p>Mô tả công việc: hỗ trợ xử lý đơn hàng "
+            f"cho bộ phận bán hàng. {detail}</p><p>Ứng viên nộp CV và hẹn lịch phỏng vấn "
+            "trực tiếp. Công ty cung cấp thông tin công việc khi phỏng vấn.</p>"
+            "</article></main></body></html>"
+        )
+        return posting_page.extract_posting(html.encode(), httpx.URL(url))
+
+    monkeypatch.setattr(posting_page, "read_posting", read)
+    status, body = analyze({"input_type": "job", "text": "https://viec-lam.invalid/viec/1"})
+    assert status == 200
+    assert body["risk_level"] == ("SUSPICIOUS" if risky else "UNKNOWN")
+    assert any("Đã đọc nội dung bài đăng công khai" in line for line in body["limitations_vi"])
+    if risky:
+        signals = [s for s in body["signals"] if s["code"] == "JOB_TASK_TOPUP"]
+        assert len(signals) == 1 and detail in signals[0]["evidence"]
+        criterion = next(c for c in body["job_details"]["criteria"] if c["code"] == "TOPUP")
+        assert criterion["status"] == "HIT"
+        assert any("Công an tỉnh Vĩnh Long" in source["title"] for source in criterion["basis"])
+    else:
+        assert not body["signals"]
 
 
 def test_clean_post_says_what_was_checked_and_flags_personal_email_as_advice_only() -> None:
@@ -196,7 +249,7 @@ def test_job_response_carries_an_explainable_scorecard() -> None:
     assert "không phải xác suất" in card["index_note_vi"]
     fee = next(c for c in card["criteria"] if c["code"] == "FEE")
     assert fee["status"] == "HIT" and fee["points"] == 35
-    assert any("dieu-17" in b["url"] for b in fee["basis"])
+    assert any("Điều 17" in b["title"] and "congbao.chinhphu.vn" in b["url"] for b in fee["basis"])
     assert card["wage"]["band"] == "VERY_HIGH" and card["wage"]["unit"] == "day"
     assert body["reasons_vi"][0].startswith(f"Chỉ số rủi ro {card['risk_index']}/100")
     assert "JOB_WAGE_ANOMALY" not in {s["code"] for s in body["signals"]}  # points only
