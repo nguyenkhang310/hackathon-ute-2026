@@ -66,3 +66,14 @@ def test_real_weights_cpu_deterministic_and_silence_not_scored(tmp_path):
     assert np.isfinite(first.segments[0].spoof_logit)
     silence = model.assess(wav(tmp_path, np.zeros(3 * RATE, dtype=np.float32)))
     assert silence.error_code == "SILENT_OR_TOO_QUIET" and not silence.segments
+
+
+@pytest.mark.parametrize("condition", ["telephone", "mp3_64k"])
+def test_bounded_offline_stress_transforms(condition):
+    from app.modules.voice_scam.benchmarking.evaluate import transform
+
+    t = np.arange(3 * RATE) / RATE
+    samples = (0.1 * np.sin(2 * np.pi * 400 * t)).astype(np.float32)
+    result = transform(samples, condition)
+    assert np.isfinite(result).all() and 2 * RATE <= len(result) <= len(samples)
+    assert not np.array_equal(samples[: len(result)], result)

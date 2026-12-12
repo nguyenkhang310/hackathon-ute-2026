@@ -5,6 +5,9 @@ audio WAV/MP3, không mở server thứ hai. Request thêm `audio_processing=loc
 mặc định local_only; response thêm `voice_assessment` nullable, không đổi field cũ. Mọi audio
 giữ authenticity UNKNOWN và không SAFE vì chưa hiệu chỉnh acoustic trên tiếng Việt. Xem
 [contract chi tiết Voice và bàn giao app](../backend/app/modules/voice_scam/API.md).
+NK-V02 bổ sung optional `voice_assessment.acoustic_summary` (điểm theo thời lượng, min/max,
+padding và cờ xu hướng trái chiều); chưa phải probability hoặc xác thực tiếng Việt. Công cụ
+benchmark offline/provenance tách khỏi API, không tự bật trạng thái validated.
 Các mô tả audio dừng bên dưới là mốc trước yêu cầu mở lại; video vẫn chưa hỗ trợ.
 
 **Trạng thái hiện thực:** một HTTP `app.main:app` nối Scam Assistant, Job Scam và Hybrid Phishing; dùng schema/context/budget/provider chung, persistence masked metadata qua PostgreSQL. Writer tích hợp theo team: Long; lượt ghép này do người dùng giao Nghĩa trực tiếp. Đổi contract phải cập nhật schema, test, tài liệu và caller.

@@ -89,3 +89,32 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
   cập VSASV/SEA-Spoof chưa chấp thuận/tải; chưa EER/FPR/FNR tiếng Việt hoặc fine-tune.
 - File/luồng/trade-off/phản biện: voice_scam/README.md; session app chỉ cần API.md, không cài
   model trong điện thoại. Khi ghép thiết bị thật cần xét host/HTTPS/mạng và dạng ghi âm M4A/OGG.
+
+## NK-V02 — VietPrism và công cụ benchmark VSASV, 12/12/2026
+
+- **PARTIAL:** đã đọc đủ paper 5 trang, triển khai/test công cụ và runtime summary; benchmark
+  **dữ liệu VSASV thật còn BLOCKED** vì chưa có HF_TOKEN/quyền đọc đã kiểm chứng. User đang
+  chấp nhận điều kiện/cấu hình token. Request nguồn không xác thực trả 429; không vượt gate.
+- PDF local `backend/2609.30005v1.pdf` (user cung cấp) SHA-256
+  868ef341d5e00b3ae487caf6f042fdbe371697a01758318500f745a19985b29d. Xem bảng 4/5 và hình 2/3
+  trực quan. RESEARCH_NOTES.md ghi mapping ý tưởng → code, preprint/giới hạn và số liệu chưa rõ.
+- Thêm acoustic_summary optional: duration-weighted spoof-minus-bonafide logit, min/max,
+  padding và cờ trái chiều. Shared schema kiểm summary khớp segment. Chưa phải probability,
+  localization, identity hoặc kết luận giọng thật; API giữ UNKNOWN/vietnamese_validated=false.
+- Tool offline trong voice_scam/benchmarking: CSV chặt, SHA file/PCM trùng và leakage nhóm
+  speaker/origin/pair, calibration/raw → threshold khóa, EER/AUC/ties/FPR/FNR/confusion matrix,
+  coverage/lỗi từng lớp, subgroup/macro/paired và stress telephone/MP3. Không flip score theo
+  đáp án test. Không tự deploy threshold hoặc train/fine-tune. JSON+Markdown có provenance.
+- HF tool dùng token local chỉ đọc source VSASV, pin revision, download cap và checksum/
+  receipt; không tự chấp nhận điều kiện, không tải cả corpus, không gửi auth sang CDN khác host.
+  Chưa dựng importer đoán schema/label/speaker trước khi đọc source có quyền.
+- Kiểm thực chạy sau đồng bộ Job 01ac0b6: full backend **1529 passed, 1 optional-suite skip**,
+  67 subtests và warning
+  Starlette/httpx; provider riêng **61 passed**, 56 subtests. Sau bổ sung subgroup/pair tests,
+  suite benchmark riêng **29 passed**. Optional model/codec **8 passed**. Ruff PASS; mypy
+  --strict --follow-imports=silent 7 file summary/contracts/benchmark PASS. Controlled-score
+  fixtures kiểm công cụ, không được báo là accuracy Việt. Chưa có EER/FPR/FNR trên VSASV.
+- Smoke thật CPU TTS Linh 8.6884s có summary margin 13.3321; worker → schema → canonical
+  HTTP PASS, authenticity UNKNOWN. Thử sample này không chứng minh chống voice clone Việt.
+- Bàn giao session app tại API.md, cách chạy/quyền và protocol ở BENCHMARK.md. Không sửa
+  frontend/app, dependency chung, Job/Phishing hoặc PDF user. Dataset/report/model không push.

@@ -84,3 +84,28 @@ thể DANGEROUS/PARTIAL khi acoustic chưa xác thực; không để acoustic h�
 
 Schema backend phản ánh field mới; canonical app hiện tắt OpenAPI public. Session app chỉ sửa `frontend/app/`; báo nhu cầu đổi
 contract cho session Voice thay vì sửa shared schema/entrypoint đồng thời.
+
+## Bổ sung NK-V02 — điểm tổng hợp thử nghiệm
+
+`voice_assessment.acoustic_summary` là field optional/nullable mới, không thay field cũ:
+
+```json
+{
+  "aggregation": "duration_weighted_margin_v1",
+  "spoof_margin": 1.5,
+  "min_segment_margin": -0.5,
+  "max_segment_margin": 2.0,
+  "analyzed_seconds": 8.0,
+  "padded_tail_seconds": 0.075,
+  "conflicting_segments": true
+}
+```
+
+Đây chỉ là fixture minh họa shape, không phải score của một bản ghi thật. Backend kiểm
+summary khớp các segment thật. `spoof_margin` là trung bình `(spoof_logit - bonafide_logit)`
+theo độ dài gốc; cao hơn là xu hướng spoof hơn của model. Phần lặp bù không được tính như
+âm thanh mới. Min/max và conflicting_segments chỉ mô tả các cửa sổ cho xu hướng khác nhau,
+không định vị từ/câu bị sửa hay chứng minh partial deepfake. Không biến số này thành % hoặc
+hiển thị “giọng thật”. authenticity UNKNOWN, vietnamese_validated false và các cảnh báo nội
+dung vẫn giữ nguyên. Runtime không tự nạp threshold từ báo cáo pilot; không gửi dialect,
+generator hoặc speaker metadata suy đoán lên API.

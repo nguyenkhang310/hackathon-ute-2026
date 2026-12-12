@@ -15,6 +15,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .assets import MANIFEST, ROOT, WEIGHT_KEY, verified_asset
+from .summary import AcousticSummary, summarize
 
 RATE = 16_000
 WINDOW = 64_600  # Exactly the upstream ASVspoof evaluation window.
@@ -48,6 +49,7 @@ class VoiceAssessment:
     elapsed_seconds: float = 0
     error_code: str | None = None
     segments: list[Segment] = field(default_factory=list)
+    acoustic_summary: AcousticSummary | None = None
     limitations_vi: list[str] = field(
         default_factory=lambda: [
             "Model gốc huấn luyện trên ASVspoof 2019 LA; chưa hiệu chỉnh/đánh giá trên tiếng Việt.",
@@ -184,10 +186,15 @@ class LocalAasist:
         self.model.to(device).eval()
 
     def assess(self, path: Path) -> VoiceAssessment:
-        import torch
-
         started = time.monotonic()
         samples = decode_audio(path)
+        return self.assess_samples(samples, started=started)
+
+    def assess_samples(self, samples, *, started: float | None = None) -> VoiceAssessment:
+        """Same frozen protocol for raw and explicitly labelled offline stress conditions."""
+        import torch
+
+        started = time.monotonic() if started is None else started
         report = VoiceAssessment(device=self.device, duration_seconds=round(len(samples) / RATE, 4))
         issue = quality_error(samples)
         if issue:
@@ -210,6 +217,12 @@ class LocalAasist:
                         )
                     )
             report.status = "SCORED_UNVALIDATED"
+            report.acoustic_summary = summarize(report.segments)
+            if report.acoustic_summary and report.acoustic_summary.conflicting_segments:
+                report.limitations_vi.append(
+                    "Các đoạn cho xu hướng trái nhau; "
+                    "chưa thể xác nhận giả giọng hay vị trí cắt ghép."
+                )
         report.elapsed_seconds = round(time.monotonic() - started, 3)
         return report
 

@@ -6,6 +6,18 @@ from pydantic import Field, model_validator
 
 from app.schemas.analysis import ContractModel
 
+from .summary import summarize
+
+
+class AcousticSummary(ContractModel):
+    aggregation: Literal["duration_weighted_margin_v1"]
+    spoof_margin: float = Field(allow_inf_nan=False)
+    min_segment_margin: float = Field(allow_inf_nan=False)
+    max_segment_margin: float = Field(allow_inf_nan=False)
+    analyzed_seconds: float = Field(gt=0, le=60, allow_inf_nan=False)
+    padded_tail_seconds: float = Field(ge=0, le=4.0375, allow_inf_nan=False)
+    conflicting_segments: bool
+
 
 class VoiceSegment(ContractModel):
     start_seconds: float = Field(ge=0, le=60, allow_inf_nan=False)
@@ -40,6 +52,7 @@ class VoiceReport(ContractModel):
     elapsed_seconds: float = Field(default=0, ge=0, allow_inf_nan=False)
     error_code: str | None = Field(default=None, pattern=r"^[A-Z_]{1,50}$")
     segments: list[VoiceSegment] = Field(default_factory=list, max_length=15)
+    acoustic_summary: AcousticSummary | None = None
     limitations_vi: list[str] = Field(default_factory=list, max_length=10)
 
     @model_validator(mode="after")
@@ -53,4 +66,10 @@ class VoiceReport(ContractModel):
             previous = segment.end_seconds
         if self.segments and previous != self.duration_seconds:
             raise ValueError("Incomplete audio coverage")
+        if self.acoustic_summary is not None:
+            from dataclasses import asdict
+
+            expected = summarize(self.segments)
+            if expected is None or self.acoustic_summary.model_dump() != asdict(expected):
+                raise ValueError("Summary does not match segment observations")
         return self
