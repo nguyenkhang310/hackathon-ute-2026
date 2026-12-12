@@ -275,17 +275,53 @@ Detector dựng module/source/hard, không tin model tự điền. Evidence ph�
 | status | `ANALYZED|NEED_REVIEW|PARTIAL|ERROR` |
 | category | `PHISHING|GENERIC_SCAM|VOICE_SCAM|JOB_SCAM|MULTI|UNKNOWN` |
 | risk_level | `SAFE|SUSPICIOUS|DANGEROUS|UNKNOWN` |
-| risk_score | P0 luôn null; chưa có calibration để trả số |
+| risk_score | P0 luôn null; chưa có calibration để trả xác suất/risk score toàn case; `job_details.risk_index` là chỉ số tiêu chí riêng của Job Scam |
 | analysis_mode | MOCK nếu bước cần thiết dùng mock; RULES_ONLY khi chỉ dùng rules; REAL khi inference ML local hoặc AI thật được dùng, không có mock; không đồng nghĩa Gemini đã được gọi; vẫn đọc status/coverage |
 | signals | Signals đã mask/dedup, giữ contributors |
 | reasons_vi / recommendations_vi | Mỗi mảng tối đa 3 câu ngắn, không đưa lời đảm bảo; evidence vẫn nằm trong signals |
 | modules_run | Module đã được gọi/attempt một lần; không liệt kê module chỉ xuất hiện trên UI |
 | module_statuses | Mỗi module đã attempt: `{module, status, error_code}`; cùng enum ModuleResult |
 | limitations_vi | Thiếu dữ liệu, provider/decoder lỗi, mock, voice authenticity chưa hỗ trợ; không chứa internals |
+| job_details | Object tùy chọn cho Job Scam, `null` với response không có nội dung Job để chấm; cấu trúc bên dưới |
 
 ANALYZED: mọi bước cần thiết cho case đã xử lý, vẫn có thể UNKNOWN nếu evidence không đủ. PARTIAL: mất một phần module/stage nhưng còn kết quả hữu ích. NEED_REVIEW: input hợp lệ nhưng chưa đủ evidence/không đọc được/không có bước cần thiết. ERROR: toàn bộ xử lý bị lỗi kiểm soát được và không có kết quả; UI cho retry. Lỗi hạ tầng/HTTP ngoài luồng phân tích dùng envelope mục 6.
 
 Mock có thể minh họa risk của **fixture giả lập đã biết**, nhưng không là kết luận cho file/input thật bất kỳ. Chưa có model trong chế độ gemini không được đổi nhãn thành mock âm thầm. Quy tắc fusion và điều kiện SAFE ở decisions D-06.
+
+### Job Scam scorecard — TK-J04, bổ sung 12/12/2026
+
+`job_details` là trường cộng thêm của `AnalysisResponse`, do `schemas/http.py` nhận dạng dưới
+dạng JSON object như `phishing_details`. Backend tạo từ `Scorecard` trong
+`modules/job_scam/scorecard.py` khi có text tuyển dụng để đánh giá, kể cả text OCR đọc được.
+Không có text để chấm thì `job_details=null`. Frontend cũ có thể bỏ qua trường này; UI Job
+muốn hiển thị đầy đủ cần đọc các field sau:
+
+| Field trong `job_details` | Kiểu và ý nghĩa |
+| --- | --- |
+| `version` | Chuỗi phiên bản bộ tiêu chí; hiện là `job-criteria-2026-12-12` |
+| `risk_index` | Số nguyên `0..100`, hoặc `null` khi nội dung quá thiếu/ảnh không đọc được; là tổng theo tiêu chí và sàn/trần, **không phải xác suất lừa đảo** |
+| `band`, `band_vi` | `LOW|CAUTION|HIGH|VERY_HIGH|INSUFFICIENT` và nhãn tiếng Việt; `INSUFFICIENT` đi với `risk_index=null` |
+| `index_note_vi`, `headline_vi` | Giải thích giới hạn của chỉ số và câu tóm tắt; headline có thể xuất hiện ở `reasons_vi[0]` |
+| `criteria` | Mảng tiêu chí theo bảng dưới; có cả `HIT` và `CLEAR` để người dùng thấy đã xét gì |
+| `wage` | Object phân tích lương hoặc `null` khi không có mức lương rõ ràng để quy đổi; `wage.explanation_vi` là dòng giải thích cần hiển thị nếu có |
+| `floors_vi` | Các sàn/trần đã áp dụng cho chỉ số, không phải luật nâng `risk_level` |
+| `verify_steps_vi`, `not_checked_vi` | Bước người dùng nên tự xác minh và những điều hệ thống chưa kiểm chứng |
+
+Mỗi phần tử `criteria` có `code`, `group`, `label_vi`, `status: HIT|CLEAR`, `points`
+(điểm thực cộng/trừ), `max_points` (trọng số cấu hình), `detected_by[]`
+(`rule|model|reputation|scorecard`), `evidence` (trích dẫn đã che hoặc `null`), `why_vi`,
+`advice_vi`, và `basis[]` gồm `{title, url}`. Link căn cứ có thể là nguồn sơ cấp hoặc thứ cấp;
+UI giữ nguyên tên nguồn, không gọi mọi link là xác minh pháp lý. `wage` có `quote`, `unit`,
+`min_vnd`/`max_vnd`, `hours_per_day`, `hours_assumed`, `hourly_min`/`hourly_max`,
+`average_hourly`, `minimum_hourly_lowest`, `ratio_min`/`ratio_max`, `band`/`band_vi`,
+`easy_work`, `skilled`, `points`, `explanation_vi`. Các phép quy đổi hoặc giả định nằm trong
+`explanation_vi`; số giờ mặc định phải được nói rõ khi `hours_assumed=true`.
+
+Chỉ số không thay `risk_level`: `risk_score` vẫn `null`, và band `VERY_HIGH` tự nó không làm
+response thành `DANGEROUS`. Quy tắc hard/fusion ở D-06 vẫn quyết định nhãn rủi ro. Tín hiệu
+bổ sung của scorecard hiện luôn `hard=false`; cùng một mã phí/nạp tiền/OTP không được cộng
+trùng khi detector Job đã phát mã đó. `job_details` không chứng minh danh tính người tuyển,
+nội dung trong link, hay tính thật của bài đăng.
 
 ### Hybrid Phishing đã triển khai — bổ sung 12/12/2026
 
