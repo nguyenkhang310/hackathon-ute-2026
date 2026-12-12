@@ -198,3 +198,11 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
 - Cập nhật typography theo yêu cầu tiếp theo. Lời chào 20 px trên điện thoại, 26 px tablet
   và 28 px desktop. Astra.ShipCODE có font-weight 700. Build/typecheck qua, Chrome kiểm
   390/768/1024/1440 px không tràn ngang. Cảnh báo bundle 502 kB còn tồn tại.
+- Thêm chuyển động Dock cho sidebar thu gọn. Icon gần chuột phóng tối đa 1,5 lần,
+  icon lân cận tăng nhẹ theo khoảng cách trong 90 px rồi đàn hồi về khi rời chuột.
+  Dùng requestAnimationFrame, giữ hitbox ổn định. Chrome đã kiểm tỷ lệ icon chính lớn
+  hơn hai bên, chuyển tab được và trở về kích thước ban đầu khi rời chuột.
+- Nền cam có hai mảng gradient trôi theo vòng 36/46 giây, chỉ animate transform.
+  Đã kiểm chuyển động trên 390/1440 px, không tràn ngang. Cả Dock và nền tôn trọng
+  prefers-reduced-motion. 79 test web qua trước thêm nền CSS; typecheck/build cuối qua,
+  cảnh báo chunk hiện 503,32 kB (gzip 149,56 kB).
