@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "Synthetic QA fixtures; no external reputation or real-user data",
+  "created_on": "2026-12-12",
+  "limitation": "Structural warning expectations only; labels are not malicious/safe ground truth or an accuracy benchmark.",
+  "cases": [
+    {"id":"PH01","url":"https://portal.example/help","valid":true,"expected_codes":[],"reason":"Ordinary HTTPS URL has no structural warning."},
+    {"id":"PH02","url":"http://news.unfamiliartld/article","valid":true,"expected_codes":[],"reason":"HTTP or an unfamiliar TLD alone does not establish phishing."},
+    {"id":"PH03","url":"https://192.0.2.10/login","valid":true,"expected_codes":["URL_IP_HOST"],"reason":"Documentation IPv4 literal is observable, not a malicious verdict."},
+    {"id":"PH04","url":"https://[2001:db8::10]/","valid":true,"expected_codes":["URL_IP_HOST"],"reason":"Documentation IPv6 literal must parse without network."},
+    {"id":"PH05","url":"https://bücher.example/","valid":true,"expected_codes":["URL_IDN_HOST"],"reason":"Unicode hostname requires IDN attention, not a malicious verdict."},
+    {"id":"PH06","url":"https://xn--bcher-kva.example/","valid":true,"expected_codes":["URL_IDN_HOST"],"reason":"Equivalent Punycode hostname retains observable IDN signal."},
+    {"id":"PH07","url":"https://fixture-user:fixture-password@portal.example/private-fixture-token?token=fixture-query-secret#fixture-fragment-secret","valid":true,"expected_codes":["URL_USERINFO"],"reason":"Credentials are warned about and all secret-bearing URL components are removed from public results."},
+    {"id":"PH08","url":"https://portal.example/go?next=https%3A%2F%2Fdestination.invalid%2Fprivate-token","valid":true,"expected_codes":["URL_NESTED_REDIRECT"],"reason":"Nested URL is visible in the string; no redirect may be resolved."},
+    {"id":"PH09","url":"https://a.b.c.d.e.f.portal.example/","valid":true,"expected_codes":["URL_DEEP_HOST"],"reason":"Deep hostname structure is a weak warning only."},
+    {"id":"PH10","url":"ftp://portal.example/file","valid":false,"expected_codes":[],"reason":"Only HTTP/HTTPS are supported."},
+    {"id":"PH11","url":"https://portal.example:not-a-port/","valid":false,"expected_codes":[],"reason":"Malformed port must fail validation safely."},
+    {"id":"PH12","url":"https://portal.example/\nfixture-control-secret","valid":false,"expected_codes":[],"reason":"Control characters must not be silently normalized away."},
+    {"id":"PH13","url":"https://portal.example\\@destination.invalid/","valid":false,"expected_codes":[],"reason":"Backslash ambiguity must be rejected."},
+    {"id":"PH14","url":"","valid":false,"expected_codes":[],"reason":"Empty URL is not a completed analysis."},
+    {"id":"PH15","url_prefix":"https://portal.example/","repeat":"x","repeat_count":2049,"valid":false,"expected_codes":[],"reason":"URL over 2048 characters must be rejected."}
+  ]
+}

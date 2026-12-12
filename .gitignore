@@ -34,3 +34,9 @@ evaluation-output/
 /backend/features-data/nghia/*.md
 # Shared team status is published; other personal Markdown stays local.
 !/backend/features-data/nghia/status.md
+docs-nghia/
+
+# Personal Nghia notes and datasets; only the team status is shared.
+/backend/phish_dect/nghia/*.md
+!/backend/phish_dect/nghia/status.md
+/backend/phish_dect/data/*.csv
