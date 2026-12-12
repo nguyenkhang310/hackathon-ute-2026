@@ -229,3 +229,8 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
   phản xạ bốn mép; tốc độ 42/30 px mỗi giây, hệ số 0,7 trên mobile. Kích thước theo
   viewport, tối đa 900 px. Chrome đã kiểm đúng 1 phần tử, nảy đủ bốn mép, resize mobile,
   dừng/chạy lại theo giảm chuyển động. 79 test web và build/typecheck qua.
+- Theo yêu cầu tiếp theo, nền hiện có hai mảng loang, xuất phát trái dưới và phải trên.
+  Vận tốc desktop lần lượt (112,-72) và (-98,82) px/giây, mobile hệ số 0,7. Chrome đo
+  sau 1 giây dịch ngang 109/96 px, mỗi mảng đều nảy đủ bốn mép trong 35 giây mô phỏng.
+  Đổi viewport sang 390 px vẫn giữ trong khung. Build/typecheck qua, giữ blur mềm
+  và không có viền. Cảnh báo chunk hiện 504,94 kB (gzip 150,23 kB).

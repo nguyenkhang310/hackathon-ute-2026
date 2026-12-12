@@ -1,38 +1,44 @@
 import { useLayoutEffect, useRef } from 'react'
 
+const GLOWS = [
+  { side: 'left', x: 0.01, y: 0.92, size: 0.72, vx: 112, vy: -72 },
+  { side: 'right', x: 0.99, y: 0.06, size: 0.64, vx: -98, vy: 82 },
+]
+
 export default function AnimatedBackground() {
   const rootRef = useRef<HTMLDivElement>(null)
-  const glowRef = useRef<HTMLSpanElement>(null)
 
   useLayoutEffect(() => {
     const root = rootRef.current
-    const glow = glowRef.current
-    if (!root || !glow) return
+    if (!root) return
+    const elements = [...root.querySelectorAll<HTMLElement>('.ambient-glow')]
+    const glows = GLOWS.map((seed, index) => ({
+      ...seed, x: 0, y: 0, diameter: 0, element: elements[index],
+    }))
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let width = 0
     let height = 0
-    let diameter = 0
-    let x = 0
-    let y = 0
-    let vx = 42
-    let vy = 30
     let initialized = false
     let frame = 0
     let previousTime = 0
 
     const draw = () => {
-      glow.style.transform = `translate3d(${x}px, ${y}px, 0)`
+      for (const glow of glows) {
+        glow.element.style.transform = `translate3d(${glow.x}px, ${glow.y}px, 0)`
+      }
     }
     const resize = () => {
       width = root.clientWidth
       height = root.clientHeight
-      diameter = Math.min(900, Math.min(width, height) * 0.9)
-      const maxX = Math.max(0, width - diameter)
-      const maxY = Math.max(0, height - diameter)
-      x = initialized ? Math.min(x, maxX) : maxX * 0.45
-      y = initialized ? Math.min(y, maxY) : maxY * 0.55
-      glow.style.width = `${diameter}px`
-      glow.style.height = `${diameter}px`
+      for (const [index, glow] of glows.entries()) {
+        glow.diameter = Math.min(780, Math.min(width, height) * GLOWS[index].size)
+        const maxX = Math.max(0, width - glow.diameter)
+        const maxY = Math.max(0, height - glow.diameter)
+        glow.x = initialized ? Math.min(glow.x, maxX) : maxX * GLOWS[index].x
+        glow.y = initialized ? Math.min(glow.y, maxY) : maxY * GLOWS[index].y
+        glow.element.style.width = `${glow.diameter}px`
+        glow.element.style.height = `${glow.diameter}px`
+      }
       initialized = true
       draw()
     }
@@ -40,17 +46,19 @@ export default function AnimatedBackground() {
       const elapsed = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0
       previousTime = time
       const speed = width < 640 ? 0.7 : 1
-      x += vx * elapsed * speed
-      y += vy * elapsed * speed
-      const maxX = Math.max(0, width - diameter)
-      const maxY = Math.max(0, height - diameter)
-      if (x < 0 || x > maxX) {
-        x = Math.max(0, Math.min(maxX, x))
-        vx *= -1
-      }
-      if (y < 0 || y > maxY) {
-        y = Math.max(0, Math.min(maxY, y))
-        vy *= -1
+      for (const glow of glows) {
+        glow.x += glow.vx * elapsed * speed
+        glow.y += glow.vy * elapsed * speed
+        const maxX = Math.max(0, width - glow.diameter)
+        const maxY = Math.max(0, height - glow.diameter)
+        if (glow.x < 0 || glow.x > maxX) {
+          glow.x = Math.max(0, Math.min(maxX, glow.x))
+          glow.vx *= -1
+        }
+        if (glow.y < 0 || glow.y > maxY) {
+          glow.y = Math.max(0, Math.min(maxY, glow.y))
+          glow.vy *= -1
+        }
       }
       draw()
       frame = requestAnimationFrame(tick)
@@ -77,7 +85,9 @@ export default function AnimatedBackground() {
 
   return (
     <div ref={rootRef} className="app-backdrop" aria-hidden="true">
-      <span ref={glowRef} className="ambient-glow" />
+      {GLOWS.map(glow => (
+        <span key={glow.side} className={`ambient-glow ambient-glow-${glow.side}`} />
+      ))}
     </div>
   )
 }
