@@ -114,7 +114,7 @@
   /* Content card */
   .card {
     min-width: 0;
-    background: #fff;
+    background: rgb(255 255 255 / 0.82);
     border: 1px solid var(--color-line);
     border-radius: 20px;
   }
@@ -522,29 +522,28 @@
     z-index: -1;
     pointer-events: none;
     overflow: hidden;
-    background: radial-gradient(ellipse at 1% 5%, #e0eef6 0, transparent 40%), #f8fafb;
+    background: #f8fafb;
   }
   .app-backdrop::before,
   .app-backdrop::after {
     content: "";
     position: absolute;
-    width: 42rem;
-    height: 58rem;
-    left: -18rem;
-    bottom: -18rem;
-    border-radius: 50%;
-    background: radial-gradient(ellipse, rgb(255 215 183 / 0.7), transparent 68%);
-    animation: ambient-warm-drift 36s ease-in-out infinite;
+    inset: -35%;
+    background:
+      radial-gradient(ellipse at 25% 30%, rgb(255 164 85 / 0.5), transparent 44%),
+      radial-gradient(ellipse at 78% 65%, rgb(255 205 160 / 0.62), transparent 46%),
+      radial-gradient(ellipse at 50% 90%, rgb(255 175 110 / 0.38), transparent 40%);
+    animation: ambient-warm-drift 18s ease-in-out infinite;
+    animation-delay: -3s;
     will-change: transform;
   }
   .app-backdrop::after {
-    width: 36rem;
-    height: 44rem;
-    left: -4rem;
-    bottom: -23rem;
-    background: radial-gradient(ellipse, rgb(255 228 204 / 0.6), transparent 68%);
-    animation-duration: 46s;
-    animation-delay: -18s;
+    background:
+      radial-gradient(ellipse at 75% 25%, rgb(143 203 238 / 0.42), transparent 42%),
+      radial-gradient(ellipse at 20% 65%, rgb(190 218 239 / 0.5), transparent 44%),
+      radial-gradient(ellipse at 60% 55%, rgb(255 235 212 / 0.45), transparent 48%);
+    animation-duration: 24s;
+    animation-delay: -9s;
     animation-direction: reverse;
   }
   .wordmark {
@@ -1165,15 +1164,15 @@
 
 @keyframes ambient-warm-drift {
   0%, 100% {
-    transform: translate3d(-25px, 35px, 0) rotate(-8deg);
+    transform: translate3d(-7vw, 4vh, 0) rotate(-6deg) scale(1.04);
   }
   25% {
-    transform: translate3d(90px, -55px, 0) rotate(5deg);
+    transform: translate3d(10vw, -9vh, 0) rotate(6deg) scale(1.1);
   }
   50% {
-    transform: translate3d(160px, 5px, 0) rotate(12deg);
+    transform: translate3d(14vw, 5vh, 0) rotate(-4deg) scale(1.02);
   }
   75% {
-    transform: translate3d(30px, 80px, 0) rotate(-3deg);
+    transform: translate3d(-8vw, 10vh, 0) rotate(3deg) scale(1.08);
   }
 }

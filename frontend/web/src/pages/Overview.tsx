@@ -158,7 +158,7 @@ export default function Overview() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Chart */}
-        <section className="rounded-[22px] border border-[#e9ebee] bg-[#f8f9fb] p-4 shadow-[inset_0_1px_0_white,0_2px_8px_rgb(16_24_40/0.02)] sm:p-6 lg:col-span-8">
+        <section className="rounded-[22px] border border-[#e9ebee] bg-white/80 p-4 shadow-[inset_0_1px_0_white,0_2px_8px_rgb(16_24_40/0.02)] sm:p-6 lg:col-span-8">
           <CardHeader
             title="Xu hướng kiểm tra"
             action={
