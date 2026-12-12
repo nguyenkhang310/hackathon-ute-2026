@@ -366,7 +366,10 @@ Nếu một mẫu lỗi, replication report là PARTIAL, liệt kê missing samp
 mẫu hoặc bỏ khỏi denominator. Owner phân biệt lỗi tải tạm thời với lỗi dữ liệu thật và
 phát hành lại manifest/info cùng hash mới cho cả bốn người nếu phải đổi cohort.
 So sánh benchmark khi các báo cáo cùng manifest hash. `verify --target 8000` đã thực thi
-với manifest khóa trên container khác. Mở rộng 50k hiện dừng ở metadata candidate trong `protocol`.
+với manifest khóa trên container khác. `replicate --target 8000` cũng đã thực thi trong
+app `ap-QPAJZYo3D7lkDIB0wUelLd`, nhận protocol qua `/protocol`, giữ cùng manifest hash,
+missing IDs rỗng và tải thêm 0 byte trên cache owner. Đây là kiểm chứng resume 8k.
+Mở rộng 50k hiện dừng ở metadata candidate trong `protocol`.
 Full audio và final evaluator sẽ cần lượt xác minh riêng sau khi team duyệt.
 
 ### GPU smoke và tích hợp adapter
