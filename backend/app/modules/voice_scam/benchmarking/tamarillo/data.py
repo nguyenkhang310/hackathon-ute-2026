@@ -28,8 +28,10 @@ class ClipSource:
         views: int = 3,
         noise_probability: float = 0.5,
         seed: int = 2026,
+        roots: dict[str, Path] | None = None,
     ):
         self.root = root
+        self.roots = roots or {}  # per-sample audio root (full cohort is written by workers)
         self.entries = tuple(entry for entry in entries if entry.split == split)
         if not self.entries:
             raise ValueError(f"No samples in split {split}")
@@ -46,7 +48,7 @@ class ClipSource:
 
         entry = self.entries[index]
         started = time.perf_counter()
-        data = read_audio_bytes(self.root, entry)
+        data = read_audio_bytes(self.roots.get(entry.id, self.root), entry)  # verifies SHA-256
         read_done = time.perf_counter()
         samples, rate = read_float_wav(data)
         decoded = time.perf_counter()

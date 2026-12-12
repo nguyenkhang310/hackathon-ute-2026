@@ -1152,6 +1152,740 @@ def controller(run_id: str, manifest_sha: str, spent_before_usd: float, deadline
         return state["final"]
 
 
+# ---------------------------------------------------------------- FULL 50k (TK self-verified)
+# The owner's full cohort is PROVISIONAL (no audio hashes). With the user's approval TK
+# materializes exactly the listed non-test rows (no reselection, no split change) with the
+# shared row-to-WAV code, records the hashes, and keeps the final test untouched. Results are
+# labelled TK_SELF_VERIFIED_FULL_AUDIO, not the owner's locked full protocol.
+FULL_ROOT = "/data/vsasv-full-tk"
+FULL_WORKERS = 4
+FULL_INDEX = f"{FULL_ROOT}/full_index.json"
+
+
+def _protocol_rows(manifest_sha: str) -> list[dict]:
+    import hashlib
+    import json
+    from pathlib import Path
+
+    manifest = Path("/protocol/dataset_manifest.jsonl")
+    with manifest.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != manifest_sha:
+            raise ValueError("Protocol SHA-256 mismatch")
+    return [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines() if line]
+
+
+@app.function(cpu=2, memory=8192, timeout=5400, secrets=SECRETS, **SHARED)
+def materialize_full(worker: int, manifest_sha: str) -> dict:
+    """CPU worker: one disjoint shard slice of the full non-test rows into its own root."""
+    import json
+    from pathlib import Path
+
+    import httpx  # type: ignore[import-not-found]
+
+    from app.modules.voice_scam.benchmarking.shared_data import _known_audio, _pilot_materialize
+    from app.modules.voice_scam.benchmarking.vsasv import credential, snapshot
+
+    volume.reload()
+    rows = [r for r in _protocol_rows(manifest_sha) if r["partition"] != "test"]
+    shards = sorted({r["source_shard"] for r in rows})[worker::FULL_WORKERS]
+    mine = [
+        {**r, "pilot_partition": r["partition"]}  # in-memory flag for the shared writer only
+        for r in rows
+        if r["source_shard"] in set(shards)
+    ]
+    root = Path(f"{FULL_ROOT}/part-{worker}")
+    root.mkdir(parents=True, exist_ok=True)
+    rejected_path = root / "pilot-rejections.json"
+    rejected = json.loads(rejected_path.read_text()) if rejected_path.exists() else {}
+    known = _known_audio(root)
+    token = credential()
+    if not token:
+        return {"status": "BLOCKED_DATA", "reason": "AUTH_REQUIRED"}
+    with httpx.Client(
+        headers={"Authorization": f"Bearer {token}"}, timeout=60, follow_redirects=True
+    ) as client:
+        metadata, payload = snapshot(client)
+        if payload is None:
+            return {"status": metadata.get("status", "BLOCKED_DATA")}
+        downloaded = _pilot_materialize(
+            client, metadata, root, mine, known, rejected, volume.commit
+        )
+    volume.commit()
+    done = {r["sample_id"] for r in mine if r["sample_id"] in known}
+    missing = [r["sample_id"] for r in mine if r["sample_id"] not in known]
+    return {
+        "status": "DONE",
+        "worker": worker,
+        "shards": len(shards),
+        "rows": len(mine),
+        "materialized": len(done),
+        "rejected": len(rejected),
+        "rejected_reasons": sorted(set(rejected.values())),
+        "missing_not_rejected": len(
+            [
+                i
+                for i in missing
+                if i not in {r["sample_id"] for r in mine if r["source_file"] in rejected}
+            ]
+        ),
+        "download_bytes": downloaded,
+    }
+
+
+@app.function(cpu=2, memory=8192, timeout=1800, **SHARED)
+def index_full(manifest_sha: str) -> dict:
+    """CPU: merge worker receipts into one index; every row is hash-checked by later readers."""
+    import collections
+    import json
+    from pathlib import Path
+
+    volume.reload()
+    rows = [r for r in _protocol_rows(manifest_sha) if r["partition"] != "test"]
+    known: dict = {}
+    rejected: dict = {}
+    for worker in range(FULL_WORKERS):
+        root = Path(f"{FULL_ROOT}/part-{worker}")
+        receipts = root / "pilot-audio-receipts.json"
+        if receipts.exists():
+            for key, value in json.loads(receipts.read_text()).items():
+                known[key] = {**value, "root": str(root)}
+        if (root / "pilot-rejections.json").exists():
+            rejected.update(json.loads((root / "pilot-rejections.json").read_text()))
+    pilot_eval_speakers = sorted(
+        {r["speaker_id"] for r in rows if r["pilot_partition"] == "evaluation"}
+    )
+    index = []
+    for r in rows:
+        receipt = known.get(r["sample_id"])
+        if receipt is None:
+            continue
+        if r["audio_sha256"] and r["audio_sha256"] != receipt["sha256"]:
+            raise ValueError("Owner-verified pilot audio differs from TK materialization")
+        index.append(
+            {
+                "id": r["sample_id"],
+                "path": r["path"],
+                "root": receipt["root"],
+                "sha256": receipt["sha256"],
+                "label": r["binary_label"],
+                "split": r["partition"],
+                "speaker_id": r["speaker_id"],
+                "attack_type": r["utt_type"],
+                "pilot_partition": r["pilot_partition"],
+            }
+        )
+    counts = collections.Counter(f"{x['split']}/{x['label']}" for x in index)
+    result = {
+        "status": "TK_SELF_VERIFIED_FULL_AUDIO",
+        "manifest_sha256": manifest_sha,
+        "rows_expected": len(rows),
+        "rows_materialized": len(index),
+        "rejected": len(rejected),
+        "rejected_reasons": dict(collections.Counter(rejected.values())),
+        "counts": dict(sorted(counts.items())),
+        "pilot_evaluation_speakers_excluded_from_selection": len(pilot_eval_speakers),
+        "final_test": "NOT_MATERIALIZED_NOT_USED",
+    }
+    _atomic_json(
+        Path(FULL_INDEX),
+        {"summary": result, "rows": index, "pilot_eval_speakers": pilot_eval_speakers},
+    )
+    volume.commit()
+    return result
+
+
+def _full_entries(index: dict) -> tuple[list, dict]:
+    from pathlib import Path
+
+    from app.modules.voice_scam.benchmarking.manifest import Entry
+    from app.modules.voice_scam.benchmarking.tamarillo.adapter import MODEL_ID  # noqa: F401
+
+    excluded = set(index["pilot_eval_speakers"])
+    entries, roots = [], {}
+    for row in index["rows"]:
+        split = row["split"]
+        if split == "validation" and row["speaker_id"] in excluded:
+            split = "validation_pilot_eval"  # kept out of checkpoint selection
+        entries.append(
+            Entry(
+                id=row["id"],
+                path=row["path"],
+                label=row["label"],
+                split=split,
+                speaker_id=row["speaker_id"],
+                origin_id=row["speaker_id"],
+                sha256=row["sha256"],
+                dataset="hustep-lab/VSASV-Dataset",
+                revision="92de668616780ed4f3d7f58a82262f82b56b4557",
+                attack_type=row["attack_type"],
+                origin_scope="speaker_proxy",
+            )
+        )
+        roots[row["id"]] = Path(row["root"])
+    return entries, roots
+
+
+@app.function(timeout=TIMEOUTS["pilot"], **GPU_OPTIONS)
+def full_train(manifest_sha: str, run_id: str, epochs: int = 3, views: int = 3) -> dict:
+    """GPU: cache full train/selection features, train head <=3 epochs, score pilot protocol."""
+    import hashlib
+    import json
+    import statistics
+    import time
+    from pathlib import Path
+
+    import numpy as np
+    import torch
+    from torch.utils.data import DataLoader  # type: ignore[import-not-found]
+
+    from app.modules.voice_scam.benchmarking.evaluate import transform
+    from app.modules.voice_scam.benchmarking.metrics import calibrate
+    from app.modules.voice_scam.benchmarking.score_manifest import CONDITIONS, evaluate
+    from app.modules.voice_scam.benchmarking.tamarillo.adapter import (
+        ADAPTER_REVISION,
+        MODEL_REVISION,
+        PREPROCESSING,
+        TamarilloEncoder,
+        build_head,
+        head_state_from_model,
+        margin,
+    )
+    from app.modules.voice_scam.benchmarking.tamarillo.data import ClipSource, keep
+    from app.modules.voice_scam.benchmarking.tamarillo.train import (
+        HeadConfig,
+        train_head,
+        validation_metrics,
+    )
+    from app.modules.voice_scam.benchmarking.training import (
+        AudioDataset,
+        load_artifact,
+        load_cohort,
+        save_artifact,
+        seed_training,
+    )
+
+    volume.reload()
+    progress = Progress(run_id, "FULL_PREFLIGHT")
+    out = Path("/data/tamarillo/runs") / run_id
+    out.mkdir(parents=True, exist_ok=True)
+    index_path = Path(FULL_INDEX)
+    index = json.loads(index_path.read_text())
+    with index_path.open("rb") as stream:
+        index_sha = hashlib.file_digest(stream, "sha256").hexdigest()
+    entries, roots = _full_entries(index)
+    seed_training(2026)
+    model_dir, model_sha = fetch_model()
+    device = torch.device("cuda")
+    torch.cuda.reset_peak_memory_stats()
+    encoder = TamarilloEncoder(model_dir, device)
+    facts = _gpu_facts(encoder)
+    if not facts["cuda_available"] or facts["encoder_trainable_parameters"]:
+        raise ValueError("GPU missing or encoder not frozen")
+    digest_before = encoder.encoder_digest()
+    started_all = time.perf_counter()
+    clock: dict[str, float] = {}
+
+    def cost() -> float:
+        return round((time.perf_counter() - started_all) / 3600 * GPU_STAGE_RATE, 3)
+
+    def cache(split: str, train: bool) -> tuple:
+        source = ClipSource(Path(FULL_ROOT), entries, split, train=train, views=views, roots=roots)
+        ids = [e.id for e in source.entries]
+        key_source = json.dumps(
+            {
+                "model": model_sha,
+                "preprocessing": PREPROCESSING,
+                "adapter": ADAPTER_REVISION,
+                "index": index_sha,
+                "split": split,
+                "train": train,
+                "views": views if train else 0,
+                "noise": 0.5 if train else 0,
+                "seed": 2026,
+            },
+            sort_keys=True,
+        )
+        key = hashlib.sha256(key_source.encode()).hexdigest()[:20]
+        path = Path(f"/data/tamarillo/features/full-{key}.pt")
+        if path.exists():
+            saved = torch.load(path, weights_only=True)
+            if saved["ids"] != ids or saved["key"] != key_source:
+                raise ValueError("Feature cache key mismatch")
+            return saved["x"], saved["y"]
+        loader = DataLoader(
+            source, batch_size=16, num_workers=7, collate_fn=keep, prefetch_factor=6
+        )
+        rows: list = [None] * len(source)
+        labels: list = [None] * len(source)
+        tick = time.perf_counter()
+        warm_tick, warm_done, done = None, 0, 0
+        for number, items in enumerate(loader):
+            for item, feature in zip(items, encoder.encode_items(items, train=train), strict=True):
+                rows[item["index"]] = feature.half().cpu()
+                labels[item["index"]] = item["target"]
+            done += len(items)
+            if number == 1:
+                warm_tick, warm_done = time.perf_counter(), done
+            rate = (done - warm_done) / (time.perf_counter() - warm_tick) if warm_tick else None
+            progress.update(
+                stage=f"FULL_CACHE_{split.upper()}",
+                samples_processed=done,
+                total_samples=len(source),
+                samples_per_second=round(rate, 1) if rate else None,
+                eta_minutes=round((len(source) - done) / rate / 60, 1) if rate else None,
+                estimated_cost_usd=cost(),
+            )
+        x, y = torch.stack(rows), torch.tensor(labels)
+        temporary = path.with_suffix(".tmp")
+        torch.save({"x": x, "y": y, "ids": ids, "key": key_source}, temporary)
+        temporary.replace(path)
+        volume.commit()
+        clock[f"cache_{split}"] = time.perf_counter() - tick
+        return x, y
+
+    train_x, train_y = cache("train", True)
+    val_x, val_y = cache("validation", False)
+    cal_x, cal_y = cache("calibration", False)
+    if encoder.encoder_digest() != digest_before:
+        raise ValueError("Frozen encoder parameters changed")
+    pretrained = head_state_from_model(encoder.model)
+    config = HeadConfig(
+        epochs=epochs, batch_size=64, accumulation=2, evaluations_per_epoch=4, patience=4
+    )
+    meta = {
+        "model_revision": MODEL_REVISION,
+        "model_safetensors_sha256": model_sha,
+        "manifest_sha256": manifest_sha,
+        "full_index_sha256": index_sha,
+        "adapter_revision": ADAPTER_REVISION,
+        "views": views,
+        "noise_probability": 0.5,
+        "data_status": "TK_SELF_VERIFIED_FULL_AUDIO",
+    }
+    train_tick = time.perf_counter()
+
+    def on_step(info: dict) -> None:
+        elapsed = time.perf_counter() - train_tick
+        fields = dict(info)
+        done, total = info.get("samples_processed"), info.get("total_samples")
+        if done and total and elapsed > 0:
+            fields["samples_per_second"] = round(done / elapsed, 1)
+            fields["eta_minutes"] = round((total - done) / (done / elapsed) / 60, 2)
+        progress.update(
+            stage="FULL_TRAIN_HEAD", estimated_cost_usd=cost(), force="eer" in info, **fields
+        )
+
+    result = train_head(
+        pretrained,
+        train_x,
+        train_y,
+        val_x,
+        val_y.tolist(),
+        config,
+        out / "head",
+        device,
+        meta=meta,
+        commit=volume.commit,
+        on_step=on_step,
+    )
+    clock["train"] = time.perf_counter() - train_tick
+    artifact = out / "artifact"
+    if artifact.exists():
+        info = json.loads((artifact / "artifact.json").read_text())
+    else:
+        info = save_artifact(
+            artifact,
+            result["head"],
+            {
+                **meta,
+                "model_id": MODEL_ID_TUNED + "-full",
+                "preprocessing": PREPROCESSING,
+                "base_model_id": "Tamarillo/voice-deepfake-guard-base",
+                "trainable": "layer_weights, projector, classifier (encoder frozen)",
+                "head_config": config.__dict__,
+                "best_step": result["best_step"],
+                "validation": result["best_validation"],
+                "selection_split": "full validation minus pilot-evaluation speakers",
+                "purpose": "FULL_DEVELOPMENT_NOT_PRODUCTION",
+            },
+        )
+        volume.commit()
+    head = build_head().to(device)
+    head.load_state_dict(load_artifact(artifact, info["checkpoint_sha256"]), strict=True)
+    head.eval()
+    reloaded = validation_metrics(head, val_x, val_y.tolist())
+    if abs(reloaded["eer"] - result["best_validation"]["eer"]) > 1e-9:
+        raise ValueError("Reloaded full checkpoint does not reproduce validation EER")
+    with torch.no_grad():
+        cal_scores = margin(head(cal_x.float().to(device))).float().cpu().tolist()
+    full_threshold = calibrate(cal_y.tolist(), cal_scores, 0.15)
+    # Development benchmark on the owner's VERIFIED pilot protocol (pilot evaluation speakers
+    # were excluded from selection); shared evaluator, threshold from pilot calibration/raw.
+    root = Path(DATA_ROOT)
+    pilot_entries = load_cohort(root, manifest_sha)
+    rows_out: list[dict] = []
+    failures: list[str] = []
+    latencies: list[float] = []
+    scores_path = out / "scores-full.jsonl"
+    if not scores_path.exists():
+        with torch.no_grad():
+            for _ in range(3):
+                head(encoder.clip_feature(np.zeros(64000, dtype=np.float32))[None])
+        tick = time.perf_counter()
+        plan = [("calibration", ("raw",)), ("test", CONDITIONS)]
+        total = sum(len(AudioDataset(root, pilot_entries, s)) * len(c) for s, c in plan)
+        done = 0
+        for split, conditions in plan:
+            dataset = AudioDataset(root, pilot_entries, split)
+            for index_number in range(len(dataset)):
+                for condition in conditions:
+                    started = time.perf_counter()
+                    sample, clip = _audio(dataset, index_number)
+                    decode = time.perf_counter() - started
+                    try:
+                        clip = transform(clip, condition)
+                        torch.cuda.synchronize()
+                        started = time.perf_counter()
+                        with torch.no_grad():
+                            score = float(margin(head(encoder.clip_feature(clip)[None]))[0])
+                        torch.cuda.synchronize()
+                        latency = (decode + time.perf_counter() - started) * 1000
+                        latencies.append(latency)
+                        rows_out.append(
+                            {
+                                "id": sample.entry.id,
+                                "condition": condition,
+                                "score": score,
+                                "latency_ms": round(latency, 3),
+                            }
+                        )
+                    except Exception as exc:
+                        failures.append(f"{condition}:{type(exc).__name__}")
+                        rows_out.append(
+                            {
+                                "id": sample.entry.id,
+                                "condition": condition,
+                                "score": None,
+                                "latency_ms": None,
+                            }
+                        )
+                    done += 1
+                    elapsed = time.perf_counter() - tick
+                    progress.update(
+                        stage="FULL_SCORE_PILOT_PROTOCOL",
+                        samples_processed=done,
+                        total_samples=total,
+                        samples_per_second=round(done / elapsed, 1),
+                        eta_minutes=round((total - done) / (done / elapsed) / 60, 1),
+                        estimated_cost_usd=cost(),
+                    )
+        clock["score"] = time.perf_counter() - tick
+        metadata = {
+            "type": "metadata",
+            "schema_version": 2,
+            "manifest_sha256": manifest_sha,
+            "model_id": MODEL_ID_TUNED + "-full",
+            "model_revision": f"{MODEL_REVISION[:12]}.full-{run_id[:24]}",
+            "checkpoint_sha256": info["checkpoint_sha256"],
+            "score_direction": "higher_is_spoof",
+            "latency_scope": "warm_end_to_end",
+            "hardware": f"Modal {facts['device']} bs=1 BF16 encoder",
+            "memory_scope": "whole full process incl. caching/training",
+            **_peaks(),
+        }
+        temporary = scores_path.with_suffix(".tmp")
+        temporary.write_text(
+            "".join(json.dumps(r, allow_nan=False) + "\n" for r in [metadata, *rows_out]),
+            encoding="utf-8",
+        )
+        temporary.replace(scores_path)
+        volume.commit()
+    report = evaluate(root / "dataset_manifest.jsonl", scores_path, 0.15)
+    _atomic_json(out / "report-full.json", report)
+    summary = {
+        "status": "FULL_COMPLETED",
+        "data_status": "TK_SELF_VERIFIED_FULL_AUDIO",
+        "run_id": run_id,
+        "manifest_sha256": manifest_sha,
+        "full_index_sha256": index_sha,
+        "full_index": index["summary"],
+        "model_revision": MODEL_REVISION,
+        "model_safetensors_sha256": model_sha,
+        "tuned_checkpoint_sha256": info["checkpoint_sha256"],
+        "gpu": facts,
+        "train": {k: v for k, v in result.items() if k not in ("head", "history")},
+        "history": result["history"],
+        "reloaded_validation": reloaded,
+        "full_calibration_threshold_fpr15": full_threshold,
+        "train_clips": int(len(train_y)),
+        "selection_clips": int(len(val_y)),
+        "calibration_clips": int(len(cal_y)),
+        "scoring_failures": len(failures),
+        "scoring_latency_ms_p50": round(statistics.median(latencies), 2) if latencies else None,
+        "seconds": {k: round(v, 1) for k, v in clock.items()},
+        "estimated_gpu_stage_cost_usd": cost(),
+        **_peaks(),
+    }
+    _atomic_json(out / "summary.json", summary)
+    volume.commit()
+    return {"summary": summary, "report": report}
+
+
+@app.function(cpu=2, memory=8192, timeout=TIMEOUTS["export"], **SHARED)
+def export_full(run_id: str, pilot_run_id: str) -> dict:
+    """CPU fresh process: strict reload, then write the full handoff folder."""
+    import csv
+    import json
+    import shutil
+    from pathlib import Path
+
+    from app.modules.voice_scam.benchmarking.tamarillo.adapter import (
+        MODEL_ID,
+        MODEL_REVISION,
+        PREPROCESSING,
+        build_head,
+    )
+    from app.modules.voice_scam.benchmarking.training import load_artifact
+
+    volume.reload()
+    run = Path("/data/tamarillo/runs") / run_id
+    pilot = Path("/data/tamarillo/runs") / pilot_run_id
+    summary = json.loads((run / "summary.json").read_text())
+    reports = {
+        "full": json.loads((run / "report-full.json").read_text()),
+        "pilot": json.loads((pilot / "report-tuned.json").read_text()),
+        "baseline": json.loads((pilot / "report-baseline.json").read_text()),
+    }
+    sha = summary["tuned_checkpoint_sha256"]
+    head = build_head()
+    head.load_state_dict(load_artifact(run / "artifact", sha), strict=True)
+    target = Path("/data/tamarillo/artifacts/tamarillo-voice-deepfake-guard-base-full")
+    if target.exists():
+        return {"status": "EXISTS", "path": str(target.relative_to("/data"))}
+    staging = target.with_name(target.name + ".staging")
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
+    shutil.copytree(run / "artifact", staging / "best_checkpoint")
+    (staging / "latest_checkpoint").mkdir()
+    shutil.copy2(run / "head" / "last.pt", staging / "latest_checkpoint" / "last.pt")
+    source = Path("/root/backend/app/modules/voice_scam/benchmarking/tamarillo")
+    for name in ("inference.py", "adapter.py"):
+        shutil.copy2(source / name, staging / name)
+    _atomic_json(
+        staging / "preprocessing.json",
+        {
+            "model": MODEL_ID,
+            "revision": MODEL_REVISION,
+            "sample_rate": 16000,
+            "window_seconds": 4.0,
+            "description": PREPROCESSING,
+            "score": "logit_fake - logit_real (higher_is_spoof)",
+        },
+    )
+    _atomic_json(
+        staging / "threshold.json",
+        {
+            "threshold": reports["full"]["threshold"],
+            "source": "owner pilot calibration/raw (400), FPR target <= 0.15",
+            "full_calibration_threshold": summary["full_calibration_threshold_fpr15"],
+            "full_calibration_source": "TK full calibration (cached features), FPR target <= 0.15",
+            "score_direction": "higher_is_spoof",
+            "status": "DEVELOPMENT_NOT_PRODUCTION",
+        },
+    )
+    _atomic_json(staging / "metrics.json", {**reports, "validation": summary["train"]})
+    shutil.copy2(run / "scores-full.jsonl", staging / "predictions.jsonl")
+    with (staging / "training_log.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["step", "epoch", "loss", "eer", "roc_auc"])
+        writer.writeheader()
+        for row in summary["history"]:
+            writer.writerow({k: row.get(k) for k in writer.fieldnames})
+    progress_file = Path(f"/data/tamarillo/pipeline/{run_id}/progress.json")
+    if progress_file.exists():
+        shutil.copy2(progress_file, staging / "progress.json")
+    (staging / "requirements.txt").write_text(
+        "torch==2.11.0\nnumpy==2.5.5\nsafetensors==0.5.3\ntransformers==4.51.3\n"
+        "huggingface_hub==0.36.0\nscipy==1.16.3\n# plus ffmpeg on PATH\n",
+        encoding="utf-8",
+    )
+    _atomic_json(staging / "run_config.json", {k: v for k, v in summary.items() if k != "history"})
+    lines = [
+        "# Tamarillo Voice Deepfake Guard Base — VSASV full head (development only)",
+        "",
+        f"- Data: {summary['data_status']} — TK materialized the owner's listed full non-test "
+        "rows; owner full protocol still PROVISIONAL. Final test NOT used.",
+        f"- Train clips {summary['train_clips']}, selection clips {summary['selection_clips']} "
+        "(full validation minus pilot-evaluation speakers).",
+        f"- Selection EER: pretrained {_fmt(summary['train']['pretrained_validation']['eer'])}"
+        f" -> best {_fmt(summary['train']['best_validation']['eer'])} "
+        f"(step {summary['train']['best_step']})",
+        "- Benchmark below: owner's VERIFIED pilot evaluation (1,200 clips, speakers never used"
+        " for training or selection), shared evaluator, threshold from pilot calibration/raw.",
+        "",
+        "| Model | Condition | Precision | Recall | F1 | Accuracy | FPR | FNR | EER | AUC |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    keys = (
+        "precision",
+        "recall",
+        "f1",
+        "accuracy",
+        "false_positive_rate",
+        "false_negative_rate",
+        "eer",
+        "roc_auc",
+    )
+    for name, report in reports.items():
+        for condition, block in report["test"].items():
+            lines.append(
+                f"| {name} | {condition} | " + " | ".join(_fmt(block.get(k)) for k in keys) + " |"
+            )
+    lines += ["", "Recall by attack type (raw):", ""]
+    for name, report in reports.items():
+        attacks = report["test"]["raw"]["by_attack_type"]
+        lines.append(
+            f"- {name}: " + ", ".join(f"{a} {_fmt(b.get('recall'))}" for a, b in attacks.items())
+        )
+    lines += [
+        "",
+        "Limitations: development split; recording-disjointness not verified; no TTS "
+        "in VSASV; adversarial_attack clips are 40 kHz (shortcut risk); full audio is TK "
+        "self-verified, not the owner's locked protocol.",
+    ]
+    (staging / "benchmark_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    staging.rename(target)
+    volume.commit()
+    return {"status": "EXPORTED", "path": str(target.relative_to("/data"))}
+
+
+@app.function(cpu=1, memory=2048, timeout=5 * 3600, **SHARED)
+def controller_full(
+    run_id: str,
+    manifest_sha: str,
+    pilot_run_id: str,
+    spent_before_usd: float,
+    deadline_epoch: float,
+) -> dict:
+    """Remote CPU orchestrator for FULL: parallel CPU workers, then one H100 stage, export."""
+    import json
+    import time
+    from pathlib import Path
+
+    pipe = Path(f"/data/tamarillo/pipeline/{run_id}")
+    state_file = pipe / "controller.json"
+    volume.reload()
+    state = (
+        json.loads(state_file.read_text())
+        if state_file.exists()
+        else {"stages": {}, "spent_estimate_usd": spent_before_usd}
+    )
+
+    def save(status: str, stage: str, **extra) -> None:  # noqa: ANN003
+        volume.reload()
+        _atomic_json(state_file, state)
+        Progress(run_id, stage).update(
+            force=True,
+            status=status,
+            estimated_cost_usd=round(state["spent_estimate_usd"], 3),
+            **extra,
+        )
+
+    def guard(stage: str, worst: float, minutes: float) -> None:
+        if state["spent_estimate_usd"] + worst > BUDGET_TOTAL - BUDGET_RESERVE:
+            raise RuntimeError(f"STOPPED_BUDGET before {stage}")
+        if time.time() + minutes * 60 > deadline_epoch:
+            raise RuntimeError(f"STOPPED_DEADLINE before {stage}")
+
+    def run(stage: str, call, rate: float, worst: float, minutes: float):  # noqa: ANN001, ANN202
+        if state["stages"].get(stage, {}).get("ok"):
+            return state["stages"][stage]["result"]
+        guard(stage, worst, minutes)
+        for attempt in range(3):
+            save("RUNNING", stage, attempt=attempt)
+            started = time.time()
+            try:
+                result = call()
+            except LOGIC_ERRORS:
+                state["spent_estimate_usd"] += (time.time() - started) / 3600 * rate
+                raise
+            except Exception as exc:  # transient: bounded retry, stages resume from Volume
+                state["spent_estimate_usd"] += (time.time() - started) / 3600 * rate
+                state["stages"][stage] = {"ok": False, "error": type(exc).__name__}
+                if attempt == 2:
+                    raise
+                time.sleep(30)
+                continue
+            state["spent_estimate_usd"] += (time.time() - started) / 3600 * rate
+            state["stages"][stage] = {
+                "ok": True,
+                "result": result,
+                "seconds": round(time.time() - started, 1),
+            }
+            save("RUNNING", stage)
+            return result
+        raise RuntimeError("unreachable")
+
+    try:
+        worker_rate = FULL_WORKERS * (2 * RATES["CPU_CORE"] + 8 * RATES["MEMORY_GIB"])
+        workers = run(
+            "FULL_MATERIALIZE",
+            lambda: list(
+                materialize_full.starmap([(w, manifest_sha) for w in range(FULL_WORKERS)])
+            ),
+            worker_rate,
+            worker_rate * 1.5,
+            30,
+        )
+        if any(w.get("status") != "DONE" for w in workers):
+            state["final"] = {"status": "BLOCKED_DATA", "workers": workers}
+            save("BLOCKED_DATA", "FULL_MATERIALIZE", final=state["final"])
+            return state["final"]
+        index = run("FULL_INDEX", lambda: index_full.remote(manifest_sha), CPU_STAGE_RATE, 0.2, 5)
+        # Shared quality-gate rejections (2-15 s, silence, size) are excluded and reported, never
+        # replaced; every other listed row must be present.
+        accounted = index["rows_materialized"] + index["rejected"]
+        if accounted != index["rows_expected"] or index["rows_materialized"] < 30000:
+            state["final"] = {"status": "BLOCKED_DATA", "index": index}
+            save("BLOCKED_DATA", "FULL_INDEX", final=state["final"])
+            return state["final"]
+        trained = run(
+            "FULL_TRAIN",
+            lambda: full_train.remote(manifest_sha, run_id),
+            GPU_STAGE_RATE,
+            TIMEOUTS["pilot"] / 3600 * GPU_STAGE_RATE,
+            45,
+        )
+        exported = run(
+            "FULL_EXPORT", lambda: export_full.remote(run_id, pilot_run_id), CPU_STAGE_RATE, 0.2, 5
+        )
+        summary = trained["summary"]
+        state["final"] = {
+            "status": "COMPLETED_FULL",
+            "export": exported,
+            "selection": summary["train"]["best_validation"],
+            "pretrained_selection": summary["train"]["pretrained_validation"],
+        }
+        save("COMPLETED_FULL", "FINISHED", final=state["final"])
+        return state["final"]
+    except Exception as exc:
+        message = str(exc)
+        status = (
+            "STOPPED_BUDGET"
+            if message.startswith("STOPPED_BUDGET")
+            else "STOPPED_DEADLINE"
+            if message.startswith("STOPPED_DEADLINE")
+            else "FAILED"
+        )
+        state["final"] = {
+            "status": status,
+            "error_type": type(exc).__name__,
+            "error": message[:500],
+        }
+        save(status, "FINISHED", final=state["final"])
+        return state["final"]
+
+
 @app.function(image=image, cpu=4, memory=8192, timeout=900)
 def train_selftest() -> dict:
     """CPU check of head training, early stopping and resume on separable random features."""

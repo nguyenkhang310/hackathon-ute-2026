@@ -18,8 +18,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.api.ai_defense import router as ai_defense_router
 from app.api.analysis import router
 from app.api.phishing import router as phishing_router
+from app.modules.ai_defense.runtime import AIDefenseRuntime
 from app.services.preprocessing.privacy import mask_text
 
 MAX_BODY_BYTES = 10 * 1024 * 1024 + 128 * 1024
@@ -73,10 +75,13 @@ class RequestGuards:
                 await original_send(message)
 
             send = safe_send
-        if scope["type"] != "http" or scope["path"].rstrip("/") not in {
-            "/api/v1/analyze",
-            "/api/v1/phishing/graph",
-        }:
+        ai_defense_write = scope["type"] == "http" and (
+            scope.get("method") == "POST" and scope["path"].startswith("/api/v1/ai-defense/")
+        )
+        if scope["type"] != "http" or (
+            scope["path"].rstrip("/") not in {"/api/v1/analyze", "/api/v1/phishing/graph"}
+            and not ai_defense_write
+        ):
             await self.app(scope, receive, send)
             return
         try:
@@ -127,7 +132,8 @@ class RequestGuards:
         if len(self.peers) > 1024:
             self.peers.popitem(last=False)
         headers = dict(scope.get("headers", []))
-        body_limit = 32 * 1024 if scope["path"].startswith("/api/v1/phishing/") else MAX_BODY_BYTES
+        small_body = scope["path"].startswith(("/api/v1/phishing/", "/api/v1/ai-defense/"))
+        body_limit = 32 * 1024 if small_body else MAX_BODY_BYTES
         try:
             declared = int(headers.get(b"content-length", b"0"))
             if declared < 0:
@@ -250,6 +256,8 @@ def create_app(
     )
     application.state.analysis_slots = asyncio.Semaphore(4)
     application.state.voice_slots = asyncio.Semaphore(1)
+    # AI Defense (TK): in-memory gateway events/proposals for this process only.
+    application.state.ai_defense = AIDefenseRuntime()
     application.add_middleware(RequestGuards, limit=rate_limit, origins=origins)
     application.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
@@ -295,6 +303,7 @@ def create_app(
 
     application.include_router(router)
     application.include_router(phishing_router)
+    application.include_router(ai_defense_router)
     return application
 
 
