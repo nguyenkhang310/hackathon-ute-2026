@@ -1,5 +1,11 @@
 # ShipCODE SENTINAL — Status của Long
 
+## 13/12/2026 — bản sửa Job checklist trên nhánh `Long_fix`
+
+- User đổi quy trình Git: từ đợt này chỉ push nhánh `Long_fix`, không push `main` khi nhóm trưởng cấu hình. Nhánh tách từ `origin/main` `92a9bb5`, đã nhận nguyên vẹn commit Voice/AI Defense mới. Quy tắc này là chỉ đạo mới của user; team plan/AGENTS còn ghi main trực tiếp và cần nhóm cập nhật khi phù hợp.
+- L-03/NK-03 phần kết quả Job 0/100: backend lý do theo 5 mục thông tin và các tiêu chí `CLEAR`; frontend trình 5 mục có/chưa thấy, các dấu hiệu phí/nạp tiền/OTP/giấy tờ/thu nhập chưa thấy, điểm hỗ trợ có căn cứ và giải thích lương nếu có. Chi tiết chứa toàn bộ tiêu chí; không gọi mục có mặt là đúng/rõ ràng hay xác nhận người đăng. Phần cảnh báo lừa đảo và Risk Fusion giữ nguyên. Đây là thay đổi wording/UI, không đổi schema HTTP hoặc scorecard.
+- Kiểm tra trước xuất bản: Job HTTP+scorecard **112 PASS**, frontend **90 PASS**, build PASS (cảnh báo chunk JS >500 kB), Ruff check/format PASS, `git diff --check` PASS. Browser/device và accuracy trên tin thật: NOT_TESTED. Nguồn UX tham khảo ngày 13/12/2026: [ScamShield](https://guide.scamshield.gov.sg/resources/help-center/check-for-scams/what-action-do-i-take-after-checking-a-scam) phân biệt kết quả chưa đủ thông tin và bằng chứng; [LinkedIn](https://www.linkedin.com/help/lms/answer/a1492056) badge xác minh doanh nghiệp/người đăng theo từng cấp, không suy từ tên công ty đơn thuần. Không đưa dữ liệu team ra ngoài.
+
 ## 13/12/2026 — trả lời Job không có tín hiệu cảnh báo
 
 - User duyệt sửa và push cách diễn đạt Job 0/100. Code commit `c112659` trên `main`, nền đã nhận commit AI Defense `fd81fb6`. `services/analysis.py` trả hai nhận xét ngắn, một bước đối chiếu; web hiển thị “Chưa thấy dấu hiệu lừa đảo” cho nội dung đã đọc, nêu rõ chưa xác minh bài đăng/người tuyển, đưa chỉ số 0/100 vào chi tiết. Khi URL có cảnh báo, giao diện ưu tiên tín hiệu đó; bộ hiển thị URL không gắn nhãn “Đáng ngờ” khi không có dấu hiệu kỹ thuật.

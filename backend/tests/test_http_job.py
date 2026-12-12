@@ -78,7 +78,7 @@ def test_normal_job_is_never_safe_without_ai_and_has_no_signals() -> None:
     assert body["status"] == "NEED_REVIEW"
 
 
-def test_zero_index_job_has_a_short_observation_and_one_verification_step() -> None:
+def test_zero_index_job_reports_observed_fields_checked_signs_and_verification_step() -> None:
     text = (
         "Công ty TNHH Mẫu Việt tuyển kế toán. Địa chỉ: 12 Nguyễn Huệ, Quận 1. "
         "Phỏng vấn trực tiếp tại văn phòng."
@@ -88,12 +88,33 @@ def test_zero_index_job_has_a_short_observation_and_one_verification_step() -> N
     assert body["job_details"]["risk_index"] == 0
     assert body["signals"] == []
     assert body["risk_level"] == "UNKNOWN"
-    assert body["reasons_vi"] == [
-        "Trong phần nội dung đã đọc, chưa thấy yêu cầu đóng phí, nạp tiền hoặc cung cấp OTP.",
-        "Chưa xác minh bài đăng và người tuyển với nguồn chính thức.",
-    ]
+    assert len(body["reasons_vi"]) == 3
+    assert "tên nhà tuyển dụng" in body["reasons_vi"][0]
+    assert "địa điểm làm việc" in body["reasons_vi"][0]
+    assert "chưa thấy" in body["reasons_vi"][0]
+    assert "mức lương" in body["reasons_vi"][0]
+    assert "đóng phí/đặt cọc" in body["reasons_vi"][1]
+    assert "nạp tiền để làm nhiệm vụ" in body["reasons_vi"][1]
+    assert "Chưa xác minh bài đăng và người tuyển" in body["reasons_vi"][2]
     assert len(body["recommendations_vi"]) == 1
     assert "trang tuyển dụng" in body["recommendations_vi"][0]
+
+
+def test_zero_index_job_summary_changes_with_fields_in_the_post() -> None:
+    text = (
+        "Công ty: Công ty TNHH Mẫu Việt. Vị trí: Kế toán. "
+        "Mô tả công việc: Lập báo cáo kế toán và đối chiếu chứng từ hằng tháng. "
+        "Địa điểm làm việc: 12 Nguyễn Huệ, Quận 1. "
+        "Lương 10 triệu/tháng. Nộp CV qua hr@mauviet.example."
+    )
+    status, body = analyze({"input_type": "job", "text": text})
+    assert status == 200
+    assert body["job_details"]["risk_index"] == 0
+    assert body["signals"] == []
+    assert body["job_details"]["information_gap"]["missing_percent"] == 0
+    assert "chưa thấy mức lương" not in body["reasons_vi"][0]
+    assert "đã thấy" in body["reasons_vi"][0]
+    assert "cách ứng tuyển" in body["reasons_vi"][0]
 
 
 def test_job_link_runs_phishing_and_is_not_echoed_raw() -> None:

@@ -159,7 +159,7 @@ describe("Phishing presentation", () => {
 });
 
 describe("Job result without warning signals", () => {
-  it("shows one observation and verification step, with the index in details", () => {
+  it("lists the fields and checks actually recorded for a zero-index post", () => {
     const response = parseApiResponse({
       ...result(), status: "PARTIAL", category: "UNKNOWN", risk_level: "UNKNOWN",
       analysis_mode: "RULES_ONLY", signals: [], modules_run: ["job_scam"],
@@ -169,7 +169,14 @@ describe("Job result without warning signals", () => {
       job_details: {
         risk_index: 0, band: "LOW", band_vi: "Thấp",
         index_note_vi: "Không phải xác suất lừa đảo.", headline_vi: "Chỉ số rủi ro 0/100",
-        read_method: "CONTENT", criteria: [],
+        read_method: "CONTENT", criteria: [
+          { code: "FEE", label_vi: "Đòi phí", status: "CLEAR", evidence: null, points: 0, basis: [] },
+          { code: "TOPUP", label_vi: "Nạp tiền", status: "CLEAR", evidence: null, points: 0, basis: [] },
+          { code: "CREDENTIAL", label_vi: "Xin OTP", status: "CLEAR", evidence: null, points: 0, basis: [] },
+          { code: "IN_PERSON", label_vi: "Phỏng vấn trực tiếp", status: "HIT", evidence: "Phỏng vấn trực tiếp tại văn phòng", points: -5, basis: [] },
+          { code: "TAX_VERIFIED", label_vi: "Mã số thuế khớp", status: "HIT", evidence: "MST 0123456789: Công ty Mẫu (đang hoạt động)", points: -5, basis: [] },
+        ],
+        wage: { quote: "Lương 10 triệu/tháng", explanation_vi: "Lương 10 triệu/tháng: đã quy đổi để tham khảo." },
         information_gap: { missing_percent: 20, fields: [
           { label_vi: "Tên nhà tuyển dụng", present: true },
           { label_vi: "Mô tả công việc", present: true },
@@ -185,6 +192,17 @@ describe("Job result without warning signals", () => {
     expect(html).toContain("Chưa thấy dấu hiệu lừa đảo");
     expect(html).toContain("Chưa xác minh bài đăng và người tuyển");
     expect(html).toContain("trang tuyển dụng từ website chính thức");
+    expect(html).toContain("Thông tin trong bài tuyển dụng");
+    expect(html).toContain("Tên nhà tuyển dụng");
+    expect(html).toContain("Cách ứng tuyển");
+    expect(html).toContain("Chưa thấy");
+    expect(html).toContain("Yêu cầu đóng phí hoặc đặt cọc");
+    expect(html).toContain("Nạp tiền để làm nhiệm vụ");
+    expect(html).toContain("Tin nêu phỏng vấn trực tiếp tại văn phòng");
+    expect(html).toContain("Nguồn tra cứu: “MST 0123456789");
+    expect(html).toContain("Lương 10 triệu/tháng: đã quy đổi để tham khảo.");
+    expect(html).not.toContain("Yêu cầu chuyên môn hợp lý");
+    expect(html).not.toContain("Doanh nghiệp có website chính thức");
     expect(html).toContain("<summary");
     expect(html).toContain("0/100");
     expect(html).not.toContain("Rủi ro thấp");
