@@ -39,9 +39,10 @@ Trong 50.000 dòng có 45.423 WAV hợp lệ và 4.577 dòng cần thay. Trong �
 
 Inventory cùng revision có 760 replay, tất cả đã nằm trong danh sách
 gốc. Bước kiểm điều kiện trả `BLOCKED_SAME_GROUP` vì 34 replay ngoài
-chuẩn không có mẫu thay cùng loại. CPU vẫn có thể xác minh trước các mẫu
-thay cùng nhóm còn lại. Chỉ xuất manifest mới sau khi đủ 50.000 WAV và
-xác minh pilot nguyên vẹn. GPU Full chưa được cấp ở mốc này.
+chuẩn không có mẫu thay cùng loại. CPU đã xác minh đủ 4.543 mẫu thay cho
+các nhóm còn lại lúc 00:13:15. Tổng cộng sẵn sàng 49.966 WAV. Manifest Full
+mới và lượt GPU chờ đủ 34 chỗ replay. 8.000 WAV pilot vẫn giữ nguyên
+từng SHA-256 theo đối chiếu với manifest gốc.
 
 ```bash
 modal app logs ap-6Ddbi4Lbe8oGBr59VwyDWm -f --timestamps
