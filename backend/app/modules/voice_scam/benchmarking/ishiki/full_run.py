@@ -363,6 +363,14 @@ def prepare_full_part(run_id: str, index: int, parts: int) -> dict:
     return _prepare_audio(run_id, full=True, part_index=index, parts=parts)
 
 
+@app.function(image=image, volumes=VOLUMES, cpu=4, memory=16384,
+              timeout=2400, max_containers=3, retries=0)
+def prepare_recovery_part(run_id: str, index: int) -> dict:
+    """Split only the timed-out third partition; keep the two verified GPU caches."""
+    return _prepare_audio(run_id, full=True, part_index=2, parts=3,
+                          sub_index=index, sub_parts=3)
+
+
 @app.function(image=image, volumes=VOLUMES, gpu="H100", cpu=4, memory=16384,
               timeout=1800, max_containers=3, retries=0)
 def extract_full_part(run_id: str) -> dict:
@@ -439,7 +447,8 @@ def merge_feature_parts(run_dir, part_dirs, entries, digest):
 
 @app.function(image=image, volumes=VOLUMES, cpu=0.5, memory=2048,
               timeout=10800, max_containers=1, retries=0)
-def orchestrate_parallel(run_id: str, workers: int, total_spend_snapshot: float) -> dict:
+def orchestrate_parallel(run_id: str, workers: int, total_spend_snapshot: float,
+                         recovery_source: str = "") -> dict:
     """Bounded independent CPU->H100 chains, followed by one shared head fit."""
     if workers not in (2, 3):
         raise ValueError("Choose two or three independent H100 workers")
@@ -460,6 +469,20 @@ def orchestrate_parallel(run_id: str, workers: int, total_spend_snapshot: float)
     }
     deadline = dt.datetime.fromisoformat(DEADLINE).timestamp()
     children = {}
+    completed_dirs = []
+    if recovery_source:
+        if workers != 3:
+            raise ValueError("Recovery requires three subpartitions")
+        source_dir = paths(recovery_source)[1]
+        source = json.loads((source_dir / "parallel_controller.json").read_text())
+        if source.get("status") != "FAILED" or source.get("workers") != 3:
+            raise ValueError("Recovery requires a stopped three-part run")
+        for i in (0, 1):
+            report = source["results"][f"extract_{i}"]
+            if report.get("status") != "GPU_SMOKE_AND_EXTRACTION_VERIFIED":
+                raise ValueError("Recovery source lacks completed feature caches")
+            completed_dirs.append(paths(f"{recovery_source}-p{i}")[1])
+        state["recovery_source"] = recovery_source
 
     def persist():
         atomic_json(run_dir / "parallel_controller.json", state)
@@ -501,11 +524,16 @@ def orchestrate_parallel(run_id: str, workers: int, total_spend_snapshot: float)
         if not pilot_promising(pilot):
             raise ValueError("Pilot validation gate did not pass")
         entries, digest = full_training_manifest(root, run_dir)
+        if recovery_source and source["manifest_sha256"] != digest:
+            raise ValueError("Recovery source manifest differs")
         state.update(status="PARALLEL_CPU_AND_H100", manifest_sha256=digest)
         persist()
         part_ids = [f"{run_id}-p{i}" for i in range(workers)]
         for i, part_id in enumerate(part_ids):
-            submit(f"prepare_{i}", prepare_full_part, part_id, i, workers)
+            if recovery_source:
+                submit(f"prepare_{i}", prepare_recovery_part, part_id, i)
+            else:
+                submit(f"prepare_{i}", prepare_full_part, part_id, i, workers)
         while len([name for name in state["results"] if name.startswith("extract_")]) < workers:
             if time.time() + 120 >= deadline:
                 raise RuntimeError("STOPPED_DEADLINE")
@@ -518,7 +546,8 @@ def orchestrate_parallel(run_id: str, workers: int, total_spend_snapshot: float)
                     ready(f"extract_{i}")
             time.sleep(10)
         volume.reload()
-        merge_feature_parts(run_dir, [paths(part_id)[1] for part_id in part_ids], entries, digest)
+        merge_feature_parts(run_dir, completed_dirs + [paths(p)[1] for p in part_ids],
+                            entries, digest)
         state["status"] = "H100_HEAD_TRAINING_AND_BENCHMARK"
         persist()
         submit("train", train_full_h100, run_id)
@@ -539,12 +568,12 @@ def orchestrate_parallel(run_id: str, workers: int, total_spend_snapshot: float)
 
 
 @app.local_entrypoint()
-def parallel(run_id: str = "full-parallel-v1", workers: int = 3):
+def parallel(run_id: str = "full-parallel-v1", workers: int = 3, recovery_source: str = ""):
     workspace = modal.Workspace.from_context()
     summary = workspace.billing.summary(cycle="2026-12")
     if workspace.name != "trungnghia1862":
         raise ValueError("Unexpected workspace")
     total = float(sum(summary.metered_cost_breakdown.values()))
-    child = orchestrate_parallel.spawn(run_id, workers, total)
+    child = orchestrate_parallel.spawn(run_id, workers, total, recovery_source)
     print(json.dumps({"app_id": app.app_id, "controller_call_id": child.object_id,
                       "run_id": run_id, "workers": workers, "spend_snapshot_usd": total}))

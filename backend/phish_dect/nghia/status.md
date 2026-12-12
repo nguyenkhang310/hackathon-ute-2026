@@ -603,3 +603,17 @@ người đó cung cấp/đồng ý; đợt này chưa tạo clone hoặc cài t
   tai nạn SUSPICIOUS/SA_FAMILY_EMERGENCY; mượn tiền UNKNOWN, không hứa cảnh báo.
 - Mọi file đều TTS, kể cả control nội dung bình thường; không dùng làm benchmark.
   Máy Khang chưa kiểm thử. Không sửa pipeline training của session khác.
+
+
+### Push bổ sung + gói voice riêng — 13/12/2026
+
+- User yêu cầu push toàn bộ thay đổi còn lại lên Long_fix. Gồm ba file pipeline
+  Ishiki đang có: prefetch đọc audio có giới hạn, recovery chia phần timeout thành
+  ba subpart, giữ hai feature cache đã hoàn thành và kiểm hash manifest trước merge.
+- Test pipeline thực chạy: 63/63. Backend venv thiếu Modal SDK; dùng Python backend
+  cộng site-packages Python 3.12 hệ thống có Modal, không cài dependency hoặc chạy GPU.
+  Lượt đầu với backend venv riêng thất bại 28 test vì thiếu modal (35 test đạt).
+- ZIP riêng `docs-nghia/demo-handoff/shipcode-voice-scenarios.zip`: 6 WAV + manifest
+  + smoke_results + README, kiểm hash audio và CRC ZIP. Không chứa model hoặc secret.
+- Không khởi động/hủy job Modal trong đợt đóng gói. Test này không chứng minh remote
+  recovery đã chạy end-to-end. Giữ audio/weights/ZIP trong ignore, source push Long_fix.

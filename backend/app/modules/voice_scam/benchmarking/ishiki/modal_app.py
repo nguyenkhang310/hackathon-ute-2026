@@ -77,7 +77,8 @@ def prepare(run_id: str) -> dict:
 
 
 def _prepare_audio(
-    run_id: str, *, full: bool = False, part_index: int = 0, parts: int = 1
+    run_id: str, *, full: bool = False, part_index: int = 0, parts: int = 1,
+    sub_index: int = 0, sub_parts: int = 1,
 ) -> dict:
     import json
     import math
@@ -116,6 +117,7 @@ def _prepare_audio(
     if not full and len(entries) != 8000:
         raise ValueError("The official pilot must contain 8000 samples")
     entries = partition_entries(entries, part_index, parts)
+    entries = partition_entries(entries, sub_index, sub_parts)
     for name in ("dataset_manifest.jsonl", "dataset_info.json"):
         shutil.copyfile(root / name, run_dir / name)
     model_dir = root / "models" / MODEL_REVISION
@@ -168,8 +170,10 @@ def _prepare_audio(
     )
     offset = 0
     started = last_log = time.monotonic()
-    for entry in entries:
-        waveform, rate = read_float_wav(read_audio_bytes(root, entry))
+    def load_audio(entry):
+        return read_float_wav(read_audio_bytes(root, entry))
+
+    for entry, (waveform, rate) in zip(entries, prefetch_audio(entries, load_audio), strict=True):
         audio = np.asarray(waveform, dtype=np.float32)
         if rate != 16000:
             divisor = math.gcd(rate, 16000)
@@ -415,6 +419,24 @@ def _extract_features(run_id: str, *, require_h100: bool = False) -> dict:
     atomic_json(run_dir / "gpu_report.json", report)
     volume.commit()
     return report
+
+
+def prefetch_audio(entries, load_audio, workers=8):
+    """Overlap bounded read/hash/decode work while preserving manifest row order."""
+    from collections import deque
+    from concurrent.futures import ThreadPoolExecutor
+    from itertools import islice
+
+    if not 1 <= workers <= 8:
+        raise ValueError("Invalid prefetch concurrency")
+    iterator = iter(entries)
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        pending = deque(executor.submit(load_audio, entry) for entry in islice(iterator, workers))
+        while pending:
+            result = pending.popleft().result()
+            for entry in islice(iterator, 1):
+                pending.append(executor.submit(load_audio, entry))
+            yield result
 
 
 def partition_entries(entries, index: int, parts: int):

@@ -50,6 +50,36 @@ def test_parallel_entry_ownership_is_exhaustive_disjoint_and_balanced(parts):
             partition_entries(entries, index, parts)
 
 
+def test_recovery_subparts_preserve_original_cohort_without_repeating_completed_parts():
+    from app.modules.voice_scam.benchmarking.ishiki.modal_app import partition_entries
+
+    entries = list(range(50000))
+    completed = [partition_entries(entries, i, 3) for i in (0, 1)]
+    missing = partition_entries(entries, 2, 3)
+    recovered = [partition_entries(missing, i, 3) for i in range(3)]
+    merged = [row for part in completed + recovered for row in part]
+    assert sorted(merged) == entries
+    assert len(merged) == len(set(merged))
+    assert max(map(len, recovered)) - min(map(len, recovered)) <= 1
+
+
+def test_audio_prefetch_preserves_order_and_propagates_invalid_audio():
+    from app.modules.voice_scam.benchmarking.ishiki.modal_app import prefetch_audio
+
+    assert list(prefetch_audio(range(31), lambda i: i * 2)) == list(range(0, 62, 2))
+    assert list(prefetch_audio([], lambda i: i)) == []
+
+    def invalid(i):
+        if i == 2:
+            raise ValueError("Audio checksum differs")
+        return i
+
+    with pytest.raises(ValueError, match="checksum"):
+        list(prefetch_audio(range(5), invalid))
+    with pytest.raises(ValueError, match="concurrency"):
+        list(prefetch_audio(range(5), invalid, workers=9))
+
+
 def test_parallel_merge_restores_order_and_rejects_missing_overlap_and_corruption(tmp_path):
     import numpy as np
 
