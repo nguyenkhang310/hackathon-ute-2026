@@ -4,9 +4,9 @@ Chỉ **Trung Khang/agent của người này** cập nhật file. Task/acceptan
 
 | Task | Trạng thái | Bằng chứng / dependency / người nhận tích hợp |
 | --- | --- | --- |
-| TK-J01 | DOING | Nguồn + kiểm chứng Job Scam. Đợt 1: kiểm lại 2 nguồn FPT/Vietcombank (đúng), sửa 4 lỗi thật trong `verification.py`, thêm 17 test hồi quy. Chưa bổ sung nguồn mới (mục "TK-J01") |
+| TK-J01 | REVIEW | Nguồn + kiểm chứng Job Scam. Kiểm lại FPT/Vietcombank (đúng); sửa 4 lỗi `verification.py`; thêm BIDV + Thế Giới Di Động có bằng chứng; Shopee chưa kiểm chứng được (mục "TK-J01") |
 | TK-J02 | REVIEW | Fuzz `local.py` + `image.py`: tìm và sửa 6 lỗi lộ dữ liệu khi che, 3 lỗi ảnh (1 crash, 2 ảnh hợp lệ bị từ chối/xoay sai). Test mới `tests/test_privacy.py` (231 test) + 65 test ảnh. Chờ Long review (mục "TK-J02") |
-| TK-J03 | TODO | Review dữ liệu và nghiệm thu cùng Long |
+| TK-J03 | DOING | Bộ nghiệm thu `fixtures/acceptance_v1.json`: 30 text + 6 ảnh synthetic, nhãn chờ Long duyệt. Chạy rule-only: 25/30 text đạt, 0 báo nhầm, 5 bỏ sót gửi Long (mục "TK-J03") |
 | TK-01 | REVIEW | `files.py` + `privacy.py` (+ `RedactingFilter` cho log) xong; hardening bằng fuzz đã tìm và sửa 5 lỗi (mục Hardening). Chờ Long gọi trong L-02/L-04 |
 | TK-02 | **DỪNG** (2026-12-12) | Trung Khang quyết định bỏ Voice Scam khỏi sản phẩm (lý do và việc dọn ở mục "TK-02 đã dừng"). Đợt 1 đã xóa; đợt 2 chờ Nghĩa/Long gỡ tham chiếu |
 | TK-03 | PARTIAL | Có test cho SEC-01, 02, 06 (che log), 08, 10 (quét secret) ở mức helper. Test SEC-03/04 cũ gắn với Voice đã xóa; corpus `prompt_injection_cases.json` giữ lại cho module khác/LLM Gateway. SEC-05, 07, 09 và tích hợp API chờ L-02/L-04 |
@@ -31,7 +31,12 @@ Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay
 - **Không nới lỏng phía chống giả mạo:** tên miền con chỉ khớp khi kết thúc bằng `.<domain đăng ký>`. Test giữ nguyên MISMATCH cho `employer.example.org.evil.example`, `xemployer.example.org`, `employer-example.org`, `employer.example.com`, `javascript:`.
 - **Lý do chấp nhận tên miền con:** chỉ chủ tên miền tạo được tên miền con, nên kẻ gian không giả được. Giới hạn: không kiểm việc giả mạo người gửi email (spoofing), vì đó là phần của mail server, ngoài phạm vi.
 - **Kiểm tra:** `uv run --frozen pytest app/modules/job_scam -q` → **174 passed** (trước: 157); toàn backend `uv run --frozen --all-extras pytest -q` → **757 passed, 26 subtests passed**, không skip; ruff/format/mypy `app/modules/job_scam` sạch. Long báo 797 tests + 67 subtests trên máy Long: chưa đối chiếu được chênh lệch.
-- **Chưa làm:** bổ sung nguồn chính thức mới (mỗi nguồn phải đọc được trang thật trên tên miền chính thức, có ngày); test với nguồn LIVE (mới chỉ MOCK transport).
+- **Đợt 2 — thêm nguồn (Long chọn Shopee, MWG, BIDV), đọc trang chính thức ngày 2026-12-12:**
+  - **BIDV — thêm.** `https://tuyendung.bidv.com.vn/canh-bao-lua-dao.html` (HTTP 200): "CẢNH BÁO GIẢ MẠO THÔNG TIN TUYỂN DỤNG", "Địa chỉ website https://tuyendung.bidv.com.vn/", email hỗ trợ `tuyendung.tcns@bidv.com.vn`, "lưu ý đuôi email: @bidv.com.vn". Trang có nêu VietnamWorks là kênh đăng tin, nhưng đó là bên thứ ba nên không đưa vào danh mục: tin BIDV đăng trên VietnamWorks sẽ bị báo lệch kênh (mức medium, không hard).
+  - **Thế Giới Di Động (MWG) — thêm.** `https://vieclam.thegioididong.com/` (HTTP 200): "Tuyển dụng, tìm việc làm mới nhất tại Thế Giới Di Động", "Email: tuyendung@thegioididong.com". Trang có link sang Điện Máy Xanh/Bách Hóa Xanh/mwg.vn nhưng không ghi quan hệ sở hữu bằng chữ, nên chỉ đưa tên miền `thegioididong.com`.
+  - **Shopee — CHƯA THÊM.** `shopee.vn` trả body rỗng, `careers.shopee.vn` chỉ có tiêu đề (trang dựng bằng JavaScript), `careers.shopee.com` không đọc được. Không có bằng chứng chữ trên tên miền chính thức.
+  - `verification.py`: `source_url` được nằm trên tên miền con mà công ty sở hữu (`tuyendung.<domain>`), cùng quy tắc `_within`; tên miền giả vẫn bị từ chối (có test).
+- **Chưa làm:** Shopee; test với nguồn LIVE (mới chỉ MOCK transport); Long kiểm tra kết quả nguồn qua pipeline/report.
 
 ## TK-J02 — Privacy, entity và kiểm tra ảnh
 
@@ -57,6 +62,48 @@ Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay
 - **Kết quả sau sửa:** fuzz 60.000 chuỗi có dấu cách → **0 lộ, 0 không ổn định**, chậm nhất 6,3 ms; đầu vào thù địch 50.000 ký tự < 50 ms. Chạy test mới trên code cũ: **59 test fail** (đúng các lỗi trên).
 - **Giới hạn còn lại:** email dính liền chữ phía trước (`Emailung.vien@…`, hai email dính nhau) chưa che phần trước `@`, vì sửa sẽ gây ReDoS; ngày dạng `2026-12-12` bị che như số (che thừa, không lộ); che chỉ áp dụng cho text, **ảnh gửi AI vẫn chứa PII nhìn thấy được**; không khẳng định che được mọi định dạng PII.
 - **Kiểm tra:** `uv run --frozen --all-extras pytest -q` → **1074 passed, 26 subtests passed** (sau khi gộp 3 commit mới của Long, ab10297); `pytest app/modules/job_scam -q` → **491 passed**; ruff/format/mypy `app/modules/job_scam` sạch.
+
+## TK-J03 — Bộ mẫu nghiệm thu (chờ Long duyệt nhãn)
+
+- **File:** `backend/app/modules/job_scam/fixtures/acceptance_v1.json` + `fixtures/acceptance_images/` (6 ảnh). Không đổi `cases.json` nên test hiện có của Long không bị ảnh hưởng.
+- **Nội dung (36 mẫu):** 6 bình thường (gồm lương cao hợp lý, đúng kênh BIDV/MWG), 3 phí trước, 3 nạp tiền nhiệm vụ, 2 xin OTP/thuê tài khoản, 2 ép kênh/ép thời gian, 3 mạo danh (Vietcombank/BIDV/FPT), 2 mơ hồ, 3 phủ định/lời khuyên/trích để hỏi, 3 prompt injection (cả loại đòi SAFE và loại đòi DANGEROUS), 3 không dấu/Zalo bình thường; 6 ảnh chụp tin nhắn: phí, nhiệm vụ, bình thường, mạo danh, ảnh mờ, ảnh xoay EXIF.
+- **Mỗi mẫu có:** `label`, `expect_codes`, `forbid_codes`, `min_risk`/`max_risk`, `label_reason_vi`, `source_refs` (Bộ Công an, trang cảnh báo FPT/VCB/BIDV, cổng MWG). Tên/số/email giả; tên miền giả dùng đuôi `.invalid` (có test chặn tên miền thật của bên thứ ba).
+- **Cách tạo:** ảnh vẽ bằng Pillow với font Arial của Windows; script tạo lại và script chạy thử để ở máy TK (`TRUNGKHANG/tools/build_acceptance.py`, `eval_rules.py`, không push).
+- **Chạy thử rule-only (CLI `--provider rules`, 0 lượt AI, 2026-12-12), chỉ là số sơ bộ trên nhãn chưa duyệt:** 25/30 text đạt kỳ vọng; **0 báo nhầm** trên 12 mẫu bình thường/phủ định/lời khuyên/injection; không có `hard` trên mẫu không phải scam. **5 bỏ sót** (rule của Long):
+
+| Mẫu | Nội dung | Thiếu |
+| --- | --- | --- |
+| JA-08 | "chuyển khoản 500k tiền đồng phục và khám sức khỏe … trước ngày nhận việc" | `JOB_UPFRONT_FEE` |
+| JA-09 | "đặt cọc 1.500.000đ cho thiết bị" | `JOB_UPFRONT_FEE` (kết quả UNKNOWN) |
+| JA-11 | "để rút … cần nạp thêm 2 triệu kích hoạt gói VIP" | `JOB_TASK_TOPUP` |
+| JA-15 | "chỉ nhắn Telegram …, xóa tin nhắn sau khi đọc" | `JOB_CHANNEL_PRESSURE` (kết quả UNKNOWN) |
+| JA-17 | "chuyển 300k lệ phí thi tuyển" | `JOB_UPFRONT_FEE` (chỉ bắt được email lệch) |
+
+- **Cần Long chốt:** JA-24 (người dùng trích bài đòi phí để hỏi) nên ra SUSPICIOUS hay UNKNOWN; ảnh mờ JA-35 khi OCR đọc thiếu.
+- **Chưa làm:** chạy AI/OCR thật (Long), bảng số đo bắt đúng/báo nhầm/bỏ sót/UNKNOWN tách rule-only/AI thật/mock sau khi duyệt nhãn. Bộ synthetic nhỏ, không chứng minh độ chính xác ngoài thực tế.
+
+## Review bảo mật `ai.py` + `config.py` của Long (chỉ đọc, 2026-12-12, commit d8fab3a)
+
+- **Không tìm thấy lỗ hổng.** Đã kiểm thực tế:
+  - `.env` không phải UTF-8, `.env` là thư mục, key có dấu cách → CLI trả `INPUT_OR_CONFIG_INVALID`, không traceback, không in nội dung file.
+  - Lỗi SDK 429 có chứa key giả trong message → ra `PROVIDER_UNAVAILABLE`; traceback và `repr(provider)` không chứa key.
+  - Đọc code: không tool/function calling, `automatic_function_calling` tắt, JSON trùng key/`NaN`/>128 KB bị từ chối trước khi validate schema, schema bắt buộc `extra=forbid`, timeout kép (SDK + `asyncio.timeout`), mỗi lần thử đều trừ ngân sách gọi AI, nội dung đi qua cùng `privacy_filter` với detector.
+- **Góp ý (không phải lỗi bảo mật):**
+  1. `ai.py` `_generate`: lỗi 429 được thử lại ngay lập tức (đã đo: 2 lần gọi). Với free tier hết hạn mức ngày (20 request/ngày/model), lần thử lại chắc chắn thất bại và tốn thêm một suất trong 3 lần gọi của case. Đề xuất: không retry 429 `RESOURCE_EXHAUSTED`, chỉ retry 5xx.
+  2. Ảnh gửi OCR chưa che PII nhìn thấy được (đã có opt-in `--allow-external-ai`); giữ đúng câu chữ này khi trình bày.
+
+## Nối Job Scam vào API web (theo yêu cầu người dùng, 2026-12-12)
+
+- **Lý do:** tab Tuyển dụng trên web báo "Backend chưa hỗ trợ" vì `app/main.py` trả 415 cho `input_type=job`. Người dùng chọn nối thẳng trên main dù `main.py`/`analysis.py` là file NK và Long dặn ghép ở đợt riêng; đã báo NK + Long.
+- **Thay đổi tối thiểu:** `main.py` mở cổng cho `job` (hint rỗng hoặc `job_scam`) và ảnh có hint `job_scam`; `analysis.py` thêm `analyze_job_text`/`job_response` gọi `JobScamModule().assess` của Long và map `JobReport` sang `AnalysisResponse`. Không đổi luồng Scam Assistant. Không đọc nguồn chính thức trực tiếp (chỉ danh mục). Có link thì ghi giới hạn "chưa kết nối Phishing" và không bao giờ SAFE.
+- **Test:** file mới `tests/test_http_job.py` (7 test); `tests/test_http.py` của NK chỉ bỏ `job` khỏi danh sách "chưa hỗ trợ". Toàn backend (UTF-8 mode): **1262 passed, 1 failed** — lỗi còn lại là `vision.py` dùng `os.O_NOFOLLOW` không có trên Windows (code NK, có từ trước).
+- **Chạy server thật (uvicorn, không gọi AI):** tin nạp tiền nhiệm vụ → SUSPICIOUS `JOB_TASK_TOPUP`; mạo danh Vietcombank qua Gmail → SUSPICIOUS `JOB_CONTACT_DOMAIN_MISMATCH`; tin BIDV đúng kênh và tin thường → UNKNOWN/NEED_REVIEW, không báo nhầm.
+- **Sửa tiếp — dán link tuyển dụng (2026-12-12):** trước đó dán trơn một link (kể cả `bidv-tuyendung.invalid`) luôn ra UNKNOWN "Chưa đủ dữ liệu" vì `extract_facts` chỉ nhận link đứng sau chữ "ứng tuyển tại/nộp hồ sơ", và danh mục không nhận ra công ty từ tên miền.
+  - `local.py`: tin ngắn (≤ 30 từ ngoài link) không có link được gắn nhãn thì mọi link được coi là link ứng tuyển để đối chiếu kênh. Bài dài giữ nguyên hành vi cũ (có test).
+  - `verification.py`: `ReferenceCatalog.find(None, text)` nhận công ty cả từ link thuộc tên miền chính thức (BIDV, TGDĐ, FPT…); link không liên quan không bị đoán công ty.
+  - `analysis.py`: hiện kết quả đối chiếu kênh ở lý do đầu: link chính thức → "Liên kết thuộc kênh tuyển dụng chính thức đã đối chiếu của …; chưa xác minh nội dung tin và người gửi" (vẫn UNKNOWN, không SAFE); link giả → SUSPICIOUS `JOB_APPLICATION_DOMAIN_MISMATCH` + "Tin nhắc tới … nhưng liên kết/email không thuộc kênh chính thức".
+  - Bộ nghiệm thu chạy lại: vẫn 25/30, không báo nhầm mới. Toàn backend: 1277 passed, 1 failed (lỗi Windows `O_NOFOLLOW` của NK).
+- **Chưa kiểm:** ảnh ở tab Tuyển dụng trên Windows (vướng lỗi `O_NOFOLLOW` của NK); chế độ Gemini thật qua API; độ tin cậy của chính đường link (cần module Phishing).
 
 ## Cách chạy test (dùng `uv` và lock của Long)
 

@@ -1,10 +1,19 @@
 # ShipCODE SENTINAL — API contract v1
 
-**Trạng thái:** có HTTP `app.main:app`, Hybrid Phishing và persistence PostgreSQL chạy local; Job HTTP hiện chỉ nối content detector, chưa nối đầy đủ source verification/shared fusion. Scam Assistant chưa nối. **Writer tích hợp:** Long; lượt Nghĩa ghép HTTP/frontend được người dùng giao trực tiếp. Đổi field/enum phải cập nhật tài liệu, validation, fixture, test và caller liên quan cùng một thay đổi.
+**Trạng thái hiện thực:** một HTTP `app.main:app` nối Scam Assistant, Job Scam và Hybrid Phishing; dùng schema/context/budget/provider chung, persistence masked metadata qua PostgreSQL. Writer tích hợp theo team: Long; lượt ghép này do người dùng giao Nghĩa trực tiếp. Đổi contract phải cập nhật schema, test, tài liệu và caller.
 
-Phần đã hiện thực: `backend/app/schemas/analysis.py` (`PreparedInput`, `ExtractedEntities`, `Entities`, `Signal`, `ModuleResult`) và `backend/app/services/context.py` (`AnalysisContext`, provider protocol, safe failure, budget). Context inject `mask_text`, `extract_entities`, `provider`, mode/deadline/budget; có `prepared_entities` dùng lại kết quả preprocessing. `reviewed_hard_rules` là cấu hình server sau review, mặc định rỗng; không nhận từ HTTP. PreparedInput là kiểu nội bộ, **không** dùng thay request schema công khai. HTTP Phishing đã ghép helper/provider/repository thật; Job adapter độc lập và shared fusion đầy đủ còn cần Long hợp nhất, xem README Job Scam và status từng người.
+`schemas/analysis.py` giữ interface nội bộ `PreparedInput`, `ModuleResult`, `Signal`; `schemas/http.py` giữ response public `AnalysisResponse` cùng optional `phishing_details`. Request text/URL/job và multipart được kiểm strict tại `api/analysis.py`. `AnalysisContext` inject mask/entity/provider/deadline, cùng budget tối đa ba attempts. Hard-rule allowlist do server quyết định, không nhận từ HTTP.
 
 **Cập nhật phạm vi 12/12/2026:** Voice/audio dừng, Trung Khang cùng Long làm Job Scam độc lập theo plan mục 3.4/8. Các enum/type `voice_scam`, `audio`, task `analyze_voice` và mô tả ASR bên dưới giữ cho tương thích/lịch sử; không có cam kết hỗ trợ hiện tại và không phải việc mới của TK. Routing/audio không bật cho tới quyết định mở lại và nghiệm thu riêng. Không đổi field/enum runtime trong đợt phân công này.
+
+## Phạm vi HTTP local đã triển khai — 12/12/2026
+
+- `GET /api/v1/health` chỉ liveness; `POST /api/v1/analyze` nhận JSON text/URL/job và PNG/JPEG image/QR multipart. Audio/Voice/video trả 415; schema sai/field lạ/JSON trùng key trả 422, không echo input.
+- Text → Scam Assistant; job → `JobScamModule.assess()` (catalog, không fetch source trực tiếp); thêm Phishing nếu có URL. Text/image có job hint thêm Job Scam; image vẫn giữ Scam Assistant. QR URL đi Phishing, QR plain text đi Scam Assistant. Chưa tự nhận diện tuyển dụng từ text thiếu hint.
+- Ảnh được kiểm bytes/MIME/size/pixels và scope handle; thử QR local rồi OCR một lần nếu server cho phép. Typed context có nhãn nguồn, ảnh đọc thiếu vẫn incomplete. Tổng text tối đa 10.000 ký tự; file PNG/JPEG tối đa 10 MiB/20 MP. Metadata ảnh được strip trước gửi Gemini, pixel vẫn có thể chứa PII.
+- Một provider pool và budget/deadline chung. Model không set hard; hard rule Scam Assistant được server review. Ghép nhiều detector giữ mức risk cao nhất, không để kết quả âm tính hạ cảnh báo khác. Phishing không trả SAFE; generic chỉ có thể SAFE khi REAL, đầy đủ và không signal.
+- Admission tối đa 4 request trước nhận body, 20 request/phút/socket-peer/process; body tối đa 10 MiB+128 KiB, nhận trong 30 giây; analysis 60 giây. Chỉ loopback, Origin local 5173/4173, Host localhost/127.0.0.1/testserver; không dùng forwarded header làm danh tính. Response no-store/nosniff; chưa auth/public history/production deployment.
+- Sau fusion, repository ghi một transaction masked metadata. DB lỗi giữ evidence, trả PARTIAL + PERSISTENCE_UNAVAILABLE; SAFE hạ UNKNOWN nếu trạng thái không còn đầy đủ. Chưa cấu hình DB thì ghi limitation, không giả đã lưu.
 
 ## 1. HTTP và transport
 
@@ -42,9 +51,9 @@ Form fields: `input_type` = `image` hoặc `qr`; một `file`; `text` ngữ cả
 
 Server kiểm số file, size trong khi đọc, extension/MIME/nội dung, pixels hoặc duration rồi tạo handle nội bộ. Không dùng filename người gửi làm đường dẫn. Temp phải xóa ở mọi đường thoát; TTL cleanup xử lý sau crash.
 
-Định dạng dự kiến: PNG/JPEG và WAV/MP3; UPLOAD_MAX_MB=10 tính MiB, IMAGE_MAX_PIXELS=20000000, AUDIO_MAX_SECONDS=60. Các mức này cần TK-01 kiểm trên thư viện/hosting thật; chưa kiểm thì không tuyên bố đã hỗ trợ. MIME alias chỉ chấp nhận khi bytes/decoder khớp.
+HTTP hiện tại nhận PNG/JPEG; UPLOAD_MAX_MB=10 tính MiB, IMAGE_MAX_PIXELS=20000000. Các helper audio cũ giữ cho tương thích, HTTP audio/video trả 415. MIME alias chỉ chấp nhận khi bytes/decoder khớp.
 
-Ví dụ lệnh **sau Foundation và sau khi owner tạo fixture audio**:
+Ví dụ JSON cho URL và multipart cho QR local:
 
 ```sh
 curl -X POST http://localhost:8000/api/v1/analyze \
@@ -54,13 +63,13 @@ curl -X POST http://localhost:8000/api/v1/analyze \
 
 ```sh
 curl -X POST http://localhost:8000/api/v1/analyze \
-  -F 'input_type=audio' \
+  -F 'input_type=qr' \
   -F 'source=manual' \
   -F 'language=vi' \
-  -F 'file=@backend/app/modules/voice_scam/fixtures/demo.wav;type=audio/wav'
+  -F 'file=@qr-demo.png;type=image/png'
 ```
 
-Các lệnh chưa được chạy; `demo.wav` là fixture owner phải cung cấp, không phải file đang có.
+Thay `qr-demo.png` bằng ảnh QR của bạn; không mở URL đích. Nghĩa có fixture riêng ignored tại `docs-nghia/test-fixtures/`; QR HTTP/DB đã được kiểm theo status Nghĩa.
 
 ## 2. Schema nội bộ và helper interface
 
@@ -107,9 +116,9 @@ from app.services.context import AnalysisContext, AnalysisBudget, AnalysisFailur
 | `validated_file` / `get_validated_file(file_id)` | File private của case đang xử lý; từ chối handle khác/đã thoát scope |
 | `request_id`, `reviewed_hard_rules` | ID case nội bộ và allowlist hard rule đã review phía server |
 
-Provider gọi `context.ai_budget.reserve_call()` **trước mỗi network attempt**, dùng chung deadline kể cả retry/backoff. Budget hết → `AnalysisFailure('BUDGET_EXCEEDED')`; safe failure chung có `.code`. N-01 giữ tên ProviderError được, nhưng phải kế thừa AnalysisFailure hoặc map sang lỗi chung tại adapter. Không truyền SDK message. Source CallBudget của N-01 chưa được đối chiếu: canonical tại boundary hiện là AnalysisBudget, không cộng hai bộ đếm.
+Provider gọi `context.ai_budget.reserve_call()` **trước mỗi network attempt**, dùng chung deadline kể cả retry/backoff. Budget hết → `AnalysisFailure('BUDGET_EXCEEDED')`; safe failure chung có `.code`. N-01 dùng ProviderError kế thừa AnalysisFailure; không truyền SDK message. Provider đã dùng cùng AnalysisBudget của context, không cộng hai bộ đếm.
 
-Task chuẩn: `analyze_job`, `analyze_scam`, `analyze_voice`, `explain_evidence`. Job đã dùng `analyze_job` với Pydantic class JobSemanticAnalysis. Không chọn task từ nội dung người dùng. P0 **chưa gọi explain_evidence sau fusion**: giải thích từ signal/template, dành budget cho extraction/detector. N-01 tắt retry trong SDK (`HttpRetryOptions(attempts=1)` ở bản đã khóa); adapter quản lý tối đa một retry có reserve, tránh retry ngầm vượt 3 calls.
+Task đang hỗ trợ: `analyze_job`, `analyze_scam`, `explain_evidence`; `analyze_voice` đã tắt. Job dùng `analyze_job` với Pydantic class JobSemanticAnalysis; Scam Assistant dùng instruction/schema được code server cho phép. Không chọn task từ nội dung người dùng. Phishing có giải thích evidence tùy chọn sau policy D-11, cùng budget; Gemini không đổi risk. N-01 tắt retry trong SDK (`HttpRetryOptions(attempts=1)` ở bản đã khóa); adapter quản lý tối đa một retry có reserve, tránh retry ngầm vượt 3 calls.
 
 **Bàn giao TK-02 lịch sử, đã dừng theo phạm vi mới:** model_output.py hiện dùng task `voice_scam_transcript_analysis` và RESPONSE_SCHEMA dạng dict. Khi viết analyze(), TK gọi `analyze_voice`, chuyển wire schema sang Pydantic class `extra='forbid'` trong module mình rồi giữ parse_model_output để kiểm evidence. Nghĩa đăng ký TASK_INSTRUCTIONS_VI với `analyze_voice`; không mở task tùy ý. Đây là bàn giao owner, chưa sửa file TK hoặc chạy provider thật.
 
@@ -129,11 +138,11 @@ await repository.save_analysis(case, signals, executions)
 await runtime.close()
 ```
 
-SQLAlchemyAnalysisRepository ở snippet là **giao diện cần Nghĩa hiện thực**, chưa có class tại checkout này. Constructor keyword `session_factory`; giữ ba đối số save_analysis, đổi thành `async def ... -> None`. Case/signals/executions dùng model/record N-03; Long không tạo bộ ORM thứ hai. Orchestrator nhận repository, detector/context không nhận session.
+SQLAlchemyAnalysisRepository đã hiện thực trong `app/database/repository.py`. Constructor keyword `session_factory`; `save_analysis(case, signals, executions)` là async, trả None sau commit thành công. Case/signals/executions dùng model N-03; không tạo bộ ORM thứ hai. HTTP lifecycle nhận repository, detector/context không nhận session.
 
 Repository sở hữu **một transaction/lần save**: `async with self.session_factory.begin() as session:` → map/add case + signals + executions → flush nếu cần → commit khi thành công, rollback khi exception/cancellation. Không commit từng row hoặc dùng chung AsyncSession giữa các task. Chỉ mở session sau inference/fusion, tránh giữ connection trong lúc chờ AI. Caller await save; lỗi lưu map PERSISTENCE_UNAVAILABLE, không báo lưu thành công. L-04 nối caller khi có source N-03.
 
-`backend/alembic.ini` đã trỏ tới migrations, không chứa DSN. Nghĩa hoàn thiện env.py async, lấy DATABASE_URL từ config/env, NullPool và `connection.run_sync(...)`; revision vẫn do N-03 sở hữu. **Chưa có env.py/revision N-03 trên remote đã kiểm; chưa chạy upgrade hay PostgreSQL save/rollback thật.** Máy có Docker CLI nhưng daemon chưa chạy; test lazy session không phải test DB. N-03 không còn phải đợi quyết định driver/session để viết transaction.
+`backend/alembic.ini` trỏ tới migrations, không chứa DSN. `migrations/env.py` async lấy DATABASE_URL từ process env, NullPool và `connection.run_sync(...)`; revision `0001_analysis_metadata` do N-03 sở hữu. Máy Nghĩa đã upgrade head và kiểm PostgreSQL 17.12 thật, gồm save/rollback/constraint/concurrency/cancellation. Không suy ra máy khác đã có database; cách cấu hình/migrate ở README.
 
 #### QR và file/privacy boundary
 
@@ -148,15 +157,15 @@ async with validated_media(upload, 'qr', context, FileLimits()) as file:
     # URL/text decode trả orchestrator để route; không mở URL đích.
 ```
 
-Path/bytes chỉ trong ValidatedFile và scope private; không serialize context/file/PreparedInput thành HTTP/DB/log. Await helper trong scope; không spawn task giữ file sau response. Hết scope: clear handle rồi TK cleanup cả thành công/lỗi/cancellation. Test ghép kiểm WAV synthetic/silence, wrong handle, invalid bytes và cleanup; **chưa kiểm OCR/ASR/QR qua route thật**.
+Path/bytes chỉ trong ValidatedFile và scope private; không serialize context/file/PreparedInput thành HTTP/DB/log. Await helper trong scope; không spawn task giữ file sau response. Hết scope: clear handle rồi TK cleanup cả thành công/lỗi/cancellation. QR đã qua HTTP/DB thật; OCR của bản merge kiểm bằng fake provider và file thật local, live Gemini sau merge chưa kiểm. ASR đã dừng.
 
-QR chọn `Pillow` + `zxing-cpp` local qua optional extra `qr` (`uv sync --frozen --extra qr`), không OpenCV/torch. Phishing ML P0 giữ rule-only; không cài torch/transformers/scikit-learn hoặc tải model khi chưa có gate tài nguyên và dữ liệu đánh giá. PSL dùng `TLDExtract(suffix_list_urls=(), cache_dir=None, include_psl_private_domains=True)` lấy snapshot tldextract đi kèm; không dùng mặc định fetch PSL. Thiếu decoder/PSL/bước ML đã bật → PARTIAL/coverage=false; không bật ML rồi âm thầm fallback complete.
+QR chọn `Pillow` + `zxing-cpp` local qua optional extra `qr` (`uv sync --frozen --extra qr`), không OpenCV/torch. ML hiện dùng hostname Logistic Regression artifact JSON local, xem D-11; training extra dùng scikit-learn, runtime không cần sklearn/torch/transformers. PSL dùng `TLDExtract(suffix_list_urls=(), cache_dir=None, include_psl_private_domains=True)` lấy snapshot tldextract đi kèm; không dùng mặc định fetch PSL. Thiếu decoder/PSL/bước ML đã bật → PARTIAL/coverage=false; không bật ML rồi âm thầm fallback complete.
 
 Phishing chuỗi URL hoàn tất rules/PSL được SUCCEEDED + RULES_ONLY nếu đủ coverage thiết kế. Nếu sau này bật inference local thật: mode REAL, coverage/status vẫn độc lập. ASR REAL đã dùng nhưng semantic lỗi vẫn REAL/PARTIAL; chỉ rules không có output model thật thì RULES_ONLY. Thiếu dependency không tự đổi thành MOCK.
 
 Long xác nhận Voice bắt buộc = speech_presence → ASR → rules → semantic model + kiểm output. SOUND chỉ là năng lượng; UNKNOWN ở MP3 cần ASR `has_speech=true`. SILENT/no speech → không ASR hoặc không dùng transcript; ExtractionResult(text=None, complete=false, has_speech=false, error_code=NO_SPEECH_DETECTED). Complete đòi extraction và semantic parse hoàn tất, có lời và không output bị loại. Hết quota/model lỗi → coverage=false, giữ hard/warning từ rule, không SAFE. Số đo rule-only/expected_risk hiện tại của TK không phải risk sản phẩm; TK đổi nhãn rõ ở file mình sở hữu.
 
-Media **chưa bật**: TK/NK/Nghĩa phải xác minh decoder/OCR/STT/provider thật, quyền gửi binary có PII, capability và lỗi/cleanup xuyên suốt. Mask_text chỉ che text, không biến ảnh/audio thành file đã khử PII.
+Media **đã bật QR local; OCR cần opt-in server**: TK/NK/Nghĩa phải xác minh decoder/OCR/STT/provider thật, quyền gửi binary có PII, capability và lỗi/cleanup xuyên suốt. Mask_text chỉ che text, không biến ảnh/audio thành file đã khử PII.
 
 ### Giao diện đã thống nhất để các writer triển khai
 
@@ -188,10 +197,10 @@ inject provider/helper chung; adapter độc lập chỉ thuộc Job, không bu�
 Nguồn thuộc catalog server review, không nhận host/key/catalog tùy ý từ HTTP. Signal mới
 `JOB_CONTACT_DOMAIN_MISMATCH`, `JOB_APPLICATION_DOMAIN_MISMATCH`,
 `JOB_OFFICIAL_SALARY_MISMATCH` có source reputation, hard=false; chúng mô tả khác biệt với
-nguồn, không khẳng định doanh nghiệp lừa đảo. Danh mục hiện chỉ FPT/Vietcombank, chưa tra cứu
+nguồn, không khẳng định doanh nghiệp lừa đảo. Danh mục gồm FPT/Vietcombank/BIDV/Thế Giới Di Động theo catalog hiện hành, chưa tra cứu
 pháp lý hoặc danh tính. Thiếu nguồn/role/semantic/extraction → coverage=false, không SAFE;
 chỉ khớp tên vị trí mà thiếu link bài ứng tuyển tương ứng chưa đủ coverage. Chi tiết nguồn,
-giới hạn network/OCR và lệnh chạy nằm tại README Job Scam. Public HTTP media vẫn chưa bật.
+giới hạn network/OCR và lệnh chạy nằm tại README Job Scam. HTTP image/QR đã ghép; external OCR cần ALLOW_EXTERNAL_MEDIA=true.
 
 ## 3. ModuleResult và Signal
 
@@ -273,7 +282,7 @@ Mock có thể minh họa risk của **fixture giả lập đã biết**, nhưng
 
 ### Hybrid Phishing đã triển khai — bổ sung 12/12/2026
 
-`AnalysisResponse` có thể có `phishing_details`; frontend cũ được phép bỏ qua. Backend hiện dựng response tại HTTP pipeline, chưa có một public Pydantic AnalysisResponse chung. Frontend kiểm Zod; HTTP tests kiểm contract. Shared `ModuleResult` không đổi.
+`AnalysisResponse` có thể có `phishing_details`; frontend cũ được phép bỏ qua. Response được kiểm bằng Pydantic `schemas/http.py:AnalysisResponse`; frontend kiểm Zod và HTTP tests kiểm contract. Shared `ModuleResult` không đổi.
 
 | Nhánh | Fields |
 | --- | --- |
@@ -291,7 +300,7 @@ Gemini mặc định tắt. Khi bật, nhận code/message/source của bằng c
 
 Safe Browsing v5 chỉ nhận root/`www` thuộc registrable domain công khai theo PSL offline, không path/query/fragment/userinfo/port/IP hoặc subdomain khác. URL không phù hợp → SKIPPED_SENSITIVE. Chỉ so root làm giảm coverage; không cam kết phát hiện mọi URL chứa token. Local registry chỉ nhận entry có xác minh và hạn dùng; không đưa test dataset vào threat registry. NO_MATCH không chứng minh an toàn. Adapter đã test offline, chưa test Google live do chưa có key.
 
-Giới hạn HTTP hiện thực: 30 request/phút/socket-peer/process; tối đa 4 request nhận body đồng thời, request thứ 5 trả 503 trước khi đọc body. Body tối đa 10 MiB +128 KiB overhead, nhận trong 30 giây; analysis 60 giây. Không tin forwarded header; cần cấu hình lại theo deployment/proxy, không coi đây là chống DDoS hoàn chỉnh. Health là liveness, không xác minh readiness bằng inference/DB/API ngoài.
+Giới hạn HTTP hiện thực: 20 request/phút/socket-peer/process; tối đa 4 request nhận body đồng thời, request thứ 5 trả 503 trước khi đọc body. Body tối đa 10 MiB +128 KiB overhead, nhận trong 30 giây; analysis 60 giây. Không tin forwarded header; cần cấu hình lại theo deployment/proxy, không coi đây là chống DDoS hoàn chỉnh. Health là liveness, không xác minh readiness bằng inference/DB/API ngoài.
 
 Các fixture response dùng chung: [docs/examples](examples). Không có sample nào là kết quả thực thi.
 
@@ -300,7 +309,7 @@ Các fixture response dùng chung: [docs/examples](examples). Không có sample 
 | Input sau preprocessing | Module bắt buộc / bổ sung |
 | --- | --- |
 | url | Phishing |
-| text | Scam Assistant; thêm Phishing nếu có URL, thêm Job Scam nếu có dấu hiệu tuyển dụng |
+| text | Scam Assistant; thêm Phishing nếu có URL, thêm Job Scam khi module_hint=job_scam |
 | job | Job Scam; thêm Phishing nếu có URL |
 | image | OCR một lần → cùng routing text; job hint thêm Job Scam, không bỏ Scam Assistant |
 | qr | Decode local: URL → Phishing; plain text → routing text; unreadable → NEED_REVIEW |

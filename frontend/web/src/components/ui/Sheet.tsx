@@ -23,15 +23,10 @@ export default function Sheet({ open, onClose, title, children, footer, width = 
     >
       <div className="lg no-scrollbar max-h-[calc(100dvh-24px)] overflow-y-auto rounded-[24px] p-5 sm:p-6">
         <div className="mb-5 flex items-center justify-between gap-4">
-          <h2 id={id} className="text-[18px] font-medium text-ink">
+          <h2 id={id} className="text-[19px] font-medium text-ink">
             {title}
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng"
-            className="icon-btn -mr-2 shrink-0"
-          >
+          <button type="button" onClick={onClose} aria-label="Đóng" className="icon-btn -mr-2 shrink-0">
             <I.Xmark className="size-5" />
           </button>
         </div>

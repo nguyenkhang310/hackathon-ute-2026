@@ -11,7 +11,7 @@ import Glyph, { type GlyphKind } from './ui/Glyph'
 import RiskChip from './ui/RiskChip'
 
 const field =
-  'inline-flex h-10 items-center gap-2 rounded-full bg-hover text-[14px] text-ink transition-[background-color,box-shadow] focus-within:bg-white focus-within:shadow-[inset_0_0_0_1px_#c4c7c5]'
+  'inline-flex h-12 items-center gap-2 rounded-full bg-hover text-[15px] text-ink transition-[background-color,box-shadow] focus-within:bg-white focus-within:shadow-[inset_0_0_0_1px_#c4c7c5]'
 
 /* ——— Global search: history, community reports and ScamGraph entities ——— */
 function GlobalSearch({ compact = false }: { compact?: boolean }) {
@@ -25,7 +25,15 @@ function GlobalSearch({ compact = false }: { compact?: boolean }) {
   const close = useCallback(() => setOpen(false), [])
   useDismiss(open, close, wrap)
 
-  type Row = { key: string; group: string; title: string; meta: string; glyph: GlyphKind; extra?: ReactNode; go: () => void }
+  type Row = {
+    key: string
+    group: string
+    title: string
+    meta: string
+    glyph: GlyphKind
+    extra?: ReactNode
+    go: () => void
+  }
   const rows = useMemo<Row[]>(() => {
     const f = fold(q.trim())
     if (!f) return []
@@ -106,10 +114,10 @@ function GlobalSearch({ compact = false }: { compact?: boolean }) {
           aria-controls="global-search-results"
           aria-autocomplete="list"
           placeholder="Tìm lịch sử, tên miền, SĐT…"
-          className="h-full min-w-0 flex-1 bg-transparent text-[15px] font-normal text-ink outline-none placeholder:text-[#8a93a6] [&::-webkit-search-cancel-button]:hidden"
+          className="h-full min-w-0 flex-1 bg-transparent text-[16px] font-normal text-ink outline-none placeholder:text-[#8a93a6] [&::-webkit-search-cancel-button]:hidden"
         />
         {!compact && (
-          <kbd className="hidden rounded bg-white px-1.5 py-0.5 font-sans text-[11px] text-muted shadow-[inset_0_0_0_1px_#e3e3e3] xl:inline">
+          <kbd className="hidden rounded bg-white px-1.5 py-0.5 font-sans text-[13px] text-muted shadow-[inset_0_0_0_1px_#e3e3e3] xl:inline">
             ↵
           </kbd>
         )}
@@ -122,18 +130,18 @@ function GlobalSearch({ compact = false }: { compact?: boolean }) {
           className="lg pop-in absolute top-full right-0 left-0 z-40 mt-2 max-h-[420px] min-w-[300px] overflow-y-auto rounded-[24px] bg-white p-2"
         >
           {rows.length === 0 ? (
-            <button type="button" onClick={() => pick()} className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left hover:bg-hover">
+            <button
+              type="button"
+              onClick={() => pick()}
+              className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left hover:bg-hover"
+            >
               <I.ClockFill className="size-4 text-muted" />
-              <span className="text-[14px] text-ink">
-                Tìm “{q.trim()}” trong lịch sử
-              </span>
+              <span className="text-[15px] text-ink">Tìm “{q.trim()}” trong lịch sử</span>
             </button>
           ) : (
             rows.map((row, i) => (
               <div key={row.key}>
-                {(i === 0 || rows[i - 1].group !== row.group) && (
-                  <p className="eyebrow px-3 pt-2.5 pb-1">{row.group}</p>
-                )}
+                {(i === 0 || rows[i - 1].group !== row.group) && <p className="eyebrow px-3 pt-2.5 pb-1">{row.group}</p>}
                 <button
                   type="button"
                   role="option"
@@ -144,8 +152,8 @@ function GlobalSearch({ compact = false }: { compact?: boolean }) {
                 >
                   <Glyph kind={row.glyph} size="sm" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-medium text-ink">{row.title}</span>
-                    <span className="block truncate text-[12.5px] text-muted">{row.meta}</span>
+                    <span className="block truncate text-[15px] font-medium text-ink">{row.title}</span>
+                    <span className="block truncate text-[14px] text-muted">{row.meta}</span>
                   </span>
                   {row.extra}
                 </button>
@@ -191,9 +199,9 @@ function Notifications() {
       {open && (
         <div className="lg pop-in absolute top-full right-0 z-40 mt-2 w-[min(360px,calc(100vw-24px))] rounded-[24px] bg-white p-2">
           <div className="flex items-center justify-between px-3 pt-1.5 pb-1">
-            <p className="text-[15px] font-medium text-navy">Thông báo</p>
+            <p className="text-[16px] font-medium text-navy">Thông báo</p>
             {unread > 0 && (
-              <button type="button" onClick={readAllNotifications} className="btn btn-plain min-h-8 px-2 text-[13px]">
+              <button type="button" onClick={readAllNotifications} className="btn btn-plain min-h-11 px-2 text-[14px]">
                 Đánh dấu đã đọc
               </button>
             )}
@@ -212,8 +220,8 @@ function Notifications() {
                 >
                   <Glyph kind={NOTIF_GLYPH[n.kind]} size="sm" />
                   <span className="min-w-0 flex-1">
-                    <span className={`block text-[14px] leading-snug ${n.unread ? 'font-medium text-ink' : 'text-ink'}`}>{n.title}</span>
-                    <span className="block text-[12.5px] text-muted">{timeAgo(n.createdAt)}</span>
+                    <span className={`block text-[15px] leading-snug ${n.unread ? 'font-medium text-ink' : 'text-ink'}`}>{n.title}</span>
+                    <span className="block text-[14px] text-muted">{timeAgo(n.createdAt)}</span>
                   </span>
                   {n.unread && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-sky" />}
                 </button>
@@ -251,19 +259,19 @@ function Account() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label="Tài khoản"
-        className="ml-1 grid size-8 place-items-center rounded-full bg-navy text-[12.5px] font-medium text-white ring-offset-2 hover:ring-4 hover:ring-hover"
+        className="ml-1 grid size-11 place-items-center rounded-full bg-navy text-[14px] font-medium text-white ring-offset-2 hover:ring-4 hover:ring-hover"
       >
         {initials(profile.name)}
       </button>
       {open && (
         <div className="lg pop-in absolute top-full right-0 z-40 mt-2 w-[260px] rounded-[24px] bg-white p-2">
           <div className="flex items-center gap-3 px-2.5 pt-1.5 pb-3">
-            <span className="grid size-10 place-items-center rounded-full bg-navy text-[13px] font-medium text-white">
+            <span className="grid size-10 place-items-center rounded-full bg-navy text-[14px] font-medium text-white">
               {initials(profile.name)}
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-[15px] font-medium text-ink">{profile.name}</span>
-              <span className="block truncate text-[13px] text-muted">{profile.email}</span>
+              <span className="block truncate text-[16px] font-medium text-ink">{profile.name}</span>
+              <span className="block truncate text-[14px] text-muted">{profile.email}</span>
             </span>
           </div>
           <div className="mx-2.5 mb-1 h-px bg-line" />
@@ -272,7 +280,7 @@ function Account() {
               key={id}
               type="button"
               onClick={() => go(id)}
-              className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[14px] font-medium text-ink hover:bg-hover"
+              className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[15px] font-medium text-ink hover:bg-hover"
             >
               <Icon className="size-5 text-subtle" />
               {label}
@@ -301,7 +309,7 @@ export default function Toolbar({ title, tag, onMenu }: Props) {
           <I.LineHorizontal3 className="size-[22px]" />
         </button>
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <h1 className="truncate text-[19px] font-medium tracking-[-0.01em] text-ink sm:text-[20px]">{title}</h1>
+          <h1 className="truncate text-[20px] font-medium tracking-[-0.01em] text-ink sm:text-[22px]">{title}</h1>
           {tag && <span className="chip hidden shrink-0 bg-hover text-subtle sm:inline-flex">{tag}</span>}
         </div>
         <div className="hidden lg:block">

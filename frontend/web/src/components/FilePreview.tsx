@@ -50,16 +50,16 @@ export default function FilePreview({ kind, selected, busy, active, onRemove, on
           </span>
         )}
         <div className="min-w-[120px] flex-1">
-          <p className="truncate text-[15px] font-medium text-ink">{file.name}</p>
-          <p className="text-[13px] text-muted">{meta}</p>
+          <p className="truncate text-[16px] font-medium text-ink">{file.name}</p>
+          <p className="text-[14px] text-muted">{meta}</p>
         </div>
         <div className="flex shrink-0 gap-1.5">
           {kind === 'image' && (
-            <button type="button" onClick={onView} className="btn btn-glass h-9 min-h-9 px-3 text-[13px]">
+            <button type="button" onClick={onView} className="btn btn-glass h-9 min-h-11 px-3 text-[14px]">
               Xem
             </button>
           )}
-          <button type="button" onClick={onRemove} disabled={busy} className="btn btn-glass h-9 min-h-9 px-3 text-[13px]">
+          <button type="button" onClick={onRemove} disabled={busy} className="btn btn-glass h-9 min-h-11 px-3 text-[14px]">
             <I.Xmark className="size-3" />
             Xóa
           </button>
@@ -106,7 +106,7 @@ export default function FilePreview({ kind, selected, busy, active, onRemove, on
             }}
             aria-label="Vị trí phát"
           />
-          <span className="shrink-0 text-[13px] text-muted tabular-nums">
+          <span className="shrink-0 text-[14px] text-muted tabular-nums">
             {formatTime(time)} / {formatTime(duration)}
           </span>
           <audio

@@ -1,12 +1,20 @@
 {
-  "version": "job-official-references-v1",
+  "version": "job-official-references-v2",
   "profiles": [
     {
       "name": "Tập đoàn FPT",
-      "aliases": ["FPT", "Tập đoàn FPT"],
-      "official_domains": ["fpt.com", "fpt.com.vn"],
+      "aliases": [
+        "FPT",
+        "Tập đoàn FPT"
+      ],
+      "official_domains": [
+        "fpt.com",
+        "fpt.com.vn"
+      ],
       "email_domains": [],
-      "careers_urls": ["https://tuyendung.fpt.com.vn/"],
+      "careers_urls": [
+        "https://tuyendung.fpt.com.vn/"
+      ],
       "source_url": "https://fpt.com/vi/co-hoi-nghe-nghiep",
       "checked_at": "2026-12-12",
       "note_vi": "Trang cơ hội nghề nghiệp của FPT dẫn đến cổng tuyển dụng nêu trong danh mục.",
@@ -14,14 +22,64 @@
     },
     {
       "name": "Vietcombank",
-      "aliases": ["Vietcombank", "Ngân hàng TMCP Ngoại thương Việt Nam"],
-      "official_domains": ["vietcombank.com.vn"],
-      "email_domains": ["vietcombank.com.vn"],
-      "careers_urls": ["https://tuyendung.vietcombank.com.vn/"],
+      "aliases": [
+        "Vietcombank",
+        "Ngân hàng TMCP Ngoại thương Việt Nam"
+      ],
+      "official_domains": [
+        "vietcombank.com.vn"
+      ],
+      "email_domains": [
+        "vietcombank.com.vn"
+      ],
+      "careers_urls": [
+        "https://tuyendung.vietcombank.com.vn/"
+      ],
       "source_url": "https://www.vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2024/07/25/20240724_QHCC_VCB-Canh-Bao-Giao-Mao-Tuyen-Dung",
       "checked_at": "2026-12-12",
       "note_vi": "Nguồn chính thức nêu cổng tuyển dụng và tên miền email liên hệ ứng viên.",
       "scope_vi": "Tham chiếu kênh chính thức; chưa xác minh người liên hệ, trạng thái pháp lý hoặc từng tin."
+    },
+    {
+      "name": "BIDV",
+      "aliases": [
+        "BIDV",
+        "Ngân hàng TMCP Đầu tư và Phát triển Việt Nam"
+      ],
+      "official_domains": [
+        "bidv.com.vn"
+      ],
+      "email_domains": [
+        "bidv.com.vn"
+      ],
+      "careers_urls": [
+        "https://tuyendung.bidv.com.vn/"
+      ],
+      "source_url": "https://tuyendung.bidv.com.vn/canh-bao-lua-dao.html",
+      "checked_at": "2026-12-12",
+      "note_vi": "Trang cảnh báo giả mạo tuyển dụng của BIDV nêu website tuyển dụng và email đuôi @bidv.com.vn.",
+      "scope_vi": "Tham chiếu kênh chính thức; VietnamWorks là kênh bên thứ ba BIDV có nêu nhưng không đưa vào danh mục."
+    },
+    {
+      "name": "Thế Giới Di Động",
+      "aliases": [
+        "Thế Giới Di Động",
+        "MWG",
+        "Công ty cổ phần đầu tư Thế Giới Di Động"
+      ],
+      "official_domains": [
+        "thegioididong.com"
+      ],
+      "email_domains": [
+        "thegioididong.com"
+      ],
+      "careers_urls": [
+        "https://vieclam.thegioididong.com/"
+      ],
+      "source_url": "https://vieclam.thegioididong.com/",
+      "checked_at": "2026-12-12",
+      "note_vi": "Cổng tuyển dụng chính thức ghi email liên hệ tuyendung@thegioididong.com.",
+      "scope_vi": "Chỉ tên miền thegioididong.com; chưa xác minh Điện Máy Xanh/Bách Hóa Xanh hay pháp nhân từng tin."
     }
   ]
 }

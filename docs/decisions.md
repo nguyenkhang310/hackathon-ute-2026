@@ -97,7 +97,7 @@ Các mức này là chính sách MVP để test, không phải xác suất lừa
 ## D-08 — Baseline security — CHỌN MỤC TIÊU, CHƯA TRIỂN KHAI
 
 - CORS allowlist cấu hình, secrets env, generic errors, redacted logs và upload limits. Provider structured output không thay runtime validation.
-- Endpoint phân tích công khai: mục tiêu 30 request/phút/IP cho demo; cần test thực tế và giới hạn kích thước/budget song song. In-memory limit chỉ một process; reverse proxy/trustProxy phải cấu hình đúng và được kiểm chứng.
+- Endpoint phân tích local: hiện 20 request/phút/socket-peer/process và admission 4 trước đọc body. In-memory limit chỉ một process; reverse proxy/trustProxy phải cấu hình riêng và được kiểm chứng trước deploy.
 - Không quảng bá rate limit như chống DDoS toàn diện. Không thêm auth độc lập cho từng module. P0 không lưu dữ liệu riêng tư truy cập lại qua ID công khai.
 
 ## D-09 — Các điểm mở phải xác minh
@@ -174,6 +174,6 @@ Theo yêu cầu Nghĩa ngày 12/12/2026, ghép giao diện Khang với backend c
 - TI: Google Safe Browsing v5 endpoint cố định, timeout 3 giây, không redirect/proxy env, tuân cacheDuration kể cả negative. Chỉ gửi root/`www` công khai; bỏ URL nhạy cảm, không fetch URL đích. Local registry chỉ verified entry còn hạn; không dùng tập benchmark làm threat list. Chưa có key nên live TI NOT TESTED. Phi thương mại dùng Safe Browsing; thương mại cân nhắc Web Risk, cần adapter riêng.
 - Gemini giải thích evidence code/message/source, không raw URL/text hoặc quyết định risk. Opt-in `PHISHING_GEMINI_EXPLANATIONS`; lỗi AI giữ local decision. Ảnh OCR cần `ALLOW_EXTERNAL_MEDIA`; không gọi OCR là Visual Brand Detection.
 - QR PNG/JPEG giải mã local rồi cùng pipeline; URL dataset → QR là test decoder/integration, không benchmark camera. Phone camera, Visual Phishing/brand registry, Redirect Analysis trong môi trường cô lập chưa triển khai.
-- HTTP admission 4 trước đọc body, rate-limit 30/phút/process; DB một transaction metadata đã mask. Không public history/auth API. Job HTTP mới content detector; Scam Assistant chưa nối. Không tuyên bố ba module end-to-end đầy đủ.
+- HTTP admission 4 trước đọc body, rate-limit 20/phút/socket-peer/process; DB một transaction metadata đã mask. Không public history/auth API. Bản merge đã ghép Scam Assistant, Job assess/catalog và Phishing; Job live source fetching không bật trong HTTP. Fusion giữ risk cao nhất và lỗi từng module; PARTIAL khi một module lỗi nhưng vẫn có bằng chứng, UNKNOWN/NEED_REVIEW khi thiếu toàn bộ bằng chứng. SAFE không được giữ khi DB lỗi hoặc trạng thái thiếu coverage. Không tuyên bố toàn bộ sản phẩm đã được nghiệm thu.
 
 Các điểm O-03/O-04 đã có PostgreSQL local/QR được kiểm thực tế tại máy Nghĩa, không đại diện hosting/team. Voice/audio O-07 dừng; giữ shim/enum tương thích, không mở lại ASR. Bằng chứng và hướng dẫn tại status Nghĩa/README, không có secret hoặc raw URL dataset trong tài liệu chung.

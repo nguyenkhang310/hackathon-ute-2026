@@ -15,11 +15,19 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.analysis import router
 from app.services.preprocessing.privacy import mask_text
 
 MAX_BODY_BYTES = 10 * 1024 * 1024 + 128 * 1024
+MAX_BODY = MAX_BODY_BYTES
+ORIGINS = {
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+}
 
 
 class RequestGuards:
@@ -29,13 +37,39 @@ class RequestGuards:
     forwarded header. Deployments with a proxy need a separately reviewed policy.
     """
 
-    def __init__(self, app: Any, *, limit: int = 30) -> None:
+    def __init__(self, app: Any, *, limit: int = 20) -> None:
         self.app = app
         self.limit = limit
         self.peers: OrderedDict[str, deque[float]] = OrderedDict()
         self.upload_slots = asyncio.Semaphore(4)
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] == "http":
+            origin = dict(scope.get("headers", [])).get(b"origin", b"").decode("latin1")
+            if origin and origin not in ORIGINS:
+                response = JSONResponse(
+                    {
+                        "error": {
+                            "code": "ORIGIN_DENIED",
+                            "message_vi": "Nguồn truy cập chưa được cho phép.",
+                        }
+                    },
+                    status_code=403,
+                )
+                await response(scope, receive, send)
+                return
+            original_send = send
+
+            async def safe_send(message: Any) -> None:
+                if message["type"] == "http.response.start":
+                    message["headers"] = [
+                        *message.get("headers", []),
+                        (b"cache-control", b"no-store"),
+                        (b"x-content-type-options", b"nosniff"),
+                    ]
+                await original_send(message)
+
+            send = safe_send
         if scope["type"] != "http" or scope["path"].rstrip("/") != "/api/v1/analyze":
             await self.app(scope, receive, send)
             return
@@ -130,20 +164,27 @@ class RequestGuards:
 
 def create_app(
     *,
-    load_environment: bool = True,
+    provider: Any = None,
+    from_env: bool = False,
+    load_environment: bool | None = None,
     settings: MutableMapping[str, str] | None = None,
-    rate_limit: int = 30,
+    rate_limit: int = 20,
 ) -> FastAPI:
+    if load_environment is None:
+        load_environment = from_env
     if load_environment:
         from dotenv import load_dotenv
 
-        load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
-    config = os.environ if settings is None else settings
+        load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False, interpolate=False)
+    config = (os.environ if load_environment else {}) if settings is None else settings
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         runtime = None
-        provider = None
+        owned_provider = None
+        from app.services.preprocessing.files import cleanup_stale_files
+
+        cleanup_stale_files()
         if application.state.database_configured:
             try:
                 from app.core.database import create_database_runtime
@@ -155,20 +196,20 @@ def create_app(
                 )
             except Exception:
                 application.state.repository = None
-        if config.get("AI_PROVIDER", "rules_only").lower() == "gemini":
+        if provider is None and config.get("AI_PROVIDER", "rules_only").lower() == "gemini":
             from app.services.ai_provider.provider import GeminiProvider
 
-            provider = GeminiProvider(
+            owned_provider = GeminiProvider(
                 api_key=config.get("GEMINI_API_KEYS") or config.get("GEMINI_API_KEY"),
                 model=config.get("GEMINI_MODEL"),
                 privacy_filter=mask_text,
             )
-            application.state.provider = provider
+            application.state.provider = owned_provider
         try:
             yield
         finally:
-            if provider is not None:
-                await provider.aclose()
+            if owned_provider is not None:
+                await owned_provider.aclose()
             if runtime is not None:
                 await runtime.close()
 
@@ -180,19 +221,25 @@ def create_app(
         redoc_url=None,
         openapi_url=None,
     )
-    application.state.provider = None
+    application.state.provider = provider
     application.state.repository = None
     application.state.database_configured = bool(config.get("DATABASE_URL"))
     application.state.threat_configured = bool(
         config.get("SAFE_BROWSING_API_KEY") or config.get("PHISHING_THREAT_DB_PATH")
     )
-    application.state.external_ai_allowed = config.get("AI_PROVIDER", "").lower() == "gemini"
+    application.state.external_ai_allowed = (
+        provider is not None or config.get("AI_PROVIDER", "").lower() == "gemini"
+    )
     application.state.allow_external_media = (
-        config.get("ALLOW_EXTERNAL_MEDIA", "false").lower() == "true"
+        config.get("ALLOW_EXTERNAL_MEDIA", "true" if provider is not None else "false").lower()
+        == "true"
         and application.state.external_ai_allowed
     )
     application.state.analysis_slots = asyncio.Semaphore(4)
     application.add_middleware(RequestGuards, limit=rate_limit)
+    application.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+    )
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -241,4 +288,4 @@ def create_app(
     return application
 
 
-app = create_app()
+app = create_app(from_env=True)

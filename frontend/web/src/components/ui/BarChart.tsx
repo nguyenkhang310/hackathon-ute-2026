@@ -56,13 +56,24 @@ export default function BarChart({ data, series, height: fixed, labelEvery = 1, 
   const fmt = (v: number) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v)))
 
   return (
-    <div ref={ref} className={`relative w-full select-none ${fixed ? '' : 'min-h-[220px] flex-1'}`} style={fixed ? { height: fixed } : undefined}>
+    <div
+      ref={ref}
+      className={`relative w-full select-none ${fixed ? '' : 'min-h-[220px] flex-1'}`}
+      style={fixed ? { height: fixed } : undefined}
+    >
       {width > 0 && (
-        <svg width={width} height={height} className="absolute inset-0" role="img" aria-label={ariaLabel} onMouseLeave={() => setHover(null)}>
+        <svg
+          width={width}
+          height={height}
+          className="absolute inset-0"
+          role="img"
+          aria-label={ariaLabel}
+          onMouseLeave={() => setHover(null)}
+        >
           {ticks.map((t) => (
             <g key={t}>
               <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#e3e3e3' : '#f1f3f4'} />
-              <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize={11} fill="#80868b">
+              <text x={PAD.left - 8} y={y(t)} dy="0.32em" textAnchor="end" fontSize={13} fill="#80868b">
                 {fmt(t)}
               </text>
             </g>
@@ -95,7 +106,7 @@ export default function BarChart({ data, series, height: fixed, labelEvery = 1, 
                     x={cx}
                     y={height - 8}
                     textAnchor="middle"
-                    fontSize={11.5}
+                    fontSize={13}
                     fill={emphasizeLast && i === data.length - 1 ? '#1f1f1f' : '#80868b'}
                     fontWeight={emphasizeLast && i === data.length - 1 ? 500 : 400}
                   >
@@ -125,10 +136,10 @@ export default function BarChart({ data, series, height: fixed, labelEvery = 1, 
             transform: 'translateY(-100%)',
           }}
         >
-          <p className="text-[12px] font-medium text-ink">{data[hover].title ?? data[hover].label}</p>
+          <p className="text-[14px] font-medium text-ink">{data[hover].title ?? data[hover].label}</p>
           <ul className="mt-1 space-y-0.5">
             {series.map((s) => (
-              <li key={s.key} className="flex items-center gap-2 text-[12px] text-subtle">
+              <li key={s.key} className="flex items-center gap-2 text-[14px] text-subtle">
                 {!mono && <span className="size-2 rounded-[2px]" style={{ background: s.color }} />}
                 <span className="flex-1">{s.label}</span>
                 <span className="font-medium text-ink tabular-nums">{(data[hover].values[s.key] ?? 0).toLocaleString('vi-VN')}</span>

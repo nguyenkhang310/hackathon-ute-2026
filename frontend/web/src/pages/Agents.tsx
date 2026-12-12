@@ -15,8 +15,7 @@ export default function Agents() {
   const [agents, setAgents] = useState(SEED_AGENTS)
   const anyRunning = agents.some((a) => a.running)
 
-  const setRunning = (id: string, running: boolean) =>
-    setAgents((all) => all.map((a) => (a.id === id ? { ...a, running } : a)))
+  const setRunning = (id: string, running: boolean) => setAgents((all) => all.map((a) => (a.id === id ? { ...a, running } : a)))
 
   return (
     <div className="space-y-5">
@@ -29,7 +28,12 @@ export default function Agents() {
                 type="button"
                 onClick={() => {
                   setAgents((all) => all.map((a) => ({ ...a, running: !anyRunning })))
-                  addLog({ severity: 'medium', event: anyRunning ? 'Tạm dừng toàn bộ AI Agent' : 'Bật lại toàn bộ AI Agent', source: 'Quản trị', action: 'Ghi nhận' })
+                  addLog({
+                    severity: 'medium',
+                    event: anyRunning ? 'Tạm dừng toàn bộ AI Agent' : 'Bật lại toàn bộ AI Agent',
+                    source: 'Quản trị',
+                    action: 'Ghi nhận',
+                  })
                   toast(anyRunning ? 'Đã tạm dừng tất cả' : 'Đã bật lại tất cả')
                 }}
                 className={`btn btn-glass h-10 ${anyRunning ? 'text-danger-ink' : ''}`}
@@ -49,11 +53,11 @@ export default function Agents() {
                 <div className="flex min-w-0 flex-1 items-center gap-3.5">
                   <Glyph kind="agent" />
                   <div className="min-w-0">
-                    <p className="text-[15px] font-medium text-ink">{a.action}</p>
-                    <p className="text-[13px] text-muted">
+                    <p className="text-[16px] font-medium text-ink">{a.action}</p>
+                    <p className="text-[14px] text-muted">
                       {a.agent} · {timeAgo(a.createdAt)}
                     </p>
-                    <p className="mt-1 flex items-center gap-1.5 text-[13px] font-medium text-warn-ink">
+                    <p className="mt-1 flex items-center gap-1.5 text-[14px] font-medium text-warn-ink">
                       <I.ExclamationmarkTriangleFill className="size-3.5 text-amber" />
                       {a.reason}
                     </p>
@@ -93,8 +97,8 @@ export default function Agents() {
             <div className="flex items-center gap-3">
               <Glyph kind="agent" />
               <div className="min-w-0 flex-1">
-                <h2 className="text-[16px] font-medium text-ink">{ag.name}</h2>
-                <p className="flex items-center gap-1.5 text-[13px] text-muted">
+                <h2 className="text-[17px] font-medium text-ink">{ag.name}</h2>
+                <p className="flex items-center gap-1.5 text-[14px] text-muted">
                   <span className={`size-1.5 rounded-full ${ag.running ? 'bg-[#22c55e]' : 'bg-[#b8bfcc]'}`} />
                   {ag.running ? 'Đang chạy' : 'Tạm dừng'}
                 </p>
@@ -105,9 +109,9 @@ export default function Agents() {
             <ul className="overflow-hidden rounded-[18px] border border-line bg-white">
               {ag.tools.map((t) => (
                 <li key={t.id} className="flex min-h-13 items-center gap-3 border-b border-line px-4 py-2 last:border-0">
-                  <span className="flex-1 text-[14.5px] font-medium text-ink">{t.label}</span>
+                  <span className="flex-1 text-[16px] font-medium text-ink">{t.label}</span>
                   {t.approval && (
-                    <span className="chip h-6 bg-hover px-2 text-[11.5px] text-subtle">
+                    <span className="chip h-6 bg-hover px-2 text-[13px] text-subtle">
                       <I.LockFill className="size-3" />
                       Cần duyệt
                     </span>
@@ -118,7 +122,14 @@ export default function Agents() {
                     label={`${t.label} cho ${ag.name}`}
                     onChange={(on) =>
                       setAgents((all) =>
-                        all.map((a) => (a.id === ag.id ? { ...a, tools: a.tools.map((x) => (x.id === t.id ? { ...x, on } : x)) } : a)),
+                        all.map((a) =>
+                          a.id === ag.id
+                            ? {
+                                ...a,
+                                tools: a.tools.map((x) => (x.id === t.id ? { ...x, on } : x)),
+                              }
+                            : a,
+                        ),
                       )
                     }
                   />

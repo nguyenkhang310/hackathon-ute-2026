@@ -35,12 +35,12 @@ export default function Gateway() {
       <div className="grid grid-cols-2 gap-4 lg:col-span-12 lg:grid-cols-4">
         {stats.map(([label, value, Icon, color]) => (
           <div key={label} className="card p-5">
-            <p className="flex items-center gap-2 text-[13px] font-medium text-muted">
+            <p className="flex items-center gap-2 text-[14px] font-medium text-muted">
               <Icon className={`size-4 ${color}`} />
               {label}
             </p>
             <p className="mt-3 text-[30px] leading-none font-normal tracking-[-0.02em] text-ink tabular-nums">{num(value)}</p>
-            <p className="mt-1.5 text-[12.5px] text-muted">24 giờ</p>
+            <p className="mt-1.5 text-[14px] text-muted">24 giờ</p>
           </div>
         ))}
       </div>
@@ -49,7 +49,7 @@ export default function Gateway() {
         <CardHeader
           title="Lưu lượng 24 giờ"
           action={
-            <span className="flex items-center gap-3 text-[12.5px] font-medium text-muted">
+            <span className="flex items-center gap-3 text-[14px] font-medium text-muted">
               <span className="flex items-center gap-1.5">
                 <span className="size-2 rounded-[2px] bg-[#FDE7A6]" />
                 Cho phép
@@ -70,7 +70,11 @@ export default function Gateway() {
           ]}
           data={GATEWAY_HOURLY.map((h, i) => {
             const hour = (new Date().getHours() - 23 + i + 24) % 24
-            return { label: `${hour}h`, title: `${hour}:00 – ${hour}:59`, values: { ok: h.total - h.blocked, blocked: h.blocked } }
+            return {
+              label: `${hour}h`,
+              title: `${hour}:00 – ${hour}:59`,
+              values: { ok: h.total - h.blocked, blocked: h.blocked },
+            }
           })}
         />
       </section>
@@ -80,7 +84,7 @@ export default function Gateway() {
         <ul className="overflow-hidden rounded-[20px] border border-line bg-white">
           {policies.map((p) => (
             <li key={p.id} className="flex min-h-14 items-center justify-between gap-3 border-b border-line px-4 last:border-0">
-              <span className="text-[15px] font-medium text-ink">{p.label}</span>
+              <span className="text-[16px] font-medium text-ink">{p.label}</span>
               <Switch
                 checked={p.on}
                 label={p.label}
@@ -111,10 +115,10 @@ export default function Gateway() {
             </thead>
             <tbody>
               {GATEWAY_REQUESTS.map((r) => (
-                <tr key={r.id} className="border-t border-line text-[14px]">
+                <tr key={r.id} className="border-t border-line text-[15px]">
                   <td className="px-3 py-3 text-muted tabular-nums">{clock(r.at)}</td>
                   <td className="px-3 py-3 font-medium whitespace-nowrap text-ink">{r.app}</td>
-                  <td className="max-w-[360px] truncate px-3 py-3 text-[13.5px] text-subtle">{r.text}</td>
+                  <td className="max-w-[360px] truncate px-3 py-3 text-[15px] text-subtle">{r.text}</td>
                   <td className="px-3 py-3">
                     <span className={`chip ${RESULT[r.result].cls}`}>{RESULT[r.result].label}</span>
                   </td>

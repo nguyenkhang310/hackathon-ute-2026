@@ -221,3 +221,15 @@ def test_animated_png_is_rejected(tmp_path: Path) -> None:
     frames[0].save(path, format="PNG", save_all=True, append_images=frames[1:])
     with pytest.raises(AnalysisFailure, match="UNSUPPORTED_MODALITY"):
         read_image_bytes(path)
+
+
+def test_acceptance_images_decode_and_rotated_photo_comes_out_upright() -> None:
+    folder = Path(__file__).resolve().parents[1] / "fixtures" / "acceptance_images"
+    files = sorted(folder.iterdir())
+    assert len(files) == 6
+    for path in files:
+        data, mime = read_image_bytes(path)
+        with Image.open(io.BytesIO(data)) as decoded:
+            assert mime == "image/png"
+            width, height = decoded.size
+            assert height > width  # phone screenshots are portrait, including the EXIF one

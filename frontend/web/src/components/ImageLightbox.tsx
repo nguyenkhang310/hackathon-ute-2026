@@ -13,7 +13,7 @@ export default function ImageLightbox({ image, onClose }: { image: SelectedFile 
       {image && (
         <div className="lg rounded-[30px] bg-white p-3 sm:p-4">
           <div className="flex items-center justify-between gap-3 px-2 pb-3">
-            <p className="truncate text-[15px] font-medium">{image.file.name}</p>
+            <p className="truncate text-[16px] font-medium">{image.file.name}</p>
             <button
               type="button"
               onClick={onClose}
@@ -23,7 +23,11 @@ export default function ImageLightbox({ image, onClose }: { image: SelectedFile 
               <I.Xmark className="size-3.5" />
             </button>
           </div>
-          <img src={image.url} alt={`Ảnh đã chọn: ${image.file.name}`} className="max-h-[74vh] w-full rounded-[22px] bg-white object-contain" />
+          <img
+            src={image.url}
+            alt={`Ảnh đã chọn: ${image.file.name}`}
+            className="max-h-[74vh] w-full rounded-[22px] bg-white object-contain"
+          />
         </div>
       )}
     </Modal>

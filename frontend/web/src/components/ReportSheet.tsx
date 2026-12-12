@@ -34,12 +34,16 @@ export default function ReportSheet({ prefill, onClose }: { prefill: Partial<Rep
     const entity = raw ? (/^[\d\s.+•-]+$/.test(raw) ? maskDigits(raw) : raw) : null
     const graph = entity ? GRAPH_NODES.find((n) => n.value === entity) : undefined
     addReport({ type: d.type, title: d.title.trim(), entity, graphId: graph?.id })
-    addNotification({ title: 'Báo cáo của bạn đang chờ duyệt', kind: 'community', target: { page: 'community' } })
+    addNotification({
+      title: 'Báo cáo của bạn đang chờ duyệt',
+      kind: 'community',
+      target: { page: 'community' },
+    })
     toast('Đã gửi báo cáo')
     onClose()
   }
 
-  const field = 'well block w-full rounded-[16px] px-4 text-[16px] text-ink placeholder:text-[#9aa2b4]'
+  const field = 'well block w-full rounded-[16px] px-4 text-[17px] text-ink placeholder:text-[#9aa2b4]'
 
   return (
     <Sheet
@@ -62,7 +66,7 @@ export default function ReportSheet({ prefill, onClose }: { prefill: Partial<Rep
           <Segmented<ReportType> label="Loại" value={d.type} onChange={(type) => setD({ ...d, type })} size="sm" options={REPORT_TYPES} />
         </div>
         <label className="block">
-          <span className="mb-1.5 block px-1 text-[13px] font-medium text-muted">Tiêu đề</span>
+          <span className="mb-1.5 block px-1 text-[14px] font-medium text-muted">Tiêu đề</span>
           <input
             className={`${field} h-12`}
             value={d.title}
@@ -71,9 +75,9 @@ export default function ReportSheet({ prefill, onClose }: { prefill: Partial<Rep
           />
         </label>
         <label className="block">
-          <span className="mb-1.5 block px-1 text-[13px] font-medium text-muted">Đối tượng liên quan</span>
+          <span className="mb-1.5 block px-1 text-[14px] font-medium text-muted">Đối tượng liên quan</span>
           <input
-            className={`${field} h-12 font-mono text-[15px]`}
+            className={`${field} h-12 font-mono text-[16px]`}
             value={d.entity}
             onChange={(e) => setD({ ...d, entity: e.target.value })}
             placeholder={ENTITY_HINT[d.type]}
@@ -82,7 +86,7 @@ export default function ReportSheet({ prefill, onClose }: { prefill: Partial<Rep
           />
         </label>
         <label className="block">
-          <span className="mb-1.5 block px-1 text-[13px] font-medium text-muted">Chi tiết</span>
+          <span className="mb-1.5 block px-1 text-[14px] font-medium text-muted">Chi tiết</span>
           <textarea
             rows={3}
             className={`${field} resize-none py-3`}
@@ -92,7 +96,7 @@ export default function ReportSheet({ prefill, onClose }: { prefill: Partial<Rep
           />
         </label>
         <div className="flex items-center justify-between gap-4 rounded-[16px] bg-white px-4 py-3 border border-line">
-          <span className="text-[15px] font-medium text-ink">Gửi ẩn danh</span>
+          <span className="text-[16px] font-medium text-ink">Gửi ẩn danh</span>
           <Switch checked={d.anonymous} onChange={(anonymous) => setD({ ...d, anonymous })} label="Gửi ẩn danh" />
         </div>
       </div>

@@ -155,19 +155,15 @@ function Shell() {
         <Sidebar active={page} onSelect={fromDrawer} variant="drawer" onClose={() => setDrawerOpen(false)} />
       </Modal>
 
-      <main
-        id="main"
-        tabIndex={-1}
-        className={`main-shell min-h-dvh pb-20 outline-none ${collapsed ? 'lg:pl-[72px]' : 'lg:pl-[256px]'}`}
-      >
+      <main id="main" tabIndex={-1} className={`main-shell min-h-dvh pb-20 outline-none ${collapsed ? 'lg:pl-[72px]' : 'lg:pl-[256px]'}`}>
         <Toolbar title={def.label} tag={def.tag} onMenu={() => setDrawerOpen(true)} />
-        <div className="mx-auto w-full max-w-[1440px] px-4 pt-6 sm:px-6 lg:px-10 lg:pt-8">
+        <div className="page-content min-w-0 w-full px-4 pt-6 sm:px-6 lg:px-8 lg:pt-7 2xl:px-10">
           {SCREENS.map((s) => (
             <AnalysisScreen key={s.id} config={s} active={s.id === page} />
           ))}
           {(Object.keys(pages) as PageId[]).map((id) =>
             visited.has(id) ? (
-              <div key={id} hidden={id !== page}>
+              <div key={id} hidden={id !== page} className="min-w-0 w-full">
                 {pages[id]}
               </div>
             ) : null,

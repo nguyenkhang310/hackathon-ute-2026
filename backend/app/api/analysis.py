@@ -17,6 +17,7 @@ from app.database.models import Signal as StoredSignal
 from app.modules.phishing.qr import decode_qr
 from app.modules.phishing.rules import validate_url
 from app.schemas.analysis import ExtractionResult, ModuleName, PreparedInput
+from app.schemas.http import AnalysisResponse
 from app.services.context import AnalysisContext, AnalysisFailure
 from app.services.media import validated_media
 from app.services.phishing_pipeline import analyze_phishing, public_text
@@ -43,8 +44,6 @@ class TextRequest(BaseModel):
         if self.input_type == "url":
             if self.url is None or not self.url.strip() or self.text is not None:
                 raise ValueError("url required")
-            if self.module_hint not in {None, "phishing"}:
-                raise ValueError("conflicting hint")
             validate_url(self.url)
         elif self.text is None or not self.text.strip() or self.url is not None:
             raise ValueError("text required")
@@ -85,8 +84,11 @@ def _context(request: Request) -> AnalysisContext:
         mask_text=mask_text,
         extract_entities=extract_entities,
         provider=provider,
-        analysis_mode=getattr(provider, "analysis_mode", "RULES_ONLY"),
+        analysis_mode=getattr(provider, "analysis_mode", "REAL" if provider else "RULES_ONLY"),
         external_ai_allowed=request.app.state.external_ai_allowed,
+        reviewed_hard_rules=frozenset(
+            {"SA_OTP_REQUEST", "SA_PASSWORD_REQUEST", "SA_ADVANCE_FEE_REWARD"}
+        ),
     )
 
 
@@ -112,87 +114,113 @@ async def health(request: Request) -> dict[str, Any]:
     }
 
 
-async def _job_result(prepared: PreparedInput, context: AnalysisContext) -> dict[str, Any]:
-    """Bind the existing content detector; never enable its standalone source fetcher."""
-    from app.modules.job_scam.detector import analyze
-
-    async with asyncio.timeout(min(35, context.budget.seconds_remaining())):
-        result = await analyze(prepared, context)
-    return result.model_dump()
-
-
 async def _analyze(prepared: PreparedInput, context: AnalysisContext) -> dict[str, Any]:
+    """Route once after extraction, retaining the team's catalog and hard-rule floor."""
+    from app.modules.job_scam.domain import JobSubmission
+    from app.modules.job_scam.service import JobScamModule
+    from app.modules.scam_assistant.integration import analyze_shared
+    from app.services.analysis import job_response, response_for
+
     context.prepared_entities = context.extract_entities(prepared.text or "")
-    result = await analyze_phishing(prepared, context)
-    if prepared.input_type == "job" or prepared.module_hint == "job_scam":
+    has_urls = bool(prepared.urls or context.prepared_entities.urls)
+    job_route = prepared.input_type == "job" or prepared.module_hint == "job_scam"
+    assistant_route = prepared.input_type == "text" or (
+        prepared.input_type in {"image", "qr"}
+        and not (prepared.extraction_source == "qr" and has_urls)
+    )
+    results: list[dict[str, Any]] = []
+    if assistant_route:
+        assistant = await analyze_shared(prepared, context)
+        results.append(response_for(assistant, context, phishing_checked=has_urls).model_dump())
+    if job_route:
         try:
-            job = await _job_result(prepared, context)
-        except Exception:
-            job = {
-                "status": "FAILED",
-                "error_code": "MODULE_FAILED",
-                "signals": [],
-                "entities": {},
-                "limitations_vi": ["Module tuyển dụng chưa hoàn tất."],
-                "analysis_mode": "RULES_ONLY",
-            }
-        # A Job submission without URLs does not claim the Phishing module ran.
-        if not prepared.urls and not context.prepared_entities.urls:
-            result["modules_run"] = []
-            result["module_statuses"] = []
-            result.pop("phishing_details", None)
-            result["limitations_vi"] = []
-        result["modules_run"].append("job_scam")
-        result["module_statuses"].append(
-            {
-                "module": "job_scam",
-                "status": job["status"],
-                "error_code": job["error_code"],
-            }
-        )
-        result["signals"].extend(job["signals"])
-        result["signals"] = result["signals"][:200]
-        for signal in result["signals"]:
-            signal["evidence"] = public_text(signal["evidence"], context)[:320]
-            signal["message_vi"] = public_text(signal["message_vi"], context)[:240]
-        for name in ("urls", "phones_masked", "bank_accounts_masked"):
-            result["entities"][name] = list(
-                dict.fromkeys(
-                    [
-                        *result["entities"][name],
-                        *(public_text(v, context) for v in job["entities"].get(name, [])),
-                    ]
+            if not prepared.text or not prepared.text.strip():
+                raise AnalysisFailure("EXTRACTION_FAILED")
+            async with asyncio.timeout(min(35, context.budget.seconds_remaining())):
+                report = await JobScamModule().assess(
+                    JobSubmission(text=prepared.text),
+                    context=context,
+                    prepared=prepared,
                 )
-            )
-        result["category"] = "MULTI" if len(result["modules_run"]) > 1 else "JOB_SCAM"
-        if result["risk_level"] != "DANGEROUS" and job["signals"]:
-            result["risk_level"] = "SUSPICIOUS"
-        if job["analysis_mode"] == "REAL":
-            result["analysis_mode"] = "REAL"
-        elif job["analysis_mode"] == "MOCK":
-            result["analysis_mode"] = "MOCK"
-        partial = any(v["status"] != "SUCCEEDED" for v in result["module_statuses"])
-        result["status"] = (
-            "PARTIAL"
-            if partial
-            else ("NEED_REVIEW" if result["risk_level"] == "UNKNOWN" else "ANALYZED")
-        )
-        result["limitations_vi"].extend(public_text(v, context) for v in job["limitations_vi"])
-        result["reasons_vi"] = [s["message_vi"] for s in result["signals"][:3]] or [
-            "Chưa đủ bằng chứng để đánh giá nội dung tuyển dụng."
-        ]
-    elif not prepared.urls and not context.prepared_entities.urls and prepared.extraction_complete:
-        result["modules_run"] = []
-        result["module_statuses"] = [
-            {
-                "module": "scam_assistant",
-                "status": "NOT_SUPPORTED",
-                "error_code": None,
+            job = job_response(report, context, phishing_checked=has_urls).model_dump()
+        except Exception:
+            # One missing module must not discard the other detectors' evidence.
+            job = {
+                "case_id": context.request_id,
+                "status": "NEED_REVIEW",
+                "category": "JOB_SCAM",
+                "risk_level": "UNKNOWN",
+                "risk_score": None,
+                "analysis_mode": context.analysis_mode,
+                "signals": [],
+                "reasons_vi": ["Chưa đủ nội dung để hoàn tất kiểm tra tuyển dụng."],
+                "recommendations_vi": ["Nhập nội dung hoặc gửi lại ảnh rõ hơn."],
+                "entities": {"urls": [], "phones_masked": [], "bank_accounts_masked": []},
+                "modules_run": ["job_scam"],
+                "module_statuses": [
+                    {"module": "job_scam", "status": "PARTIAL", "error_code": "MODULE_FAILED"}
+                ],
+                "limitations_vi": [
+                    "Module tuyển dụng chưa hoàn tất; kết quả module khác được giữ."
+                ],
             }
-        ]
+        job["category"] = "JOB_SCAM"
+        results.append(job)
+    if has_urls or prepared.input_type == "url":
+        results.append(await analyze_phishing(prepared, context))
+    if not results:
+        # An unreadable QR still reports the extraction gap, never a safe verdict.
+        results.append(await analyze_phishing(prepared, context))
+
+    # Prefer the Job/Assistant guidance while preserving every detector's risk floor.
+    result = next((r for r in results if "job_scam" in r["modules_run"]), results[0]).copy()
+    order = {"SAFE": 0, "UNKNOWN": 1, "SUSPICIOUS": 2, "DANGEROUS": 3}
+    result["risk_level"] = max((r["risk_level"] for r in results), key=order.__getitem__)
+    result["modules_run"] = list(dict.fromkeys(m for r in results for m in r["modules_run"]))
+    result["module_statuses"] = [s for r in results for s in r["module_statuses"]]
+    signals = [s for r in results for s in r["signals"]]
+    signals.sort(key=lambda s: (s["hard"], s["severity"] == "critical"), reverse=True)
+    result["signals"] = signals[:200]
+    for signal in result["signals"]:
+        signal["evidence"] = public_text(signal["evidence"], context)[:320]
+        signal["message_vi"] = public_text(signal["message_vi"], context)[:240]
+    result["entities"] = {
+        name: list(
+            dict.fromkeys(public_text(v, context) for r in results for v in r["entities"][name])
+        )
+        for name in ("urls", "phones_masked", "bank_accounts_masked")
+    }
+    result["entities"]["urls"] = result["entities"]["urls"][:10]
+    result["limitations_vi"] = list(dict.fromkeys(v for r in results for v in r["limitations_vi"]))
+    if len(result["modules_run"]) > 1:
+        result["category"] = "MULTI"
+    modes = [r["analysis_mode"] for r in results]
+    result["analysis_mode"] = (
+        "MOCK" if "MOCK" in modes else "REAL" if "REAL" in modes else "RULES_ONLY"
+    )
+    if (
+        result["risk_level"] == "UNKNOWN"
+        and not result["signals"]
+        and all(r["status"] == "NEED_REVIEW" for r in results)
+    ):
         result["status"] = "NEED_REVIEW"
-        result.pop("phishing_details", None)
-        result["limitations_vi"].append("Scam Assistant chưa được nối vào HTTP trong đợt này.")
+    elif any(r["status"] in {"PARTIAL", "ERROR"} for r in results) or any(
+        s["status"] != "SUCCEEDED" for s in result["module_statuses"]
+    ):
+        result["status"] = "PARTIAL"
+    elif result["risk_level"] == "UNKNOWN":
+        result["status"] = "NEED_REVIEW"
+    else:
+        result["status"] = "ANALYZED"
+    if result["risk_level"] == "SAFE" and result["status"] != "ANALYZED":
+        result["risk_level"] = "UNKNOWN"
+    for item in results:
+        if item.get("phishing_details") is not None:
+            result["phishing_details"] = item["phishing_details"]
+            break
+    result["reasons_vi"] = list(
+        dict.fromkeys([*result["reasons_vi"], *(s["message_vi"] for s in result["signals"])])
+    )[:3]
     return result
 
 
@@ -242,6 +270,8 @@ async def _persist(request: Request, prepared: PreparedInput, result: dict[str, 
         async with asyncio.timeout(8):
             await repository.save_analysis(case, signals, executions)
     except Exception:
+        if result["risk_level"] == "SAFE":
+            result["risk_level"] = "UNKNOWN"
         result["status"] = "PARTIAL"
         result["limitations_vi"].append("PERSISTENCE_UNAVAILABLE: chưa thể lưu kết quả phân tích.")
 
@@ -258,12 +288,18 @@ async def _finish(
         if extraction.analysis_mode == "REAL":
             result["analysis_mode"] = "REAL"
         if not extraction.complete:
-            result["status"] = "PARTIAL"
+            result["status"] = "PARTIAL" if prepared.text or result["signals"] else "NEED_REVIEW"
+            if result["risk_level"] == "SAFE":
+                result["risk_level"] = "UNKNOWN"
             for status in result["module_statuses"]:
                 status.update(status="PARTIAL", error_code=extraction.error_code)
-    result["limitations_vi"] = list(dict.fromkeys(result["limitations_vi"]))
+    for field in ("reasons_vi", "recommendations_vi", "limitations_vi"):
+        result[field] = list(dict.fromkeys(public_text(v, context) for v in result[field]))
     await _persist(request, prepared, result)
-    return result
+    validated = AnalysisResponse.model_validate(result)
+    return validated.model_dump(
+        exclude={"phishing_details"} if validated.phishing_details is None else set()
+    )
 
 
 async def _media(request: Request, context: AnalysisContext) -> dict[str, Any]:
@@ -289,17 +325,18 @@ async def _media(request: Request, context: AnalysisContext) -> dict[str, Any]:
                 FileLimits(),
             ) as file:
                 extraction = await decode_qr(file, context)
+                decoded_qr = extraction.complete
                 if not extraction.complete and fields.input_type == "image":
                     provider = context.provider
                     if request.app.state.allow_external_media and provider is not None:
                         # External media permission is server-controlled and default-off.
                         try:
                             async with asyncio.timeout(min(30, context.budget.seconds_remaining())):
-                                extractor = getattr(provider, "extract_image_text", None)
-                                if not callable(extractor):
-                                    raise AnalysisFailure("EXTRACTION_FAILED")
+                                from app.modules.scam_assistant.integration import module_context
+                                from app.services.preprocessing.image import extract_image_text
+
                                 extraction = ExtractionResult.model_validate(
-                                    await extractor(file, context)
+                                    await extract_image_text(file, module_context(context))
                                 )
                         except Exception:
                             extraction = ExtractionResult(
@@ -315,16 +352,37 @@ async def _media(request: Request, context: AnalysisContext) -> dict[str, Any]:
                             error_code="EXTRACTION_FAILED",
                             limitations_vi=["OCR ngoài đang tắt; ảnh chỉ được thử giải QR local."],
                         )
-                content = "\n".join(v for v in (extraction.text, fields.text) if v)
+                content = extraction.text or ""
+                extra_limits = []
+                if fields.text and fields.text.strip():
+                    content = (
+                        "NỘI DUNG NGƯỜI DÙNG NHẬP KÈM ẢNH:\n"
+                        + fields.text.strip()
+                        + "\nCHỮ ĐỌC TỪ ẢNH:\n"
+                        + (content or "[Chưa đọc được]")
+                    )
+                    extra_limits.append(
+                        "Đã xét cả lời nhập kèm và chữ đọc từ ảnh; "
+                        "lời nhập không xác minh nội dung ảnh."
+                    )
                 if len(content) > 10_000:
-                    raise ValueError("extracted text too long")
+                    content = content[:10_000]
+                    extraction.complete = False
+                    extra_limits.append("Tổng nội dung vượt giới hạn; chỉ xét phần đầu.")
+                extraction.limitations_vi.extend(extra_limits)
                 entities = extract_entities(content)
                 prepared = PreparedInput(
                     input_type=fields.input_type,
                     text=content or None,
                     urls=entities.urls,
                     file_id=file.file_id,
-                    extraction_source="qr" if extraction.analysis_mode == "RULES_ONLY" else "ocr",
+                    extraction_source=(
+                        "user_text"
+                        if fields.text and fields.text.strip()
+                        else "qr"
+                        if decoded_qr
+                        else "ocr"
+                    ),
                     extraction_complete=extraction.complete,
                     module_hint=fields.module_hint,
                     source=fields.source,
@@ -368,6 +426,12 @@ async def analyze(request: Request) -> dict[str, Any]:
                         415, "UNSUPPORTED_MODALITY", "Audio/Voice/video hiện chưa hỗ trợ."
                     )
                 fields = TextRequest.model_validate(raw)
+                if fields.input_type == "job" and fields.module_hint not in {None, "job_scam"}:
+                    raise _failure(
+                        415, "UNSUPPORTED_MODALITY", "Gợi ý module không phù hợp tuyển dụng."
+                    )
+                if fields.input_type == "url" and fields.module_hint not in {None, "phishing"}:
+                    raise _failure(415, "UNSUPPORTED_MODALITY", "Gợi ý module không phù hợp URL.")
                 text = fields.url if fields.input_type == "url" else fields.text
                 entities = extract_entities(text or "")
                 prepared = PreparedInput(

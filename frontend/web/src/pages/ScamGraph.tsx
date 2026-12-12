@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import I, { type IconType } from '../components/icons'
 import Glyph from '../components/ui/Glyph'
 import RiskChip from '../components/ui/RiskChip'
@@ -17,7 +17,12 @@ const KIND: Record<GraphNode['kind'], { label: string; icon: IconType; color: st
   phone: { label: 'Số điện thoại', icon: I.PhoneFill, color: '#B57A00', report: 'call' },
   bank: { label: 'Tài khoản ngân hàng', icon: I.CreditcardFill, color: '#01072E', report: 'bank' },
 }
-const RISK_DOT = { DANGEROUS: '#F80A0B', SUSPICIOUS: '#FBAD01', SAFE: '#039AE0', UNKNOWN: '#B8BFCC' }
+const RISK_DOT = {
+  DANGEROUS: '#F80A0B',
+  SUSPICIOUS: '#FBAD01',
+  SAFE: '#039AE0',
+  UNKNOWN: '#B8BFCC',
+}
 
 const byId = new Map(GRAPH_NODES.map((n) => [n.id, n]))
 const adj = new Map<string, string[]>()
@@ -96,6 +101,16 @@ function useTweened(target: Map<string, Pos>, origin: string) {
 
 export default function ScamGraph({ params }: { params?: NavParams }) {
   const { openReport, navigate } = useApp()
+  const graphScroll = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const element = graphScroll.current
+    if (!element) return
+    const observer = new ResizeObserver(() => {
+      element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
   const [center, setCenter] = useState('d1')
   const [selected, setSelected] = useState('d1')
   const [hover, setHover] = useState<string | null>(null)
@@ -116,7 +131,13 @@ export default function ScamGraph({ params }: { params?: NavParams }) {
 
   const matches = useMemo(() => {
     const f = fold(query.trim())
-    return f ? GRAPH_NODES.filter((n) => fold(`${n.value} ${n.sub ?? ''}`).replace(/[•\s]/g, '').includes(f.replace(/[•\s]/g, ''))) : []
+    return f
+      ? GRAPH_NODES.filter((n) =>
+          fold(`${n.value} ${n.sub ?? ''}`)
+            .replace(/[•\s]/g, '')
+            .includes(f.replace(/[•\s]/g, '')),
+        )
+      : []
   }, [query])
 
   const focus = (id: string) => {
@@ -150,9 +171,9 @@ export default function ScamGraph({ params }: { params?: NavParams }) {
               }}
               onKeyDown={(e) => e.key === 'Enter' && search()}
               placeholder="Tra cứu website, số điện thoại, số tài khoản…"
-              className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[#9aa2b4]"
+              className="h-full min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#9aa2b4]"
             />
-            <button type="button" onClick={search} className="btn btn-primary h-9 min-h-9 px-4 text-[14px]">
+            <button type="button" onClick={search} className="btn btn-primary h-9 min-h-11 px-4 text-[15px]">
               Tra cứu
             </button>
           </label>
@@ -169,7 +190,7 @@ export default function ScamGraph({ params }: { params?: NavParams }) {
                     className="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left hover:bg-hover"
                   >
                     <Glyph kind={n.kind} size="sm" />
-                    <span className="flex-1 font-mono text-[14px] text-ink">{n.value}</span>
+                    <span className="flex-1 font-mono text-[15px] text-ink">{n.value}</span>
                     <RiskChip level={n.risk} />
                   </button>
                 </li>
@@ -177,76 +198,87 @@ export default function ScamGraph({ params }: { params?: NavParams }) {
             </ul>
           )}
           {miss && (
-            <p role="status" className="mt-2 px-4 text-[14px] text-muted">
+            <p role="status" className="mt-2 px-4 text-[15px] text-muted">
               Chưa có dữ liệu cho “{query.trim()}”.
             </p>
           )}
         </div>
 
-        <section className="card relative overflow-hidden p-2" aria-label="Sơ đồ liên kết">
-          <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full select-none" role="group" aria-label={`Liên kết của ${byId.get(center)!.value}`}>
-            <ellipse cx={CX} cy={CY} rx={180} ry={120} fill="none" stroke="#01072E" strokeOpacity={0.06} strokeDasharray="2 7" />
-            <ellipse cx={CX} cy={CY} rx={285} ry={205} fill="none" stroke="#01072E" strokeOpacity={0.045} strokeDasharray="2 7" />
-            {edges.map(([a, b]) => {
-              const pa = pos.get(a)!
-              const pb = pos.get(b)!
-              const on = a === hot || b === hot
-              return (
-                <line
-                  key={`${a}-${b}`}
-                  x1={pa.x}
-                  y1={pa.y}
-                  x2={pb.x}
-                  y2={pb.y}
-                  stroke="#01072E"
-                  strokeOpacity={on ? 0.35 : 0.1}
-                  strokeWidth={1.25}
-                  style={{ transition: 'stroke-opacity .25s, stroke-width .25s' }}
-                />
-              )
-            })}
-            {[...pos.entries()].map(([id, p]) => {
-              const n = byId.get(id)!
-              const k = KIND[n.kind]
-              const r = p.ring === 0 ? 34 : p.ring === 1 ? 27 : 21
-              const Icon = k.icon
-              const isSel = id === selected
-              return (
-                <g
-                  key={id}
-                  transform={`translate(${p.x} ${p.y})`}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${k.label} ${n.value}`}
-                  aria-pressed={isSel}
-                  onClick={() => focus(id)}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), focus(id))}
-                  onMouseEnter={() => setHover(id)}
-                  onMouseLeave={() => setHover(null)}
-                  className="cursor-pointer outline-none [&:focus-visible>circle:first-of-type]:stroke-sky"
-                  opacity={p.ring === 2 ? 0.88 : 1}
-                >
-                  <circle r={r + 5} fill="none" stroke={isSel ? '#01072E' : 'transparent'} strokeWidth={1.5} />
-                  <circle r={r} fill={p.ring === 0 ? '#F1F3F4' : '#fff'} stroke={k.color} strokeOpacity={0.55} strokeWidth={1.25} />
-                  <foreignObject x={-r} y={-r} width={r * 2} height={r * 2} className="pointer-events-none">
-                    <div className="grid size-full place-items-center" style={{ color: k.color }}>
-                      <Icon style={{ fontSize: Math.round(r * 0.95) }} />
-                    </div>
-                  </foreignObject>
-                  <circle cx={r * 0.72} cy={-r * 0.72} r={5.5} fill={RISK_DOT[n.risk]} stroke="#fff" strokeWidth={2} />
-                  <text
-                    y={r + 20}
-                    textAnchor="middle"
-                    className="fill-ink font-mono"
-                    style={{ fontSize: p.ring === 2 ? 11.5 : 12.5, fontWeight: p.ring === 0 ? 600 : 500 }}
+        <section className="card relative p-2" aria-label="Sơ đồ liên kết">
+          <div ref={graphScroll} className="overflow-x-auto rounded-xl">
+            <svg
+              viewBox={`0 0 ${W} ${H}`}
+              className="block h-auto w-full min-w-[800px] select-none"
+              role="group"
+              aria-label={`Liên kết của ${byId.get(center)!.value}`}
+            >
+              <ellipse cx={CX} cy={CY} rx={180} ry={120} fill="none" stroke="#01072E" strokeOpacity={0.06} strokeDasharray="2 7" />
+              <ellipse cx={CX} cy={CY} rx={285} ry={205} fill="none" stroke="#01072E" strokeOpacity={0.045} strokeDasharray="2 7" />
+              {edges.map(([a, b]) => {
+                const pa = pos.get(a)!
+                const pb = pos.get(b)!
+                const on = a === hot || b === hot
+                return (
+                  <line
+                    key={`${a}-${b}`}
+                    x1={pa.x}
+                    y1={pa.y}
+                    x2={pb.x}
+                    y2={pb.y}
+                    stroke="#01072E"
+                    strokeOpacity={on ? 0.35 : 0.1}
+                    strokeWidth={1.25}
+                    style={{ transition: 'stroke-opacity .25s, stroke-width .25s' }}
+                  />
+                )
+              })}
+              {[...pos.entries()].map(([id, p]) => {
+                const n = byId.get(id)!
+                const k = KIND[n.kind]
+                const r = p.ring === 0 ? 34 : p.ring === 1 ? 27 : 21
+                const Icon = k.icon
+                const isSel = id === selected
+                return (
+                  <g
+                    key={id}
+                    transform={`translate(${p.x} ${p.y})`}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${k.label} ${n.value}`}
+                    aria-pressed={isSel}
+                    onClick={() => focus(id)}
+                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), focus(id))}
+                    onMouseEnter={() => setHover(id)}
+                    onMouseLeave={() => setHover(null)}
+                    className="cursor-pointer outline-none [&:focus-visible>circle:first-of-type]:stroke-sky"
+                    opacity={p.ring === 2 ? 0.88 : 1}
                   >
-                    {n.value}
-                  </text>
-                </g>
-              )
-            })}
-          </svg>
-          <div className="absolute bottom-4 left-4 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] font-medium text-muted">
+                    <circle r={r + 5} fill="none" stroke={isSel ? '#01072E' : 'transparent'} strokeWidth={1.5} />
+                    <circle r={r} fill={p.ring === 0 ? '#F1F3F4' : '#fff'} stroke={k.color} strokeOpacity={0.55} strokeWidth={1.25} />
+                    <foreignObject x={-r} y={-r} width={r * 2} height={r * 2} className="pointer-events-none">
+                      <div className="grid size-full place-items-center" style={{ color: k.color }}>
+                        <Icon style={{ fontSize: Math.round(r * 0.95) }} />
+                      </div>
+                    </foreignObject>
+                    <circle cx={r * 0.72} cy={-r * 0.72} r={5.5} fill={RISK_DOT[n.risk]} stroke="#fff" strokeWidth={2} />
+                    <text
+                      y={r + 20}
+                      textAnchor="middle"
+                      className="fill-ink font-mono"
+                      style={{
+                        fontSize: p.ring === 2 ? 14 : 15,
+                        fontWeight: p.ring === 0 ? 600 : 500,
+                      }}
+                    >
+                      {n.value}
+                    </text>
+                  </g>
+                )
+              })}
+            </svg>
+          </div>
+          <p className="mt-2 px-2 text-[14px] text-muted sm:hidden">Vuốt ngang để xem các liên kết.</p>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 px-2 pb-2 text-[14px] font-medium text-muted">
             {Object.values(KIND).map((k) => (
               <span key={k.label} className="flex items-center gap-1.5">
                 <span className="size-2.5 rounded-full border-[1.5px] bg-white" style={{ borderColor: k.color }} />
@@ -262,9 +294,9 @@ export default function ScamGraph({ params }: { params?: NavParams }) {
         <div className="flex items-center gap-3">
           <Glyph kind={node.kind} size="lg" />
           <div className="min-w-0">
-            <p className="text-[13px] font-medium text-muted">{KIND[node.kind].label}</p>
-            <p className="truncate font-mono text-[18px] font-medium text-navy">{node.value}</p>
-            {node.sub && <p className="text-[13px] text-muted">{node.sub}</p>}
+            <p className="text-[14px] font-medium text-muted">{KIND[node.kind].label}</p>
+            <p className="truncate font-mono text-[19px] font-medium text-navy">{node.value}</p>
+            {node.sub && <p className="text-[14px] text-muted">{node.sub}</p>}
           </div>
         </div>
         <div className="mt-4">
@@ -277,8 +309,8 @@ export default function ScamGraph({ params }: { params?: NavParams }) {
             ['Từ', shortDate(node.firstSeen)],
           ].map(([k, v]) => (
             <div key={k} className="rounded-[16px] bg-white px-3 py-2.5 border border-line">
-              <dt className="text-[12px] font-medium text-muted">{k}</dt>
-              <dd className="text-[18px] font-medium tracking-[-0.02em] text-ink tabular-nums">{v}</dd>
+              <dt className="text-[14px] font-medium text-muted">{k}</dt>
+              <dd className="text-[19px] font-medium tracking-[-0.02em] text-ink tabular-nums">{v}</dd>
             </div>
           ))}
         </dl>
@@ -287,9 +319,13 @@ export default function ScamGraph({ params }: { params?: NavParams }) {
         <ul className="overflow-hidden rounded-[18px] border border-line bg-white">
           {neighbours.map((n) => (
             <li key={n.id} className="border-b border-line last:border-0">
-              <button type="button" onClick={() => focus(n.id)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-hover">
+              <button
+                type="button"
+                onClick={() => focus(n.id)}
+                className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-hover"
+              >
                 <Glyph kind={n.kind} size="sm" />
-                <span className="min-w-0 flex-1 truncate font-mono text-[14px] text-ink">{n.value}</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-[15px] text-ink">{n.value}</span>
                 <span className="size-2 rounded-full" style={{ background: RISK_DOT[n.risk] }} />
                 <I.ChevronRight className="size-2.5 text-[#b3b9c6]" />
               </button>

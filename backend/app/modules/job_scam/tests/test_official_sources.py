@@ -482,7 +482,81 @@ def test_lookalike_email_domain_is_still_a_mismatch(domain: str) -> None:
 
 def test_bundled_reference_catalog_loads_with_checked_official_sources() -> None:
     profiles = {p.name: p for p in ReferenceCatalog.load().profiles}
-    assert {"Tập đoàn FPT", "Vietcombank"} <= set(profiles)
+    assert {"Tập đoàn FPT", "Vietcombank", "BIDV", "Thế Giới Di Động"} <= set(profiles)
     for profile in profiles.values():
-        assert public_host(profile.source_url).removeprefix("www.") in profile.official_domains
+        host = public_host(profile.source_url)
+        assert any(host == d or host.endswith("." + d) for d in profile.official_domains)
         date.fromisoformat(profile.checked_at)
+
+
+def _reference(source_url: str) -> CompanyReference:
+    return CompanyReference(
+        name="Doanh nghiệp mẫu",
+        aliases=["Doanh nghiệp mẫu"],
+        official_domains=["employer.example.org"],
+        careers_urls=[ROOT],
+        source_url=source_url,
+        checked_at="2026-12-12",
+        note_vi="Synthetic.",
+        scope_vi="Synthetic.",
+    )
+
+
+def test_reference_source_may_live_on_owned_subdomain() -> None:
+    assert _reference("https://tuyendung.employer.example.org/canh-bao.html").source_url
+
+
+@pytest.mark.parametrize(
+    "source_url",
+    [
+        "https://employer.example.org.evil.example/canh-bao.html",
+        "https://xemployer.example.org/canh-bao.html",
+        "https://employer-example.org/canh-bao.html",
+    ],
+)
+def test_reference_source_on_lookalike_domain_is_rejected(source_url: str) -> None:
+    with pytest.raises(ValueError):
+        _reference(source_url)
+
+
+@pytest.mark.parametrize(
+    ("company", "email", "expected_codes"),
+    [
+        ("BIDV", "tuyendung.tcns@bidv.com.vn", []),
+        ("BIDV", "bidv.tuyendung@gmail.com", ["JOB_CONTACT_DOMAIN_MISMATCH"]),
+        ("Thế Giới Di Động", "tuyendung@thegioididong.com", []),
+        ("Thế Giới Di Động", "hr@thegioididong-tuyendung.com", ["JOB_CONTACT_DOMAIN_MISMATCH"]),
+    ],
+)
+def test_bundled_profiles_compare_contact_email_domain(
+    company: str, email: str, expected_codes: list[str]
+) -> None:
+    domain = email.rsplit("@", 1)[1]
+    company_check, _, signals = asyncio.run(
+        verify(
+            JobFacts(company_name=company, job_title="Giao dịch viên", email_domains=[domain]),
+            ReferenceCatalog.load(),
+            None,
+            today=TODAY,
+        )
+    )
+    assert [s.code for s in signals] == expected_codes
+    assert company_check.status == ("MISMATCH" if expected_codes else "CORROBORATED")
+    assert all(not s.hard for s in signals)
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("https://tuyendung.bidv.com.vn/viec-lam/1", "BIDV"),
+        ("Xem tại http://vieclam.thegioididong.com/x", "Thế Giới Di Động"),
+        ("https://bidv-tuyendung.invalid/dk", "BIDV"),  # alias "bidv" still names the company
+    ],
+)
+def test_catalog_finds_company_from_official_link_or_alias(text: str, name: str) -> None:
+    profile = ReferenceCatalog.load().find(None, text)
+    assert profile is not None and profile.name == name
+
+
+def test_catalog_does_not_guess_company_from_unrelated_link() -> None:
+    assert ReferenceCatalog.load().find(None, "https://viec-nhe-luong-cao.invalid/ctv") is None

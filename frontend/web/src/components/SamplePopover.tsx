@@ -36,7 +36,7 @@ export default function SamplePopover({ samples, disabled, onPick }: Props) {
       <button
         ref={btn}
         type="button"
-        className="btn btn-glass h-9 min-h-9 px-3.5 text-[13px]"
+        className="btn btn-glass h-9 min-h-11 px-3.5 text-[14px]"
         aria-expanded={open}
         aria-controls={id}
         disabled={disabled}
@@ -61,8 +61,8 @@ export default function SamplePopover({ samples, disabled, onPick }: Props) {
                   <Icon className="size-4" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[14px] font-medium text-ink">{s.label}</span>
-                  <span className="block truncate text-[12.5px] text-muted">{s.preview}</span>
+                  <span className="block text-[15px] font-medium text-ink">{s.label}</span>
+                  <span className="block truncate text-[14px] text-muted">{s.preview}</span>
                 </span>
               </button>
             )
@@ -72,7 +72,7 @@ export default function SamplePopover({ samples, disabled, onPick }: Props) {
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-hover text-muted">
               <I.WifiSlash className="size-4" />
             </span>
-            <span className="text-[14px] font-medium text-ink">Mất kết nối</span>
+            <span className="text-[15px] font-medium text-ink">Mất kết nối</span>
           </button>
         </div>
       )}

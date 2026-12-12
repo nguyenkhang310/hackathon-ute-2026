@@ -7,6 +7,7 @@ import json
 import struct
 import zlib
 from typing import Any
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -258,8 +259,59 @@ def test_image_does_not_call_external_ocr_without_server_permission(app, monkeyp
             "file": ("image.png", _tiny_png(), "image/png"),
         },
     ).json()
-    assert result["status"] == "PARTIAL"
+    assert result["status"] == "NEED_REVIEW"
     assert result["risk_level"] == "UNKNOWN"
+
+
+@pytest.mark.parametrize("kind", ["image", "qr"])
+@pytest.mark.parametrize("decoded", [False, True])
+def test_typed_otp_and_url_keep_assistant_hard_floor_when_ocr_is_off(
+    app, monkeypatch, kind, decoded
+):
+    paths = []
+    ocr = AsyncMock()
+    prompts = []
+
+    class Provider:
+        extract_image_text = ocr
+
+        async def analyze_structured(self, task, content, schema, context):
+            prompts.append(content)
+            raise RuntimeError("synthetic semantic outage")
+
+    async def decode(file, context):
+        assert context.get_validated_file(file.file_id) is file
+        paths.append(file.path)
+        return ExtractionResult(
+            text="https://ordinary.example/encoded?token=private-qr-token" if decoded else None,
+            complete=decoded,
+            analysis_mode="RULES_ONLY",
+            error_code=None if decoded else "QR_UNREADABLE",
+        )
+
+    monkeypatch.setattr(analysis, "decode_qr", decode)
+    app.state.provider = Provider()
+    app.state.allow_external_media = False
+    response = call(
+        app,
+        data={
+            "input_type": kind,
+            "text": (
+                "Ngân hàng yêu cầu gửi mã OTP cho tôi để xác minh tài khoản. "
+                "https://ordinary.example/typed?token=private-typed-token"
+            ),
+        },
+        files={"file": ("image.png", _tiny_png(), "image/png")},
+    )
+    result = response.json()
+    assert response.status_code == 200
+    assert result["risk_level"] == "DANGEROUS"
+    assert set(result["modules_run"]) == {"scam_assistant", "phishing"}
+    assert any(signal["hard"] for signal in result["signals"])
+    assert "private-typed-token" not in response.text + str(prompts)
+    assert "private-qr-token" not in response.text + str(prompts)
+    assert paths and all(not path.exists() for path in paths)
+    ocr.assert_not_awaited()
 
 
 def test_database_failure_keeps_detection(app):
@@ -275,6 +327,34 @@ def test_database_failure_keeps_detection(app):
     assert result["status"] == "PARTIAL"
     assert any("PERSISTENCE_UNAVAILABLE" in v for v in result["limitations_vi"])
     assert "private-secret" not in response.text
+
+
+def test_database_failure_downgrades_complete_safe_text_to_unknown(app):
+    class Provider:
+        async def analyze_structured(self, task, content, schema, context):
+            context.budget.reserve_call()
+            return {"assessment": "no_clear_signals", "signals": [], "limitations": []}
+
+    class BrokenRepository:
+        async def save_analysis(self, *args):
+            raise RuntimeError("DSN=private-database-secret")
+
+    app.state.provider = Provider()
+    app.state.external_ai_allowed = True
+    payload = {"input_type": "text", "text": "Chiều nay mình hẹn nhau uống cà phê nhé."}
+    complete = call(app, json=payload)
+    assert complete.status_code == 200
+    assert complete.json()["status"] == "ANALYZED"
+    assert complete.json()["risk_level"] == "SAFE"
+
+    app.state.database_configured = True
+    app.state.repository = BrokenRepository()
+    response = call(app, json=payload)
+    result = response.json()
+    assert response.status_code == 200
+    assert result["status"] == "PARTIAL" and result["risk_level"] == "UNKNOWN"
+    assert any("PERSISTENCE_UNAVAILABLE" in value for value in result["limitations_vi"])
+    assert "private-database-secret" not in response.text
 
 
 def test_rate_limit_ignores_spoofed_forwarded_ip(monkeypatch):
@@ -331,8 +411,34 @@ def test_job_binds_existing_detector_without_external_calls(app):
     assert result["category"] == "JOB_SCAM"
     assert result["modules_run"] == ["job_scam"]
     assert result["risk_level"] != "SAFE"
-    assert result["status"] == "PARTIAL"
+    assert result["status"] == "NEED_REVIEW"
     assert "phishing_details" not in result
+
+
+def test_job_exception_keeps_phishing_evidence_and_reports_incomplete_module(app, monkeypatch):
+    from app.modules.job_scam.service import JobScamModule
+
+    failing_job = AsyncMock(side_effect=RuntimeError("private-job-secret"))
+    monkeypatch.setattr(JobScamModule, "assess", failing_job)
+    monkeypatch.setattr(pipeline, "predict_local", lambda _: _prediction(0.91))
+    response = call(
+        app,
+        json={
+            "input_type": "job",
+            "text": "Tuyển nhân viên: https://ordinary.example/path?token=private-job-token",
+        },
+    )
+    result = response.json()
+    assert response.status_code == 200
+    assert result["risk_level"] == "SUSPICIOUS" and result["status"] == "PARTIAL"
+    assert set(result["modules_run"]) == {"job_scam", "phishing"}
+    assert "URL_ML_PHISHING" in {signal["code"] for signal in result["signals"]}
+    job_status = next(item for item in result["module_statuses"] if item["module"] == "job_scam")
+    assert job_status["status"] == "PARTIAL" and job_status["error_code"] == "MODULE_FAILED"
+    assert result["phishing_details"]["ml"]["probability_phishing"] == 0.91
+    assert "private-job-secret" not in response.text
+    assert "private-job-token" not in response.text
+    failing_job.assert_awaited_once()
 
 
 def test_gemini_cannot_return_risk_fields_or_receive_url(app, monkeypatch):

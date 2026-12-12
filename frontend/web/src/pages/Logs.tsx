@@ -43,7 +43,13 @@ export default function Logs() {
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <SearchField value={query} onChange={setQuery} label="Tìm nhật ký" placeholder="Tìm sự kiện, nguồn…" className="w-full sm:w-[280px]" />
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          label="Tìm nhật ký"
+          placeholder="Tìm sự kiện, nguồn…"
+          className="w-full sm:w-[280px]"
+        />
         <Segmented<'all' | Severity>
           label="Mức độ"
           value={sev}
@@ -79,8 +85,8 @@ export default function Logs() {
               </thead>
               <tbody>
                 {rows.map((l) => (
-                  <tr key={l.id} className="border-t border-line text-[14px] transition-colors hover:bg-hover">
-                    <td className="px-4 py-3.5 text-[13.5px] whitespace-nowrap text-muted tabular-nums">
+                  <tr key={l.id} className="border-t border-line text-[15px] transition-colors hover:bg-hover">
+                    <td className="px-4 py-3.5 text-[15px] whitespace-nowrap text-muted tabular-nums">
                       {dayLabel(l.createdAt)}, {clock(l.createdAt)}
                     </td>
                     <td className="px-4 py-3.5">
