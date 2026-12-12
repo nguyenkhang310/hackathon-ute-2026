@@ -1,6 +1,6 @@
 # ShipCODE SENTINAL
 
-Nền tảng tiếng Việt hỗ trợ nhận diện lừa đảo. Giai đoạn đầu làm **Anti-Scam**: bốn module, một backend, một kết quả dễ hiểu.
+Nền tảng tiếng Việt hỗ trợ nhận diện lừa đảo. Giai đoạn đầu làm **Anti-Scam**: ba module hoạt động, một backend, một kết quả dễ hiểu.
 
 **Bắt đầu tại [plan.md](plan.md).** Agent đọc thêm [AGENTS.md](AGENTS.md), contract và hướng dẫn trong thư mục module mình phụ trách.
 
@@ -10,7 +10,7 @@ Nền tảng tiếng Việt hỗ trợ nhận diện lừa đảo. Giai đoạn 
 | --- | --- | --- |
 | Nguyên Khang | `backend/app/modules/scam_assistant/` | Toàn bộ frontend, image/OCR; review kiến trúc/contract cùng Long |
 | Long | `backend/app/modules/job_scam/` | Shared API/schema, orchestration, Risk Fusion, cấu hình backend và tích hợp |
-| Trung Khang | `backend/app/modules/voice_scam/` | File/audio/privacy helpers và kiểm thử bảo mật |
+| Trung Khang | `backend/app/modules/job_scam/` cùng Long | Nguồn/kiểm chứng tuyển dụng, privacy/entities, kiểm ảnh và test; chia file theo plan mục 3.4 |
 | Trung Nghĩa | `backend/app/modules/phishing/` | AI provider chung, text/entity helpers, database và migration |
 
 ## Cấu trúc
@@ -26,13 +26,13 @@ backend/
 │   └── modules/
 │       ├── phishing/             # Trung Nghĩa
 │       ├── scam_assistant/       # Nguyên Khang
-│       ├── voice_scam/           # Trung Khang
-│       └── job_scam/             # Long
+│       ├── voice_scam/           # Dừng; giữ code lịch sử
+│       └── job_scam/             # Long + Trung Khang
 ├── migrations/                   # Trung Nghĩa
 ├── tests/                        # Integration: Long; security: Trung Khang
 ├── architecture-integration/     # status.md của nkhang và long
 ├── security/                     # status.md của trkhang và review bảo mật
-└── features-data/                # status.md của nghia
+└── phish_dect/nghia/             # status.md hiện hành của Nghĩa
 frontend/
 ├── web/                          # Nguyên Khang: web responsive, PWA sau luồng lõi
 └── app/                          # Giữ chỗ native, chưa triển khai giai đoạn này
@@ -41,7 +41,9 @@ plan.md                           # Task, dependency, nghiệm thu, prompt giao 
 AGENTS.md                         # Quy tắc chung và quyền sở hữu
 ```
 
-Đã có [lõi Job Scam và hướng dẫn chạy kiểm thử/demo](backend/app/modules/job_scam/README.md), Voice rules/model-output validation, file/privacy helpers TK-01 và schema/context dùng chung. Long đã thêm session factory async, binding file theo case, `backend/pyproject.toml`/`uv.lock` và Alembic root config. [API mục 2](docs/api.md#2-schema-nội-bộ-và-helper-interface) ghi quyết định/binding bàn giao Nghĩa và TK. Chưa có FastAPI endpoint, web hay luồng OCR/provider/PostgreSQL thật được nghiệm thu; source N-01/N-02/N-03 chưa xuất hiện trên remote đã kiểm. Demo Job Scam vẫn dùng fixture/helper giả lập và không gọi AI thật. Foundation đầy đủ tiếp tục theo plan.
+Đã có [Job Scam độc lập và hướng dẫn CLI](backend/app/modules/job_scam/README.md): rule, adapter Gemini/OCR, privacy/entities và đối chiếu kênh doanh nghiệp/tin chính thức có provenance. Danh mục hiện hỗ trợ FPT/Vietcombank ở mức nguồn tham chiếu, chưa xác minh pháp lý/danh tính; chưa nghiệm thu Gemini/OCR thật. Demo fixture cũ vẫn MOCK. Voice rules/model-output validation, file/privacy helpers TK-01, schema/context, session factory async, binding file theo case và lockfile đã có. [API mục 2](docs/api.md#2-schema-nội-bộ-và-helper-interface) ghi binding bàn giao Nghĩa/TK. Chưa nghiệm thu FastAPI/web/PostgreSQL end-to-end; Foundation đầy đủ tiếp tục theo plan.
+
+**Long + Trung Khang bắt đầu tại [plan mục 3.4 và 8](plan.md):** file writer, task mới và prompt bàn giao đã chốt. Job Scam tiếp tục độc lập, Voice dừng trong đợt hiện tại. Đợt được duyệt thì kiểm tra, commit và push trực tiếp main, không tạo nhánh riêng; bàn giao commit đã xác nhận trên GitHub.
 
 ## Mỗi người đọc gì trước?
 
@@ -54,7 +56,7 @@ AGENTS.md                         # Quy tắc chung và quyền sở hữu
 | Nguyên Khang | [nkhang/status.md](backend/architecture-integration/nkhang/status.md) |
 | Long | [long/status.md](backend/architecture-integration/long/status.md) |
 | Trung Khang | [trkhang/status.md](backend/security/trkhang/status.md) |
-| Trung Nghĩa | [nghia/status.md](backend/features-data/nghia/status.md) |
+| Trung Nghĩa | [nghia/status.md](backend/phish_dect/nghia/status.md) |
 
 ## Phạm vi và nguồn sự thật
 

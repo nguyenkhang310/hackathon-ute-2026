@@ -2,6 +2,7 @@
 
 Kế thừa root `AGENTS.md`. Đọc `plan.md`, API, decisions và AGENTS.md của module trước khi sửa.
 
+- Job Scam do Long + Trung Khang cùng phát triển độc lập, một writer/file theo plan mục 3.4. Voice/ASR dừng trong đợt hiện tại, giữ code cũ; việc ghép backend chung để đợt riêng.
 - Runtime duy nhất: `backend/app/`, entrypoint dự kiến `app.main:app`; không import từ `architecture-integration/`, `features-data/`, `security/` là nơi ghi status.
 - Long viết shared schemas/api/core/entrypoint/orchestrator/fusion và backend dependency/lock. Module owner không tự sửa các file này.
 - Nghĩa viết provider/data/migrations/text extraction; Trung Khang viết files/privacy/audio; Nguyên Khang viết image/OCR. Tên và interface ở `docs/api.md`.

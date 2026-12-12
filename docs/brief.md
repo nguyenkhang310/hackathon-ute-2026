@@ -1,6 +1,6 @@
 # ShipCODE SENTINAL — Product brief
 
-Trạng thái: **đã chốt kế hoạch triển khai; chưa có code ứng dụng**.
+Trạng thái: **đã có code/test ở mức module; chưa nghiệm thu sản phẩm end-to-end**. Phạm vi cập nhật 12/12/2026: dừng Voice, Trung Khang cùng Long làm Job Scam độc lập.
 
 ## Bài toán và người dùng
 
@@ -10,9 +10,9 @@ Trạng thái: **đã chốt kế hoạch triển khai; chưa có code ứng d�
 
 ## Phạm vi được chọn
 
-Ba nhóm chức năng người dùng: (1) gửi nội dung đa định dạng; (2) nhận mức nguy cơ, bằng chứng và hành động; (3) sử dụng luồng đó trên desktop/điện thoại qua web responsive. Bốn module nội bộ là **Phishing — Nghĩa; Scam Assistant — Nguyên Khang; Voice Scam — Trung Khang; Job Scam — Long**.
+Ba nhóm chức năng người dùng: (1) gửi nội dung đa định dạng; (2) nhận mức nguy cơ, bằng chứng và hành động; (3) sử dụng luồng đó trên desktop/điện thoại qua web responsive. Ba module nội bộ đang hoạt động là **Phishing — Nghĩa; Scam Assistant — Nguyên Khang; Job Scam — Long + Trung Khang**. Voice dừng theo người dùng; giữ code/enum lịch sử để tương thích.
 
-Input P0: text, URL, ảnh PNG/JPEG, QR, audio WAV/MP3 và nội dung tuyển dụng. Định dạng chỉ bật sau khi owner kiểm tra đường xử lý thực tế. QR không đọc được phải báo rõ; audio chưa có provider thật phải thể hiện thiếu dữ liệu hoặc demo giả lập.
+Input P0: text, URL, ảnh PNG/JPEG, QR và nội dung tuyển dụng. Định dạng chỉ bật sau khi owner kiểm tra đường xử lý thực tế. QR không đọc được phải báo rõ. Audio/ASR/Voice không thuộc phạm vi hiện tại.
 
 Một submission có thể chạy nhiều module, dùng chung API và Risk Fusion. Kết quả có tối đa 3 lý do, 3 khuyến nghị, bằng chứng đã che dữ liệu và ghi rõ giới hạn.
 
@@ -30,7 +30,7 @@ Nghiệm thu bằng một luồng chạy thật cho từng module, ít nhất m�
 
 - Deadline, hình thức nộp, chính sách dùng API AI bên ngoài: chưa có xác nhận trong repo.
 - Gemini model/key, modality/quota, nguồn domain/reputation, hosting: chưa xác minh.
-- PDF đề thi chỉ nêu chủ đề và hướng tham khảo, không có trọng số chấm điểm; bốn module là lựa chọn của team.
+- PDF đề thi chỉ nêu chủ đề và hướng tham khảo, không có trọng số chấm điểm; module và phân công là lựa chọn của team, vừa điều chỉnh theo người dùng.
 - PDF/plan tên cũ giữ local làm tài liệu nguồn. Bộ tài liệu bàn giao hiện tại đủ để agent bắt đầu; không yêu cầu thành viên có bản nguồn local.
 
 Task và trình tự: [plan.md](../plan.md). Phân công kỹ thuật và ownership: [AGENTS.md](../AGENTS.md).

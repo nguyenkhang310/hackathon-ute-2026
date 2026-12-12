@@ -2,10 +2,17 @@
 
 **Writer tích hợp:** Long. “Đã chọn” nghĩa là chọn trong kế hoạch, không phải đã triển khai/kiểm chứng. Chỉ đổi quyết định dùng chung sau khi báo owner bị ảnh hưởng và cập nhật contract/caller/tests.
 
+**Quyết định người dùng 12/12/2026:** dừng Voice, Trung Khang chuyển sang cùng Long làm Job
+Scam độc lập. Ownership từng file/task tại plan mục 3.4/8. Voice/audio giữ enum/code/test
+lịch sử, không còn tiêu chí bắt buộc của MVP hiện tại; nội dung Voice bên dưới là lịch sử.
+Đợt thay đổi được user duyệt thì kiểm tra, commit và push main trong cùng đợt, không hỏi lại
+riêng push, không tự tạo branch. Giải conflict giữ thay đổi hai phía, không force-push/reset;
+xác nhận remote commit trước khi báo đã lên repo. User đã duyệt xuất bản Job + phân công TK.
+
 ## D-01 — Tên, phạm vi và MVP — ĐÃ CHỌN
 
 - Tên hiển thị **ShipCODE SENTINAL**, identifier kỹ thuật dùng `shipcode_sentinal`/`shipcode-sentinal`.
-- Anti-Scam trước, đủ bốn detector; frontend web responsive. Ba nhóm chức năng người dùng và bốn module được phân biệt trong brief để tránh xung đột quy tắc MVP tối đa ba tính năng chính.
+- Anti-Scam hiện có ba detector hoạt động: Phishing, Scam Assistant, Job Scam; Voice dừng theo người dùng 12/12/2026. Trung Khang cùng Long phát triển Job độc lập, ownership file ở plan mục 3.4. Frontend web responsive; phân biệt nhóm chức năng người dùng và module nội bộ.
 - Native, bot, extension, video, history, ScamGraph, LLM Gateway và Agent Security sau Gate 4, không tự bắt đầu.
 
 ## D-02 — Source và stack — ĐÃ CHỌN, PHIÊN BẢN KHÓA MỘT PHẦN
@@ -105,3 +112,39 @@ Các mức này là chính sách MVP để test, không phải xác suất lừa
 | O-08 | Retention của metadata theo môi trường demo | Nghĩa + Trung Khang | Dữ liệu giả lập, không mở history; chốt trước dữ liệu thật |
 
 Khi đóng điểm mở, ghi ngày, người quyết định, bằng chứng/config an toàn, ảnh hưởng contract và trade-off. Không đưa key hoặc payload thật vào đây.
+
+## D-10 — Job Scam độc lập theo yêu cầu Long — TRIỂN KHAI MODULE, CHƯA NGHIỆM THU AI THẬT
+
+Ngày 12/12/2026, Long yêu cầu tự chủ các phần AI và phần còn thiếu của Job Scam, không chờ
+thành viên khác, giữ tương thích repo. Cho phép adapter Gemini/OCR/privacy/entities và nguồn
+chính thức riêng **trong job_scam**, thay giới hạn cũ bắt buộc chờ shared helper cho module này.
+Không thay quyền sở hữu provider/helper của team, không thêm server/DB/frontend hoặc sửa public
+response. Các task API/orchestrator/Fusion/persistence chung vẫn theo plan, chưa hoàn tất.
+
+- Adapter dùng SDK google-genai đã khóa, model/key qua env, async client có scope, schema strict,
+  không tools, SDK retry attempts=1; adapter tối đa một retry có reserve counter chung. OCR và
+  semantic dùng cùng budget/deadline. Tham khảo [SDK chính thức](https://googleapis.github.io/python-genai/),
+  kiểm installed source 2.34.0; chưa có key/model để smoke thật, không chọn model tùy tiện.
+- Text mask trước semantic; ảnh chỉ re-encode bỏ metadata, chưa che nội dung nhìn thấy và cần
+  opt-in. Image validation local dùng extra job-media/Pillow đã có trong lock QR, không OCR server.
+- Kiểm chứng bắt đầu bằng catalog nguồn chính thức đã review (FPT/Vietcombank); chỉ đối chiếu
+  kênh, không pháp lý/danh tính. Catalog tối đa 30 ngày. Ngoài coverage → UNKNOWN; chưa triển
+  khai tra cứu mọi doanh nghiệp hoặc crawler. Nguồn/ngày/phạm vi tại references.json và README.
+- `httpx` 0.29.0 nay là dependency trực tiếp (trước là transitive), bounded stream HTTPS/exact
+  host allowlist, không redirects/proxy env, max 6 requests/4 pages/512 KB mỗi trang/8 s mỗi request.
+  Dựa [HTTPX async streaming](https://www.python-httpx.org/async/); DNS kiểm public IP nhưng chưa
+  pin DNS transport, vì vậy không nhận host/catalog từ client. Chỉ đọc nguồn chính thức do server
+  quản lý; không fetch URL người dùng gửi hoặc chạy JavaScript từ trang.
+- Search tùy chọn dùng [Brave Web Search API](https://api-dashboard.search.brave.com/documentation/services/web-search),
+  chỉ tìm đường dẫn trên careers host đã đăng ký; không coi snippet là bằng chứng và không gửi
+  nguyên tin. Không key thì không search. Chưa nghiệm thu Brave thật; cần quota/budget tài khoản.
+- JobPosting JSON-LD cần khớp công ty/vị trí và không hết hạn; lương chỉ so VND/tháng rõ ràng.
+  Source URL là trang thực sự đã đọc; posting_url là URL bài công bố trong metadata, có thể chưa
+  được fetch riêng. Match tên vị trí đơn lẻ không đủ coverage, cần URL bài ứng tuyển tương ứng.
+- `JobScamModule.analyze` trả ModuleResult chung; CLI trả JobReport có verdict chỉ phạm vi Job.
+  Signal nguồn đối chiếu không hard, score null; global fusion vẫn thuộc L-02. Core analyze cũ
+  giữ tương thích content-only. Injection dùng lại provider/helper team khi có, không bắt buộc.
+
+Trade-off: chủ động chạy/test module, đổi lại phải duy trì adapter/privacy nhỏ của riêng Job và
+coverage nguồn ban đầu hẹp. Tham khảo ScamShield/LinkedIn theo README ở mức xử lý có bằng chứng,
+không suy ra kiến trúc nội bộ hay số đo tương đương. Primary sources kiểm tra ngày 12/12/2026.

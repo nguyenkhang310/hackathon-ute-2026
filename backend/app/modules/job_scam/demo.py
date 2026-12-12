@@ -23,7 +23,7 @@ def load_cases() -> list[dict[str, Any]]:
 
 async def _run_case(case: dict[str, Any]) -> None:
     # These helpers are intentionally limited to the synthetic fixture demo.
-    # Real input MUST use TK-01's masker and N-02's entity helper via the orchestrator.
+    # For arbitrary input, use the standalone CLI or injected production helpers.
     context = AnalysisContext(
         mask_text=lambda text: text,
         extract_entities=lambda _text: ExtractedEntities(),

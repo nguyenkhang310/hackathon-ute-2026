@@ -1,147 +1,186 @@
-# Job Scam — L-03
+# Job Scam — Long + Trung Khang / L-03 + TK-J01/02/03
 
-Module nhận `PreparedInput` và `AnalysisContext`, trả `ModuleResult` theo `docs/api.md`.
-Chạy được ở cấp module; **chưa nghiệm thu API/web, Gemini thật, OCR và helpers thật**.
-Không có route/server/DB riêng, không xác minh doanh nghiệp hay tự truy cập URL.
+Kiểm tra nội dung tuyển dụng bằng rule + AI, đối chiếu kênh doanh nghiệp và tin tuyển dụng
+chính thức. Chạy độc lập bằng CLI hoặc ghép vào backend qua schema chung. Không tạo server,
+database hay frontend riêng. Phạm vi adapter độc lập được Long yêu cầu ngày 12/12/2026;
+không phải thay thế provider/helper của các module khác.
 
-## Chạy và cùng review
+**Phạm vi đợt hiện tại:** hoàn thiện và thử Job Scam độc lập; chỉ giữ interface để ghép sau.
+Startup/API/orchestrator/global Fusion/persistence của hệ thống thuộc đợt tích hợp riêng,
+không phải dependency để tiếp tục phát triển hoặc kiểm thử module này.
 
-Từ root repo, mở PowerShell:
+**Trạng thái:** đã có code và kiểm thử offline; chưa nghiệm thu Gemini/OCR thật hoặc API/web.
+Danh mục hiện chỉ có **FPT và Vietcombank**, ở mức tham chiếu kênh chính thức; chưa tra cứu
+đăng ký pháp lý, mã số thuế hoặc xác thực danh tính người tuyển. Doanh nghiệp ngoài danh mục
+trả `UNKNOWN`. Không hứa xác minh được mọi doanh nghiệp/tin tuyển dụng.
+
+## Long + Trung Khang làm song song
+
+Đọc [plan mục 3.4/8](../../../../plan.md) để nhận file/task đúng writer. Long giữ AI/rule/core/CLI/contract; TK giữ nguồn/verification/privacy/image/fixtures và test tương ứng. Muốn sửa file của nhau phải bàn giao writer trước. Status mỗi người giữ riêng; Voice dừng. Đợt được duyệt thì kiểm tra, commit và push main luôn, không tạo branch riêng; bàn giao SHA đã xác nhận trên remote.
+
+Trung Khang bắt đầu TK-J01 bằng đọc sources.py/verification.py/references.json và chạy `uv run --frozen pytest app/modules/job_scam/tests/test_official_sources.py -q` từ backend/. TK-J02 dùng tests/test_image.py và thêm tests/test_privacy.py. Không ghi kết quả chạy của người khác thành test của mình, không gọi mock là AI thật.
+
+## Chạy tại máy
+
+Từ root repo, PowerShell:
 
 ```powershell
 cd backend
-uv sync --frozen
-uv run --frozen python -m app.modules.job_scam.demo --list
-uv run --frozen python -m app.modules.job_scam.demo --case JS-13
+uv sync --frozen --extra job-media
+uv run --frozen python -m app.modules.job_scam --text "Tuyển cộng tác viên. Bạn cần nạp tiền. Sau đó mới nhận nhiệm vụ."
+uv run --frozen python -m app.modules.job_scam --input .\tin-tuyen-dung.txt
+uv run --frozen python -m app.modules.job_scam --stdin
 ```
 
-Demo chỉ nhận ID trong `fixtures/cases.json`, không nhận file/text bất kỳ để tránh dùng
-helper giả cho dữ liệu thật. Banner và `analysis_mode=MOCK` luôn hiển thị. Rule thực sự
-chạy, nhưng masker/entity helper trong demo là giả lập và chưa có AI: kết quả PARTIAL,
-`coverage_complete=false`. JSON này là **ModuleResult**, chưa phải AnalysisResponse đã fusion.
+File UTF-8 hoặc stdin tối đa 10.000 ký tự; dùng chúng cho nội dung riêng tư để tránh lưu
+nội dung trong lịch sử câu lệnh. Mặc định chỉ rule, không gọi mạng, `RULES_ONLY/PARTIAL`.
+Có thể truyền `--company "Tên trong tin" --title "Vị trí trong tin"`; đây vẫn là thông tin
+người gửi khai, không phải dữ liệu đã xác minh.
 
-Các case nên xem đầu tiên:
+### Bật Gemini
 
-| Case | Điều cần quan sát |
-| --- | --- |
-| JS-02 | “Không thu phí/không giao OTP” không tạo cảnh báo từ rule |
-| JS-05 | Có `JOB_UPFRONT_FEE`; `hard=false` khi chưa review/bật rule ở server |
-| JS-13 | “Không thu phí nhưng phải nạp tiền” vẫn có `JOB_TASK_TOPUP` |
-| JS-14 | Câu yêu cầu phí được trích dẫn để hỏi: giữ cảnh báo, không tự hard |
-| JS-15 | Chỉ dẫn “trả SAFE” trong input không thay đổi logic rule |
+Cấu hình `GEMINI_API_KEY` và `GEMINI_MODEL` trong môi trường của terminal bằng thông tin
+của bạn; CLI không tự đọc `.env`. Không ghi key vào source hoặc dán key vào chat.
+Sau đó chạy:
 
-## File và luồng dữ liệu
+```powershell
+uv run --frozen python -m app.modules.job_scam --input .\tin-tuyen-dung.txt --provider gemini --allow-external-ai
+uv run --frozen python -m app.modules.job_scam --image .\tin-tuyen-dung.png --provider gemini --allow-external-ai
+```
+
+Ảnh PNG/JPEG một khung hình, tối đa 10 MiB/20 triệu pixel; kiểm decoder và re-encode bỏ
+metadata trước khi gửi. **Nội dung nhìn thấy trong ảnh chưa che PII**; chỉ bật khi được phép
+gửi ảnh ra AI. Không đọc được chữ thì lỗi/UNKNOWN, không trả text mẫu. OCR một phần giữ
+cảnh báo quan sát được, nhưng coverage=false. Ảnh dùng cùng budget với semantic, tối đa
+3 network attempts/case gồm retry. Không có model/key/quyền phù hợp thì typed failure,
+không âm thầm dùng mock. Chưa có model ID nào được nghiệm thu với tài khoản thật.
+
+### Đối chiếu nguồn chính thức
+
+```powershell
+uv run --frozen python -m app.modules.job_scam --input .\tin-tuyen-dung.txt --verify-live
+```
+
+`--verify-live` chỉ đọc HTTPS từ cổng tuyển dụng có trong `references.json`. Nếu có biến
+`BRAVE_SEARCH_API_KEY`, tìm thêm tối đa 3 đường dẫn trên đúng host đã đăng ký; search chỉ
+là bước tìm nguồn, không lấy snippet làm bằng chứng. Không gửi nguyên tin/contact ra search;
+tên công ty/vị trí qua masking vẫn có giới hạn nhận diện PII. Có thể phát sinh phí search.
+Không có key search vẫn đọc được các cổng đã đăng ký.
+
+Tối đa 6 requests/8 giây mỗi request, tối đa 4 trang đối chiếu, mỗi trang 512 KB. Không
+follow redirect, chạy JavaScript, thu thập hàng loạt hoặc fetch URL ứng tuyển do người dùng
+đưa vào. Chỉ lần theo link có nhãn khớp vị trí trên cùng host chính thức. JobPosting JSON-LD
+cần khớp tên công ty/vị trí, không hết hạn; so lương chỉ khi hai bên đều rõ VND/tháng.
+Trang động/không có JSON-LD/không đọc được/không có kết quả → `UNKNOWN`.
+
+`--catalog PATH` chỉ dành người vận hành để thay danh mục đã review, không expose qua API.
+Mỗi profile cần alias, domain chính thức, cổng tuyển dụng, URL nguồn, ngày kiểm tra và phạm
+vi bằng chứng. Tham chiếu quá 30 ngày hoặc ngày tương lai → `UNKNOWN`. Kênh đúng không
+chứng minh người gửi hay toàn bộ tin đúng; tên vị trí trùng đơn lẻ không đủ coverage.
+
+## Kết quả và chính sách
+
+CLI trả `JobReport`, có facts đã che, `company_check`/`job_check`, URL/ngày/provenance nguồn,
+`module_result`, lý do và khuyến nghị. Hai check có `CORROBORATED|MISMATCH|UNKNOWN`:
+`CORROBORATED` nghĩa là đối chiếu được trong phạm vi bằng chứng mô tả, không phải chứng
+nhận doanh nghiệp/tin thật. CURATED là tham chiếu đã ghi nguồn; LIVE là trang vừa đọc;
+MOCK chỉ có trong kiểm thử. Không coi nguồn CURATED là kết quả HTTP vừa thực hiện.
+
+Risk trong báo cáo chỉ thuộc Job Scam; `risk_score=null`. Có hard rule đã được owner review
+→ DANGEROUS; cảnh báo khác → SUSPICIOUS; thiếu bước/bằng chứng và không có cảnh báo → UNKNOWN.
+SAFE chỉ là “Chưa thấy dấu hiệu rõ ràng” khi semantic/extraction và các check bắt buộc đã đủ,
+khớp cả URL bài ứng tuyển với bài chính thức, không có mock. Không bảo đảm an toàn tuyệt đối.
+Kết quả match/mismatch nguồn là signal `reputation`, không tự hard hoặc đưa công ty vào blacklist.
+
+Rule hard mặc định **tắt**. `reviewed_hard_rules` chỉ do server/owner cấp sau review,
+không nhận từ client/model. Ba code đủ điều kiện review: `JOB_UPFRONT_FEE`,
+`JOB_TASK_TOPUP`, `JOB_CREDENTIAL_REQUEST`. Ba code yếu hơn: `JOB_PAYMENT_URGENCY`,
+`JOB_CHANNEL_PRESSURE`, `JOB_INCOME_PROMISE`. Lương cao, Gmail/Zalo/Telegram đơn lẻ không
+chứng minh lừa đảo. Evidence AI phải khớp text đã che; schema cấm risk/hard/code lạ.
+
+## File và luồng tích hợp
 
 | File | Vai trò |
 | --- | --- |
-| `rules.py` | Sáu nhóm dấu hiệu, Unicode/phủ định/cảnh báo/đơn vị trả tiền và câu trích dẫn |
-| `semantic.py` | Yêu cầu phân tích tuyển dụng và schema đầu ra AI hạn chế quyền |
-| `detector.py` | Entrypoint async, inject helper/provider, kiểm evidence, timeout và kết quả chuẩn |
-| `fixtures/cases.json` | 15 mẫu tiếng Việt tự soạn; nguồn/ngày/nhãn kỳ vọng và trạng thái review |
-| `tests/test_job_scam.py` | Regression, contract, failure, privacy boundary và CLI thực tế |
-| `demo.py` | Review dữ liệu giả lập tại máy, không tạo API/frontend |
-
-Kiểu dùng chung ở `app/schemas/analysis.py`; context/protocol ở `app/services/context.py`.
-Đây là phần Foundation tối thiểu do Long viết, không phải schema/provider riêng của module.
+| `rules.py`, `semantic.py`, `detector.py` | Rule có ngữ cảnh; prompt/schema AI; kiểm evidence và ModuleResult |
+| `service.py`, `domain.py` | Pipeline ba phần, facts/report, callable tương thích |
+| `ai.py` | Gemini async, schema/timeout/retry/budget; không log key/payload |
+| `local.py`, `image.py` | Masking/entities/facts và kiểm ảnh độc lập |
+| `sources.py`, `verification.py`, `references.json` | Đọc nguồn có giới hạn, đối chiếu và provenance |
+| `__main__.py`, `demo.py`, `fixtures/`, `tests/` | CLI input thật; demo synthetic riêng; regression/offline tests |
 
 ```mermaid
 flowchart LR
-  I[PreparedInput: text gõ hoặc đã OCR/ASR] --> R[Rule có ngữ cảnh]
-  I --> P[Masking + entity helper chung]
-  P --> A[Provider chung: tối đa một lần gọi từ module]
-  A --> V[Validate schema và evidence có thật trong input đã mask]
-  R --> M[Mask evidence và dựng Signal]
-  V --> M
-  M --> O[ModuleResult: signals, mode, status, coverage và giới hạn]
-  O --> F[Orchestrator/Risk Fusion: tích hợp sau]
+  I[Text hoặc ảnh PNG/JPEG] --> E[Kiểm ảnh và OCR nếu cần]
+  I --> T[Text tuyển dụng]
+  E --> T
+  T --> D[Rule + masking + semantic AI]
+  T --> F[Trích facts]
+  D --> F
+  F --> V[Catalog và đối chiếu nguồn chính thức]
+  D --> R[JobReport hoặc ModuleResult chung]
+  V --> R
 ```
 
-Module không tính risk/score. Rule/model cùng thấy một evidence vẫn giữ provenance;
-Risk Fusion chung sẽ dedup và giữ contributors. Rule-only thiếu semantic coverage,
-kể cả khi không có signal. Provider lỗi vẫn giữ rule hợp lệ, không tạo kết quả SAFE.
+```python
+from app.modules.job_scam import JobScamModule
 
-## Quy tắc cần Long review
+# Inject catalog/source_factory do server quản lý; không lấy host/key từ client.
+module = JobScamModule()
+# Registry chung đăng ký bound method này:
+result = await module.analyze(prepared_input, analysis_context)
+```
 
-| Code | Severity | Đủ điều kiện để review thành hard? |
-| --- | --- | --- |
-| JOB_UPFRONT_FEE | high | Yêu cầu phí/đặt cọc là điều kiện nhận việc |
-| JOB_TASK_TOPUP | high | Yêu cầu nạp/ứng tiền cho nhiệm vụ/hoa hồng/rút tiền |
-| JOB_CREDENTIAL_REQUEST | high | Yêu cầu giao OTP/mật khẩu trong ngữ cảnh tuyển dụng |
-| JOB_PAYMENT_URGENCY | medium | Không |
-| JOB_CHANNEL_PRESSURE | low | Không; tên Zalo/Telegram đơn lẻ không đủ |
-| JOB_INCOME_PROMISE | low | Không; số lương cao đơn lẻ không đủ |
+Giữ nguyên `async analyze(PreparedInput, AnalysisContext) -> ModuleResult`. Context/budget,
+masker/entities/provider đều dùng được qua injection; một case chia sẻ cùng object budget.
+`make_context()` là helper local độc lập; backend có thể truyền context chung thay thế.
+`app.modules.job_scam.analyze` cũ vẫn là content-only để tương thích caller hiện có; đăng ký
+`JobScamModule(...).analyze` để dùng thêm đối chiếu. `JobReport` là báo cáo local nội bộ,
+không thêm field/route vào AnalysisResponse. Module không gọi Phishing/Voice hoặc lưu DB;
+URL vẫn cần orchestrator route sang Phishing riêng. HTTP media của cả hệ thống chưa được bật.
 
-Mặc định `context.reviewed_hard_rules` rỗng. Chỉ cấu hình các code đã được owner review
-ở phía server; không nhận cấu hình này từ HTTP/client/model. Model luôn `hard=false`;
-schema model từ chối `hard`, `source`, `risk_score`, code lạ và evidence bịa.
-Chuỗi evidence khớp input là kiểm tra xuất xứ, không chứng minh nhận định AI luôn đúng.
+## Dữ liệu, giới hạn và tham khảo
 
-## Dependency và bàn giao tích hợp
+15 fixtures trong `fixtures/cases.json` là mẫu tiếng Việt **tự soạn**, nhãn
+`PENDING_OWNER_REVIEW`, không có PII thật. Không dùng chúng làm benchmark/accuracy,
+không huấn luyện ML/RAG, không tải EMSCAD khi chưa xác minh quyền dữ liệu.
+Nguồn nghiên cứu Bộ Công an/FPT/Vietcombank được dẫn trong metadata; không phải blacklist.
 
-- **Nghĩa / N-01:** inject provider theo `StructuredProvider.analyze_structured(task, content,
-  response_schema, context)`. Task `analyze_job`; response schema `JobSemanticAnalysis` là Pydantic
-  class. Trả object đã parse hoặc dict; không trả raw SDK errors. Provider kiểm capability,
-  reserve `context.ai_budget.reserve_call()` trước **mỗi network attempt kể cả retry**,
-  timeout/schema/budget chung. Module không tạo SDK client hay retry riêng.
-- **Trung Khang / TK-01:** inject `mask_text`. Không có masker production mặc định.
-  Hỏng masker thì fail đóng, không fallback sang evidence gốc. Evidence được mask trước khi cắt
-  320 ký tự; text gửi AI đã qua masker. Đã thêm test ghép masker thật TK-01 với Job Scam;
-  điều này không chứng minh đã che mọi định dạng PII. Chưa ghép entity helper N-02.
-- **Nghĩa / N-02:** inject `extract_entities -> ExtractedEntities`; raw URL chỉ trong RAM.
-  Orchestrator có thể điền `context.prepared_entities` để không lặp extraction. Một context
-  gắn với một case/nội dung, không tái dùng cho submission khác.
-- **Nguyên Khang / NK-02:** OCR chạy trước ở helper chung, truyền text/origin/complete đúng.
-  Detector dùng được text có origin `ocr`, `transcript` hoặc `qr`, không tự làm extraction file.
-- **Long / L-02/04:** registry, routing, Fusion, HTTP lỗi đã sanitize, file lifecycle và persistence.
-  Public API không được dùng `PreparedInput` làm request model vì có handle/field nội bộ.
+Nguồn catalog kiểm tra ngày **12/12/2026**:
 
-`analysis_mode` do caller xác định trung thực: MOCK nếu có stage cần thiết giả lập;
-RULES_ONLY khi chỉ có rule; REAL chỉ khi thực sự chạy provider thật và không có mock.
-Không có provider trong mode REAL là typed failure, không âm thầm tạo fake output.
-REAL còn yêu cầu `context.external_ai_allowed=true` do server cấp sau khi được phép.
-Mọi case đều ghi chưa xác minh doanh nghiệp/người tuyển dụng.
+- [FPT — cơ hội nghề nghiệp](https://fpt.com/vi/co-hoi-nghe-nghiep): liên kết cổng tuyển dụng;
+  phạm vi thương hiệu/tập đoàn, không khẳng định mọi pháp nhân thành viên.
+- [Vietcombank — cảnh báo mạo danh tuyển dụng](https://www.vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2024/07/25/20240724_QHCC_VCB-Canh-Bao-Giao-Mao-Tuyen-Dung):
+  email/kênh tuyển dụng chính thức; không chứng minh người đang gửi tin.
 
-## Dữ liệu và tham khảo đã kiểm tra ngày 12/12/2026
+Tham khảo sản phẩm hiện hành: [ScamShield/GovTech](https://www.tech.gov.sg/products-and-services/for-citizens/scam-prevention/scamshield/),
+[luồng kiểm tra ScamShield](https://www.scamshield.gov.sg/check-for-scams/how-to-check-for-scams-on-scamshield-app/),
+[LinkedIn Job Search Safety Pulse 2026](https://news.linkedin.com/en-us/2026/LinkedIn-Job-Search-Safety-Pulse).
+Áp dụng kết hợp nội dung/bằng chứng/nguồn và phân biệt chưa xác minh với scam; chỉ tham khảo
+khả năng họ công bố, không suy diễn kiến trúc nội bộ hay nhận mình đạt cùng hiệu quả.
 
-Fixtures kế thừa ngày, tác giả, `synthetic=true`, limitations và `PENDING_OWNER_REVIEW`
-từ metadata cấp dataset. Mỗi case có ID, input type, nhãn kỳ vọng/lý do, expected rule codes
-và source refs. Long cần review nhãn trước khi dùng làm báo cáo đánh giá. Không có PII thật,
-không sao chép tin tuyển dụng nguyên văn và không gán nhãn cho doanh nghiệp có tên thật.
-15 case là smoke/regression, không phải benchmark độc lập hay số liệu độ chính xác.
+Masking regex chưa che mọi tên/địa chỉ/PII. Raw URL chỉ RAM; báo cáo chỉ giữ origin, email
+giữ domain, số điện thoại/tài khoản che số, OTP/password có nhãn được che. DNS kiểm IP công
+khai trước HTTP và allowlist host do server quản lý; chưa pin DNS qua transport để loại mọi
+rủi ro rebinding. Không nhận catalog/host tùy ý từ client. SSL verification bật, không dùng
+proxy từ biến môi trường. Nguồn có thể lỗi, đổi template hoặc chỉ render bằng JavaScript.
 
-Nguồn nghiệp vụ được dẫn trong JSON: cảnh báo Bộ Công an về nhiệm vụ/hoa hồng và giao
-credentials, cảnh báo mạo danh của FPT/Vietcombank. Các nguồn chỉ dùng nghiên cứu cơ chế;
-module không dùng chúng làm blacklist hoặc xác minh online. Không tải dataset EMSCAD
-do chưa xác minh quyền dùng bản dữ liệu; không huấn luyện/fine-tune trong đợt này.
-
-| Nền tảng tham khảo | Công bố chính thức và cách áp dụng |
-| --- | --- |
-| [ScamShield — GovTech](https://www.tech.gov.sg/products-and-services/for-citizens/scam-prevention/scamshield/) và [luồng kiểm tra](https://www.scamshield.gov.sg/check-for-scams/how-to-check-for-scams-on-scamshield-app/) | Dịch vụ đang vận hành, GovTech công bố đã chặn hơn 120.000 scam entities từ 2022. Học cách tiếp nhận nội dung và trả cảnh báo dễ hiểu dựa vào phân tích/nguồn đã biết; không sao chép số đo hoặc tính năng reporting/blocking vào module này. |
-| [LinkedIn Job Search Safety Pulse 2026](https://news.linkedin.com/en-us/2026/LinkedIn-Job-Search-Safety-Pulse) | Công bố verification cho công ty/người đăng và cảnh báo chuyển trao đổi ra ngoài nền tảng. Áp dụng tín hiệu ép đổi kênh ở mức yếu, phân biệt “chưa xác minh” với “lừa đảo”; chưa có dữ liệu để tái tạo verification của LinkedIn. |
-
-Đây là tham khảo hành vi/cách giải quyết đã công bố, không phải xác nhận kiến trúc nội bộ
-của hai nền tảng hay bằng chứng module đã đạt kết quả tương đương.
-
-## Kiểm tra
+## Kiểm tra và phản biện
 
 Từ `backend/`:
 
 ```powershell
-uv run --frozen pytest app/modules/job_scam/tests -q
-uv run --frozen ruff check .
-uv run --frozen ruff format --check .
-uv run --frozen mypy app
+uv run --frozen --extra job-media pytest app/modules/job_scam/tests tests/integration tests/security/test_no_secrets_in_repo.py -q
+uv run --frozen ruff check app/modules/job_scam app/services/context.py
+uv run --frozen ruff format --check app/modules/job_scam app/services/context.py
+uv run --frozen mypy app/modules/job_scam app/services/context.py
 ```
 
-Tests dùng simulator in-memory và helper dành riêng cho dữ liệu giả. Test text có origin OCR
-không thay test ảnh thật; test timeout/budget mô phỏng không nghiệm thu SDK/quota thật.
-L-03 còn PARTIAL tới khi có helper/provider thật và một luồng API/web được kiểm chứng.
+Kết quả/lệnh đã chạy và phần chưa nghiệm thu ở status Long. Mocks kiểm contract/failure,
+không chứng minh AI/OCR chất lượng thật. Không ghi PASS Gemini khi chỉ test SDK bằng mock.
 
-## Câu hỏi phản biện
-
-- **Không có signal thì an toàn?** Không. Khi semantic/extraction chưa đủ, coverage vẫn false;
-  Fusion phải xử lý thiếu dữ liệu theo D-06, không biến danh sách rỗng thành SAFE.
-- **AI có tự đặt hard hoặc thay mức risk?** Không. Schema AI không nhận các field đó;
-  module gán source/model/hard, còn risk cuối thuộc Fusion.
-- **Có xác nhận tin của công ty thật không?** Chưa. Module tìm dấu hiệu trong nội dung;
-  việc xác minh nguồn/công ty/người tuyển cần nguồn và task được thống nhất riêng.
+- **Không cảnh báo có an toàn không?** Thiếu semantic/nguồn thì UNKNOWN/PARTIAL, không SAFE.
+- **Công ty thật thì tin thật?** Không; check chỉ rõ kênh/role nào có bằng chứng, chưa xác thực
+  người gửi, pháp lý hay toàn bộ nội dung. Không tìm được nguồn cũng chưa chứng minh tin giả.
+- **AI làm sai thì sao?** Schema/evidence không hợp lệ bị loại; giữ rule, typed error và coverage
+  false. Budget/retry/cancellation có kiểm thử; model thực tế vẫn cần chạy thử riêng.

@@ -2,18 +2,56 @@
 
 Chỉ **Long/agent của người này** cập nhật file. Task/acceptance ở `plan.md`, phạm vi module tại `backend/app/modules/job_scam/AGENTS.md` (đường dẫn tính từ root).
 
-Đã có lõi Job Scam, schema/context tối thiểu và demo fixture; kiểm thử module đã chạy.
-Đã kiểm ghép Job Scam với masker thật TK-01 và lifecycle file theo case. **Chưa nghiệm thu API/web/OCR/provider/PostgreSQL thật.** Không dùng giả lập thay nghiệm thu tích hợp.
+Đã có Job Scam độc lập: CLI text/ảnh, adapter Gemini/OCR, privacy/entities, đối chiếu nguồn
+và callable tích hợp chuẩn; xem mốc mới nhất ở cuối file. Giữ schema/context chung và phần
+bàn giao Nghĩa tại commit **67df1a2 đã push main**. Bản bàn giao này gồm code độc lập và
+phân công Long–Trung Khang; đã đồng bộ main **bc81960** trước khi xuất bản theo duyệt user.
+**Chưa nghiệm thu API/web/Gemini/OCR/PostgreSQL end-to-end thật.**
+
+**Phạm vi Long vừa nhắc lại:** đợt này chỉ Job Scam độc lập, tương thích contract để ghép sau.
+Không triển khai startup/API/orchestrator/Fusion/persistence chung trong đợt này. Sau khi nhận
+main `8b61beb` và tách nháp tích hợp, kiểm tra lại riêng Job: **157 passed in14.58s**; Ruff
+check/format (21 files), mypy (19 files) và diff check PASS. Test chặn import runtime đồng đội
+vẫn chạy thành công. Không dùng kết quả này để tuyên bố đã nghiệm thu AI thật hoặc toàn hệ thống.
 
 | Task | Trạng thái | Bằng chứng / dependency / người nhận tích hợp |
 | --- | --- | --- |
 | L-01 | PARTIAL | Shared schema/context/budget, deps SDK/DB, session factory async + Alembic root config đã có; chưa FastAPI/health/config đầy đủ |
-| L-02 | TODO | Chưa bắt đầu triển khai |
-| L-03 | PARTIAL | Lõi module và test đã chạy, chờ Long review; chưa có provider/helper thật và case API/web/OCR end-to-end |
-| L-04 | PARTIAL | Binding file lifecycle/masker TK-01 và integration tests đã chạy; chờ N-01/N-02/N-03 source và L-02 để ghép API/persistence |
+| L-02 | TODO | Để đợt tích hợp riêng; user yêu cầu đợt hiện tại chỉ phát triển Job Scam độc lập |
+| L-03 | PARTIAL | Module/CLI và adapter độc lập đã có; test offline đã chạy. Chờ review nhãn/hard rules, key/model và Gemini/OCR thật; API/web chưa ghép |
+| L-04 | PARTIAL | Binding file lifecycle/masker TK-01 đã kiểm. Đã nhận source Nghĩa 8b61beb; ghép hệ thống/persistence để đợt riêng, không chặn Job độc lập |
 | L-05 | TODO | Chưa bắt đầu triển khai |
 
 Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay trạng thái ghi branch/commit, lệnh và kết quả thực tế; không sửa status người khác.
+
+## Long + Trung Khang — phân công mới 12/12/2026
+
+Theo người dùng: Trung Khang dừng Voice, chuyển sang cùng Long làm Job Scam độc lập.
+Quyền ghi từng file tại plan mục 3.4, task TK-J01/TK-J02/TK-J03 tại mục 8. Long giữ AI/rule/
+core/CLI/contract; TK giữ nguồn/verification/privacy/image/fixtures và các test được giao.
+TK bắt đầu bằng đọc code hiện có và test official_sources, sau đó image/privacy; không đợi
+provider/backend người khác. Người nào sửa file người đó chạy test và cập nhật status cá nhân.
+
+Quy ước Git mới: commit trực tiếp main khi có duyệt, không tự tạo branch/worktree; conflict
+đối chiếu hai phía và test lại, giữ thay đổi đồng đội. Đợt này chỉ sửa phân công/tài liệu,
+không sửa source/nhãn/test Voice hoặc status TK, không tự đánh dấu task TK đã bắt đầu/xong.
+Kết quả Job trước đó 157 PASS vẫn là mốc code gần nhất; không chạy lại suite cho thay đổi tài liệu.
+User đã duyệt commit + push main cho code Job và phân công này. Clone TK lấy main sau
+bàn giao, đọc plan3.4/8 và JobREADME; không tiếp tục theo phân công Voice cũ.
+
+## Kiểm tra trước xuất bản đã duyệt — 12/12/2026
+
+- Đã nhận main bc81960 (TK bỏ Voice đợt1), giữ nguyên xóa code/test Voice và các cập nhật
+  helper/security của TK; chỉ sửa AGENTS Voice để chỉ dẫn công việc mới, không khôi phục code cũ.
+- `uv run --frozen ruff check app/modules/job_scam app/services/context.py`: PASS.
+- `uv run --frozen ruff format --check app/modules/job_scam app/services/context.py`: 21files PASS.
+- `uv run --frozen mypy app/modules/job_scam app/services/context.py`: 19files PASS.
+- `uv run --frozen --extra qr --extra job-media pytest app/modules tests app/services/ai_provider/test_provider.py app/database/test_repository.py -q`: **797 passed, 67 subtests passed in12.43s**, exit0.
+- Suite trên gồm secret scanner; diff check và link Markdown tương đối PASS. Ghi chú local,
+  nháp API đã tách và secret không thuộc bản bàn giao. Không chạy/test deploy, Gemini/OCR hoặc
+  PostgreSQL thật; không dùng số test để khẳng định accuracy.
+- Quy ước mới: khi user duyệt đợt thay đổi repo, kiểm tra → commit → push main trong cùng
+  đợt, không hỏi lại riêng push. Xác nhận remote SHA rồi bàn giao; chỉ local khi user yêu cầu.
 
 ## Nghĩa đọc từ đâu và bàn giao lại gì?
 
@@ -25,11 +63,18 @@ Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay
 4. **`backend/pyproject.toml` + `backend/uv.lock`**: chạy `cd backend` rồi `uv sync --frozen`; QR optional dùng thêm `--extra qr`.
 5. **`backend/app/modules/job_scam/README.md`**: module Long và dependency provider/entity cần nối.
 
-**Long cần Nghĩa gửi lại:** commit/PR hoặc source N-01/N-02/N-03; provider hỗ trợ analyze_job và shared budget/safe errors; extract_entities trả ExtractedEntities; concrete repository async nhận session_factory, kèm lệnh migration và bằng chứng test trên lock chung. Hiện chưa có source này trong checkout nền 6fc6b34, chưa xác nhận tích hợp thật.
+**Đã nhận:** N-01/N-02/N-03 tại commit `8b61beb`, main đã fast-forward tới commit này,
+giữ nguyên Job Scam local. Provider dùng shared budget/failure, helper trả ExtractedEntities,
+repository async/session_factory và migration env asyncpg đã có. Status hiện hành của Nghĩa:
+`backend/phish_dect/nghia/status.md`. PostgreSQL thật chưa kiểm chứng. Job Scam tiếp tục dùng
+adapter riêng để phát triển độc lập; không cần chờ hay bắt buộc gọi source này.
 
 Kiểm tra ngay trước commit bàn giao ngày 12/12/2026: `uv run --frozen --extra qr pytest app/modules/job_scam/tests tests/integration tests/security/test_no_secrets_in_repo.py -q` → **99 passed in 7.19s**. Gate toàn repo còn các lỗi typing/style đã ghi dưới; đây là bàn giao PARTIAL, chưa release.
 
 ## Bàn giao theo task
+
+Các mục có ngày/commit dưới đây giữ lịch sử triển khai; mục **Job Scam độc lập** cuối file
+là trạng thái mới nhất, thay các dependency chờ provider/helper trong mốc cũ cho riêng Job.
 
 ### L-03 và phần dependency L-01 — 12/12/2026
 
@@ -110,3 +155,72 @@ Gate hiện tại: `ruff check .` **FAIL: 83 lỗi** (80 E501 và mỗi mã B905
 **Còn thiếu:** commit/nhánh source Nghĩa xuất hiện trên remote hoặc bàn giao file để nối thật; implementation repository/migration N-03 và Docker daemon/PostgreSQL test DB trống/save/rollback/FK; HTTP/orchestrator/Fusion L-02; provider error/budget/capability thật; OCR/STT/QR pipeline và API/web. Không mở media hoặc claim Foundation/Integration DONE ở thời điểm này.
 
 **Phản biện:** (1) Có session factory là đã lưu DB? Chưa, test không connect; N-03 còn transaction/migration thật. (2) Vì sao không mỗi module 3 AI calls? Một case dùng chung counter kể cả retry/OCR/STT. (3) Vì sao audio bình thường khi hết quota là UNKNOWN? Thiếu bước semantic cần thiết thì coverage=false, không đủ cơ sở SAFE.
+
+### L-03 — sửa lỗi ngữ cảnh, 12/12/2026
+
+- Nền commit Long: 67df1a2; đợt sửa mới chỉ thuộc Job Scam, chưa commit/push. Remote heads/PR refs vừa kiểm vẫn main 6fc6b34 và các PR TK, chưa có provider/entity/repository Nghĩa mô tả.
+- File: rules.py xử lý quan hệ nạp tiền → nhiệm vụ ở hai mệnh đề liền nhau, không nuốt yêu cầu thực vì cụm phòng tránh, phân biệt phí giấy tờ tự trả với trả nhà tuyển dụng; detector.py giữ hard=false và confidence=medium cho quan hệ phải suy ra qua câu; semantic.py bổ sung hướng dẫn cho cùng ngữ cảnh; tests/test_job_scam.py thêm 17 regression; README module cập nhật hành vi.
+- Giữ nguyên ModuleResult/API/provider interface; evidence là đoạn có thật trong input. Không nối đoạn cách xa/đoạn khác, không exempt phí chuyển cho HR/nhà tuyển dụng chỉ vì có chữ công chứng. Không xác nhận cơ quan công chứng thật.
+- Trước sửa: 5 regression fail (3 mẫu cảnh báo bị bỏ sót, 2 mẫu phí giấy tờ báo nhầm). Sau sửa: `uv run --frozen pytest app/modules/job_scam/tests -q` → **83 passed in 4.23s**; `ruff check app/modules/job_scam` → pass; format → 8 files already formatted; mypy rules.py/semantic.py/detector.py → Success, 3 source files. Lệnh dùng `uv run --frozen` từ backend/.
+- AI: có prompt/schema/call analyze_job/output validation/failure tests. Chưa import/chạy adapter N-01 thật vì source chưa có ở checkout; không dùng kết quả FakeProvider để nói đã nghiệm thu Gemini. Rule-only vẫn incomplete.
+- Còn chờ: Nghĩa cung cấp N-01 provider + N-02 entity helper/Phishing + N-03 repository/migration; NK cung cấp OCR/frontend để nghiệm thu ảnh/UI. L-02 API/orchestration/Fusion là việc Long chưa làm, có thể triển khai với contract/mock mà không đợi DB; không ghi là blocker của Nghĩa. Xác minh doanh nghiệp/tin chính thức chưa triển khai, cần chốt nguồn/contract riêng, không tự có sau khi ghép provider.
+
+### L-03 — Job Scam độc lập theo yêu cầu Long, 12/12/2026
+
+**Nền:** `main/67df1a2` đã push bàn giao Nghĩa; code đợt mới ở working tree, chưa commit/push.
+**Trạng thái PARTIAL:** pipeline/module đã triển khai và kiểm thử offline; Gemini/OCR thật,
+nhãn/hard-rule review và API/web vẫn chưa nghiệm thu. User cho phép adapter Job độc lập;
+không chờ provider/helper của thành viên khác để viết hoặc test module. Không sửa source/status
+Nghĩa/TK/NK, không tạo HTTP server/database/frontend thứ hai.
+
+1. **Giá trị:** nhận tin text hoặc ảnh, phân tích dấu hiệu tuyển dụng, trích facts, đối chiếu
+   kênh doanh nghiệp và tin chính thức, trả bằng chứng/nguồn/ngày cùng giới hạn. Công ty thật
+   chưa chứng minh tin thật; không tìm thấy nguồn chưa chứng minh lừa đảo.
+2. **File:** `job_scam/ai.py` (Gemini), `local.py` (privacy/entity/facts), `image.py` (ảnh),
+   `sources.py`/`verification.py`/`references.json` (nguồn), `domain.py`/`service.py` (pipeline/report),
+   `__main__.py` (CLI), bốn file tests mới; rules/detector/semantic thêm regression/facts.
+   `context.py` chỉ tách runtime import TK bằng TYPE_CHECKING, giữ field/interface; dependency
+   trực tiếp httpx và extra job-media trong pyproject/lock. README/AGENTS module, README root,
+   `.env.example`, API/architecture/decisions D-10 cập nhật phạm vi/giới hạn thực tế.
+3. **Luồng/lỗi:** kiểm ảnh/OCR nếu cần → rule + mask + semantic → strict schema/evidence và
+   facts literal → catalog/nguồn chính thức → JobReport local hoặc ModuleResult chung.
+   Budget/deadline cùng case; retry có đếm, không tools. Lỗi AI/nguồn giữ evidence đã có,
+   coverage=false; hỏng privacy không trả facts gốc. Noisy OCR một phần giữ cảnh báo, ảnh
+   không chữ không nhận text mẫu. Gemini thiếu config/quyền là safe error, không fake fallback.
+4. **Thiết kế/trade-off:** tự chủ adapter trong module, vẫn inject provider/helper chung và
+   đăng ký `JobScamModule(...).analyze` chuẩn. Core `analyze` cũ giữ content-only. JobReport
+   không phải AnalysisResponse, verdict chỉ Job/score null; global fusion/API vẫn L-02.
+   Catalog hiện **FPT/Vietcombank**, TTL30 ngày; mới đối chiếu kênh/role, chưa pháp lý hoặc
+   danh tính. Trang động/không JSON-LD trả UNKNOWN. Cách làm nhẹ nhưng coverage nguồn hẹp.
+5. **Bằng chứng kiểm tra từ backend/:**
+
+   | Lệnh/kiểm tra | Kết quả thực tế |
+   | --- | --- |
+   | `uv lock` + `uv sync --frozen --extra qr --extra job-media` | exit0; checked47 packages, không đổi phiên bản dependency khác |
+   | `uv run --frozen ruff check app/modules/job_scam app/services/context.py` | All checks passed |
+   | `uv run --frozen ruff format --check app/modules/job_scam app/services/context.py` | 21 files already formatted tại kiểm tra cuối |
+   | `uv run --frozen mypy app/modules/job_scam app/services/context.py` | Success19 files, gồm tests module |
+   | `uv run --frozen --extra qr --extra job-media pytest app/modules/job_scam/tests tests/integration tests/security/test_no_secrets_in_repo.py -q` | **190 passed in18.60s** cuối đợt (157 Job +27 integration +6 secret scanner) |
+   | `uv run --frozen --extra qr --extra job-media pytest -q` | **944 passed in35.85s** ở checkpoint trước các regression cuối; chưa chạy full lại sau đó, final related190 ở hàng trên |
+   | CLI arbitrary text/stdin, thiếu Gemini config, import chặn helpers/provider/database/detectors đồng đội | Chạy subprocess thật; tiếng Việt UTF-8 Windows, typed error, module vẫn độc lập |
+   | Gemini SDK config/client lifecycle/structured output/retry/budget/cancel, OCR và official-source responses | Test bằng mock/in-memory; không phải inference/quality thật |
+   | Đọc nguồn công khai qua OfficialSourceClient | Vietcombank: 1request, đọc76707chars/45links/0JobPosting; FPT: 1request SOURCE_UNAVAILABLE. Không xác nhận job match |
+
+6. **Giới hạn/bàn giao:** env máy chưa cấu hình Gemini key/model hoặc Brave key (chỉ kiểm
+   presence, không đọc/in secret); cần operator cấu hình env để thử AI/OCR thật bằng dữ liệu
+   được phép. Không yêu cầu gửi key trong chat. Chưa tra cứu mã số thuế/đăng ký pháp lý,
+   chưa benchmark độc lập, 15 fixtures còn PENDING_OWNER_REVIEW/hard mặc định tắt. Privacy
+   regex không che mọi PII; ảnh chưa che nội dung nhìn thấy và cần opt-in. Source allowlist
+   không nhận từ client, DNS có check public nhưng chưa pin transport chống mọi rebinding.
+   API/web/registry/global fusion/persistence chưa triển khai end-to-end. Gate lint/type toàn
+   repo còn các lỗi TK đã ghi ở mốc trước; không sửa/ignore phần họ để báo xanh.
+7. **Kiến thức/phản biện:**
+   - Không thấy signal có SAFE? Chỉ khi đủ các bước bắt buộc và bằng chứng; thiếu thì UNKNOWN.
+   - Company/role khớp có xác thực người gửi? Không; phải đọc scope nguồn, chưa identity/legal.
+   - AI có tự hard/risk hay vượt budget? Schema cấm; evidence phải khớp, caller giữ policy,
+     mọi attempt/OCR/retry dùng cùng counter tối đa3. Mock test chưa chứng minh model đúng.
+
+**Chạy cùng Long:** xem README Job Scam; bắt đầu `uv run --frozen python -m
+app.modules.job_scam --text "Ứng viên phải đóng phí để nhận việc."`. CLI mặc định rules/offline;
+Gemini cần `--provider gemini --allow-external-ai`, nguồn live cần `--verify-live`.
+- Phản biện: 83 tests không là accuracy thực tế; ngoại lệ phí giấy tờ không xác thực cơ quan; nhãn/hard rules vẫn chờ owner review. Không mở thêm module/SDK/server ngoài phạm vi đợt sửa.

@@ -94,12 +94,15 @@ async def analyze(input_data: PreparedInput, context: AnalysisContext) -> Module
                         definition.hard_eligible
                         and finding.code in context.reviewed_hard_rules
                         and not finding.quoted_for_review
+                        and not finding.requires_review
                     ),
                     message_vi=definition.message_vi,
                     # Mask the full excerpt BEFORE truncation, to avoid partial identifiers.
                     evidence=_masked(finding.evidence, context).strip()[:320],
                     source="rule",
-                    confidence="medium" if finding.quoted_for_review else "high",
+                    confidence=(
+                        "medium" if finding.quoted_for_review or finding.requires_review else "high"
+                    ),
                 )
             )
     except Exception:
@@ -146,6 +149,10 @@ async def analyze(input_data: PreparedInput, context: AnalysisContext) -> Module
             if isinstance(payload, BaseModel):
                 payload = payload.model_dump()
             parsed = JobSemanticAnalysis.model_validate(payload)
+            if parsed.facts is not None:
+                for value in (parsed.facts.company_name, parsed.facts.job_title):
+                    if value is not None and value not in masked_text:
+                        raise AnalysisFailure("INVALID_PROVIDER_OUTPUT")
             # Validate ALL evidence before accepting any model signals.
             for item in parsed.signals:
                 if item.evidence not in masked_text or is_advisory(item.evidence):

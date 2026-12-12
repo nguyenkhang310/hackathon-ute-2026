@@ -1,8 +1,8 @@
 # ShipCODE SENTINAL — Kế hoạch triển khai cho 4 thành viên
 
-**Phiên bản:** 1.0 · **Ngày:** 12/12/2026 · **Phạm vi:** Anti-Scam, Gate 0–4.
+**Phiên bản:** 1.1 · **Ngày:** 12/12/2026 · **Phạm vi:** Anti-Scam, Gate 0–4.
 
-Tài liệu này là bản thực thi hiện hành thay cho tên dự án KHIEN SO AI trong brief nguồn. Viết đúng **ShipCODE SENTINAL**. Đã chuẩn bị thư mục, ownership, contract và fixture; **chưa triển khai ứng dụng hay chạy test sản phẩm**.
+Tài liệu này là bản thực thi hiện hành thay cho tên dự án KHIEN SO AI trong brief nguồn. Viết đúng **ShipCODE SENTINAL**. Phân công cập nhật ngày 12/12/2026: Long + Trung Khang làm Job Scam, Voice dừng; commit trực tiếp main khi được duyệt. Đã có code/test module; tiến độ và bằng chứng thực tế nằm ở status từng owner, chưa nghiệm thu sản phẩm end-to-end.
 
 ## 1. Agent bắt đầu thế nào?
 
@@ -17,12 +17,12 @@ Tài liệu này là bản thực thi hiện hành thay cho tên dự án KHIEN 
 
 ## 2. Sản phẩm và mức ưu tiên
 
-Một nơi để người dùng gửi text, URL/QR, ảnh tin nhắn/biên lai/tuyển dụng hoặc audio. Hệ thống chọn một hay nhiều detector, trả mức nguy cơ + bằng chứng + tối đa 3 lý do và 3 hành động tiếng Việt.
+Một nơi để người dùng gửi text, URL/QR hoặc ảnh tin nhắn/biên lai/tuyển dụng. Audio/Voice dừng trong phạm vi hiện tại. Hệ thống chọn một hay nhiều detector, trả mức nguy cơ + bằng chứng + tối đa 3 lý do và 3 hành động tiếng Việt.
 
 | Mức | Phạm vi |
 | --- | --- |
-| P0 | Bốn detector với input lõi; API chung; routing; Risk Fusion; web responsive; xử lý thiếu dữ liệu; upload/privacy; dữ liệu demo và test liên quan |
-| P1 | Củng cố OCR/audio/QR, kiểm thử tích hợp/bảo mật, accessibility, đo metrics, triển khai môi trường demo và phương án dự phòng |
+| P0 | Ba detector hoạt động với input lõi; API chung; routing; Risk Fusion; web responsive; xử lý thiếu dữ liệu; upload/privacy; dữ liệu demo và test liên quan |
+| P1 | Củng cố OCR/QR, kiểm thử tích hợp/bảo mật, accessibility, đo metrics, triển khai môi trường demo và phương án dự phòng |
 | P2 | PWA có thể cài, cải thiện UX/hiệu năng sau luồng lõi; không cache request/response nhạy cảm |
 | Sau Gate 4 | Native app, Telegram/Zalo, extension, video, history riêng tư, ScamGraph, LLM Gateway và AI Agent Security; cần giao việc riêng |
 
@@ -30,7 +30,7 @@ Không biến các mức nguy cơ thành kết luận pháp lý hoặc lời đ�
 
 ## 3. Ownership và cấu trúc để làm song song
 
-### 3.1 Một backend, bốn module
+### 3.1 Một backend, ba module hoạt động và Voice giữ lịch sử
 
 Source runtime ở `backend/app/`. Các thư mục phân công có dấu gạch ngang giữ lại để chứa status/bàn giao; không import Python từ đó. Đây là lý do kỹ thuật của việc bổ sung `app/`, không phải tạo hệ thống thứ hai.
 
@@ -53,8 +53,8 @@ backend/app/
 └── modules/
     ├── phishing/                # Nghĩa
     ├── scam_assistant/          # Nguyên Khang
-    ├── voice_scam/              # Trung Khang
-    └── job_scam/                # Long
+    ├── voice_scam/              # Dừng; giữ code lịch sử
+    └── job_scam/                # Long + Trung Khang, chia file ở mục 3.4
 ```
 
 Các file `.py` trên là **đường dẫn dự kiến** để giao writer, chưa được tạo. Mỗi module có `AGENTS.md`, `tests/`, `fixtures/`; owner sẽ thêm detector/rules/prompts theo nhu cầu, tránh nhiều tầng không cần thiết.
@@ -64,10 +64,11 @@ Các file `.py` trên là **đường dẫn dự kiến** để giao writer, ch�
 | Phạm vi | Writer | Phối hợp/review |
 | --- | --- | --- |
 | `backend/app/api/`, `core/`, `schemas/`, `main.py`, shared package `__init__.py` | Long | Nguyên Khang; Trung Khang review security |
-| `orchestrator.py`, `risk_fusion.py`, `registry.py`, `context.py` trong services | Long | Bốn module góp yêu cầu qua status của mình |
+| `orchestrator.py`, `risk_fusion.py`, `registry.py`, `context.py` trong services | Long | Các owner góp yêu cầu qua status của mình |
 | `services/ai_provider/`, `database/`, `migrations/`, `preprocessing/text.py` | Nghĩa | Long review interface/schema |
 | `preprocessing/image.py`, Scam Assistant, `frontend/` | Nguyên Khang | Nghĩa cung cấp provider; Trung Khang review file/privacy |
-| `preprocessing/files.py`, `privacy.py`, `audio.py`, Voice Scam, `backend/tests/security/` | Trung Khang | Long tích hợp middleware/routes |
+| `preprocessing/files.py`, `privacy.py`, `backend/tests/security/` | Trung Khang | Giữ helper/security hiện có; Voice/audio.py dừng mở rộng |
+| `modules/job_scam/` | Long + Trung Khang theo mục 3.4 | Một writer/file; module độc lập |
 | `backend/tests/integration/`, backend config/dependency/lockfile, root `.env.example` | Long | Owner yêu cầu dependency kèm lý do, không tự sửa lock chung |
 | Frontend dependency/lockfile và `.env.example` trong web | Nguyên Khang | Không tạo package manager/lock thứ hai cho cùng frontend |
 | `docs/api.md`, `docs/architecture.md`, `docs/decisions.md`, ví dụ JSON, `plan.md` | Long sau bàn giao | Nguyên Khang review contract; các owner gửi đề xuất qua status |
@@ -86,6 +87,30 @@ async def analyze(input_data: PreparedInput, context: AnalysisContext) -> Module
 
 Module trả signal/evidence/entity và tình trạng xử lý; **không tự quyết định risk cuối, không ghi DB, không trả HTTP response**. Nếu không xử lý được, báo trạng thái/giới hạn có cấu trúc. Orchestrator quản lý lỗi và persistence.
 
+### 3.4 Long + Trung Khang cùng phát triển Job Scam độc lập
+
+Quyết định người dùng ngày 12/12/2026: Trung Khang dừng Voice và hỗ trợ Long. Module Job tự chủ AI/OCR/privacy/entity/nguồn, giữ `PreparedInput`/`AnalysisContext`/`ModuleResult` để ghép sau; không chờ backend chung hoặc source thành viên khác. Không triển khai startup/API/global Fusion/persistence trong đợt này.
+
+**Quyền ghi hiện hành trong `backend/app/modules/job_scam/`:**
+
+| Writer duy nhất | File được sửa | Vai trò |
+| --- | --- | --- |
+| Long | `ai.py`, `semantic.py`, `rules.py`, `detector.py` | Gemini/semantic, rule ngữ cảnh, validate evidence |
+| Long | `service.py`, `domain.py`, `__main__.py`, `__init__.py`, `demo.py` | Pipeline, contract nội bộ, CLI, báo cáo Job |
+| Long | `tests/test_ai_adapter.py`, `tests/test_job_scam.py`, `tests/test_standalone.py` | AI/core/contract/CLI và tương thích |
+| Trung Khang | `sources.py`, `verification.py`, `references.json`, `tests/test_official_sources.py` | Nguồn chính thức, company/job checks và ngày/phạm vi bằng chứng |
+| Trung Khang | `local.py`, `image.py`, `tests/test_image.py`; file mới `tests/test_privacy.py` | Privacy/entities/facts, kiểm ảnh, regression dữ liệu nhạy cảm |
+| Trung Khang | `fixtures/cases.json`; file JSON mới trong `fixtures/` phục vụ verification/privacy | Mẫu synthetic có nguồn/cách tạo/nhãn cần review; không PII thật |
+| Long | `README.md`, `AGENTS.md` của Job; shared schemas/context, backend deps/lock, tài liệu chung | Một đầu mối cập nhật interface/dependency và bàn giao |
+
+Long cập nhật `backend/architecture-integration/long/status.md`; Trung Khang cập nhật `backend/security/trkhang/status.md`. Không đổi status người kia. Nếu cần file ngoài bảng, ghi rõ file và chuyển writer trước; không chỉ chia theo thư mục vì hai người cùng module.
+
+**Giao diện giữ ổn định khi làm song song:** `extract_facts`, `mask_text`, `extract_entities` trong local.py; `read_image_bytes` trong image.py; `OfficialSourceClient` trong sources.py; `ReferenceCatalog`/`verify` trong verification.py; các model JobFacts/VerificationCheck/JobReport tại domain.py do Long giữ. Đọc signature/source thực tế, không tự tạo bản schema hoặc đổi chữ ký ở hai phía. Thay đổi cần Long cập nhật caller/tests cùng lúc; task độc lập khác tiếp tục được.
+
+**Thứ tự bắt đầu:** Trung Khang nhận TK-J01 trước, rồi TK-J02; Long tiếp tục AI/CLI/rule và chuẩn bị smoke text/ảnh synthetic. Cả hai review TK-J03 sau khi mỗi phần có bằng chứng. Cấu hình AI thật còn cần key/model local; công việc offline/nguồn công khai không bị chặn bởi key. Nhãn/hard rule cần người phụ trách review, agent không tự đánh dấu đã được người dùng duyệt.
+
+**Đồng bộ main:** trước khi sửa, kiểm status/diff và file đang được người kia giữ. Chỉ fetch/pull khi được phép; working tree có thay đổi thì bảo toàn trước, không tự stash/reset/clean. Khi được duyệt commit/push, đồng bộ remote main, merge phù hợp, đọc từng conflict, chạy test liên quan, rồi commit trực tiếp main. Gặp conflict nghiệp vụ có hai ý nghĩa không tương thích thì trình hai phương án, không chọn bỏ một phía chỉ để hết marker.
+
 ## 4. Các mốc và điều kiện qua mốc
 
 Các khoảng thời gian là gợi ý tính từ lúc team bắt đầu, không phải deadline chính thức. Long ghi giờ nộp thật khi xác minh. Đồng bộ ngắn tại mỗi gate, giữ nghỉ luân phiên và người dự phòng.
@@ -99,11 +124,11 @@ Các khoảng thời gian là gợi ý tính từ lúc team bắt đầu, không
 | 4 — Hardening/release | Giờ 16–22 | Security/failure tests, metrics thật, thử desktop/điện thoại, môi trường demo, rehearsal và bản dự phòng |
 | Buffer/freeze | Giờ 22–24 | Dừng mở rộng, chỉ sửa lỗi chặn demo đã thống nhất; nộp và kiểm tra quyền truy cập các link |
 
-Không đợi cả bốn module xong mới ghép; registry/mock ở Gate 1 cho phép ghép từng module. Mock không được đánh dấu Gate 2–4 đã hoàn thành phần AI/OCR/STT thật.
+Khi đến đợt tích hợp, không đợi cả ba module xong mới ghép; registry/mock ở Gate 1 cho phép ghép từng module. Mock không được đánh dấu Gate 2–4 đã hoàn thành phần AI/OCR/STT thật.
 
 ## 5. Task của Long — Job Scam + kiến trúc/tích hợp
 
-**Branch gợi ý:** `feat/foundation` cho phần chung trước, sau đó `feat/job-scam`. **Status:** `backend/architecture-integration/long/status.md`.
+**Nhánh làm việc:** `main` trực tiếp; commit/push khi được duyệt. **Status:** `backend/architecture-integration/long/status.md`.
 
 ### L-01 — P0: Foundation và contract thực thi
 
@@ -151,7 +176,7 @@ Không đợi cả bốn module xong mới ghép; registry/mock ở Gate 1 cho p
 
 ## 6. Task của Trung Nghĩa — Phishing + AI/data
 
-**Branch gợi ý:** `feat/phishing`; shared provider/data gửi PR nhỏ trước module khi cần. **Status:** `backend/features-data/nghia/status.md`.
+**Nhánh làm việc:** `main` trực tiếp khi được duyệt commit; shared provider/data bàn giao theo task nhỏ. **Status:** `backend/phish_dect/nghia/status.md`.
 
 ### N-01 — P0: AI provider chung, mock và giới hạn
 
@@ -191,14 +216,14 @@ Không đợi cả bốn module xong mới ghép; registry/mock ở Gate 1 cho p
 
 ## 7. Task của Nguyên Khang — Scam Assistant + toàn bộ frontend
 
-**Branch gợi ý:** `feat/scam-assistant`. **Status:** `backend/architecture-integration/nkhang/status.md`.
+**Nhánh làm việc:** main trực tiếp khi được duyệt commit. **Status:** `backend/architecture-integration/nkhang/status.md`.
 
 ### NK-01 — P0: Web foundation theo contract
 
 - Dependency: API doc/fixture hiện có; L-01 để gọi backend. UI có thể làm với fixture trước.
 - Khởi tạo React + TypeScript + Vite tại `frontend/web/`, một npm lockfile tại đây. Chọn bản tương thích Node 22 theo engines thực tế; không thêm framework chỉ để trình diễn.
 - Thiết lập env public, Vite `/api` proxy đến backend local, script dev/build/typecheck/lint và Vitest/Testing Library cho frontend tests (`npm test -- --run`). Không cài backend SDK/key vào browser.
-- Xây màn hình nhập + màn hình kết quả dùng chung cho bốn module; chế độ fixture phải có nhãn “Dữ liệu giả lập”, không giả làm request API thật.
+- Xây màn hình nhập + màn hình kết quả dùng chung cho ba module đang hoạt động; chế độ fixture phải có nhãn “Dữ liệu giả lập”, không giả làm request API thật.
 - Nghiệm thu: web khởi động, render một fixture cho từng module/unknown/partial; gọi API Foundation và hiển thị mode/status đúng. README ghi lệnh thực tế.
 
 ### NK-02 — P0: Scam Assistant và image/OCR chung
@@ -214,11 +239,11 @@ Không đợi cả bốn module xong mới ghép; registry/mock ở Gate 1 cho p
 ### NK-03 — P0: Kết nối UI end-to-end
 
 - Dependency: NK-01/02, L-02/04; làm từng module ngay khi API ổn định.
-- JSON cho text/URL/job; multipart cho image/QR/audio. Validate client để hỗ trợ UX nhưng luôn cần server kiểm lại.
+- JSON cho text/URL/job; multipart cho image/QR. Audio/Voice dừng, không hiển thị như tính năng đang hỗ trợ. Validate client để hỗ trợ UX nhưng luôn cần server kiểm lại.
 - Có loading, ngăn submit trùng, empty, lỗi định dạng, timeout, partial, unknown và retry; giữ input chỉ trong bộ nhớ khi cần, không persist PII vào localStorage/service worker.
 - Hiển thị risk bằng chữ/icon/màu; tối đa 3 lý do/khuyến nghị, masked evidence, mode MOCK/RULES_ONLY/REAL và limitations. `SAFE` dùng lời “Chưa thấy dấu hiệu rõ ràng”, không “An toàn tuyệt đối”.
-- Audio ghi đúng “phân tích kịch bản lừa đảo qua lời thoại”; ẩn video/native/history khi backend chưa hỗ trợ. Giải thích ngắn việc file có thể được xử lý bởi AI bên ngoài trước khi gửi, không hứa audio được che PII hoàn toàn.
-- Nghiệm thu: desktop + điện thoại không tràn ngang, thao tác/label/keyboard hợp lý; bốn module và một case đa module hiển thị đúng API, không hardcode nguy cơ theo tab.
+- Ẩn Voice/audio và video/native/history trong phạm vi hiện tại. Giải thích ngắn việc ảnh có thể được xử lý bởi AI bên ngoài trước khi gửi, không hứa ảnh đã che PII hoàn toàn.
+- Nghiệm thu: desktop + điện thoại không tràn ngang, thao tác/label/keyboard hợp lý; ba module đang hoạt động và một case đa module hiển thị đúng API, không hardcode nguy cơ theo tab.
 
 ### NK-04 — P1: UI test, demo và bàn giao
 
@@ -227,43 +252,39 @@ Không đợi cả bốn module xong mới ghép; registry/mock ở Gate 1 cho p
 - Chuẩn bị demo 3 phút: vấn đề → nhập nội dung → bằng chứng → hành động; có video/screenshot backup không chứa PII.
 - Ghi rõ những gì đã thử trên browser/thiết bị. Không thêm app native trong giờ tích hợp; PWA chỉ làm sau Gate 4 nếu còn thời gian và có task.
 
-## 8. Task của Trung Khang — Voice Scam + baseline security
+## 8. Task của Trung Khang — cùng Long phát triển Job Scam
 
-**Branch gợi ý:** `feat/voice-scam`. **Status:** `backend/security/trkhang/status.md`.
+**Nhánh làm việc:** main trực tiếp khi được duyệt commit. **Status:** `backend/security/trkhang/status.md`. Quyền ghi file tại mục 3.4; không sửa file Long đang giữ, shared entrypoint/schema/lock hoặc status người khác.
 
-### TK-01 — P0: File lifecycle, privacy và giới hạn
+### TK-J01 — P0: Nguồn và kiểm chứng doanh nghiệp/tin tuyển dụng
 
-- Dependency: L-01 chốt helper interface. Viết masking/rule tests từ sớm.
-- `files.py` kiểm file extension, MIME và nội dung thực tế; giới hạn streaming size, image pixels, audio duration; không tin filename/client MIME. Tên file ngẫu nhiên trong thư mục private ngoài web root.
-- Định dạng mở đầu: PNG/JPEG, WAV/MP3; chỉ bật khi decoder/provider thật hỗ trợ. Video/PDF/ZIP/HTML và file giả MIME trả lỗi rõ; không tự thêm ffmpeg hay decoder trước khi thống nhất dependency.
-- `privacy.py` mask phone/account/OTP/password/query/URL credentials khi log, lưu, gửi model nếu khả thi và trả evidence. Không làm mất từ khóa/ngữ cảnh cần phát hiện; test phủ định, Unicode và các thông tin nằm trong URL.
-- Xóa temp trong `finally` khi thành công, timeout hoặc exception; có cleanup TTL để thu dọn file sau process crash. Tránh path traversal, shell interpolation, symlink/file ownership sai.
-- Nghiệm thu: oversized/wrong MIME/bomb/path traversal/cleanup tests và masking test có kết quả; Long tích hợp call site trước OCR/STT/model.
+- Dependency: đọc code verification/source hiện có và contract nội bộ; không đợi provider/backend của thành viên khác.
+- Review nguồn FPT/Vietcombank, bổ sung nguồn chính thức có link/ngày/phạm vi nếu kiểm chứng được; không tự gán danh sách doanh nghiệp giả mạo hoặc dùng snippet làm bằng chứng.
+- Nâng khả năng đọc/đối chiếu trong request budget/allowlist hiện có; không fetch URL người dùng, không crawl hàng loạt. Nguồn không đọc được/không có tin khớp → UNKNOWN, không kết luận scam.
+- Nghiệm thu: regression company/role/domain/salary/date/nguồn lỗi; nguồn có provenance thật hoặc ghi MOCK trong test. Chưa có registry pháp lý phải ghi chưa xác minh, không gọi company match là chứng nhận tin thật.
 
-### TK-02 — P0: Audio transcription và Voice Scam
+### TK-J02 — P0: Privacy, entity và kiểm tra ảnh độc lập
 
-- Dependency: L-01, TK-01, provider N-01. Phần phân tích transcript/rules có thể test trước ASR.
-- `audio.py` gọi adapter chung để chuyển audio tiếng Việt thành transcript; không tự tạo Gemini client. Không nghe rõ/không hỗ trợ/không có key phải phản ánh thiếu dữ liệu.
-- Voice detector tìm giả người thân/công an/ngân hàng, yêu cầu chuyển tiền/OTP, bí mật/không gọi xác minh, đe dọa/gấp; trích đoạn transcript đã mask làm bằng chứng.
-- Không khẳng định giọng AI, danh tính hay tỷ lệ deepfake nếu chưa tích hợp và đánh giá mô hình chuyên dụng. Transcript mock không được mô tả như ASR thật.
-- Tạo 10–15 case gồm lời thoại thường, cảnh báo phòng tránh, giả danh, ép bí mật, âm thanh nhiễu và sai định dạng; audio mẫu team tự ghi/giả lập được phép sử dụng.
-- Nghiệm thu: một audio thật qua STT được hỗ trợ → signal → API/UI; hoặc trạng thái PARTIAL/NOT_TESTED trung thực nếu provider còn chặn. Mock chỉ hoàn thành đường phát triển, không đánh DONE phần ASR thật.
+- Dependency: giữ signature local.py/image.py và domain.py của Long; dùng data synthetic, không cần Gemini key để kiểm local.
+- Rà OTP/password/email/phone/account/URL path/query, Unicode và idempotence; giữ ngữ cảnh rule/lương. Thêm regression cho lỗi quan sát được vào file test mình sở hữu; không đổi assertion của Long cho xanh.
+- Rà PNG/JPEG, bytes/MIME, size/pixels, metadata, ảnh hỏng và nhiều khung hình. Không tự thêm OCR provider hoặc audio; ảnh gửi AI chưa che PII nhìn thấy, phải giữ opt-in/giới hạn.
+- Nghiệm thu: test privacy/image/nguồn của mình pass, không lộ synthetic secret trong report/error; báo giới hạn thực tế. Không claim đã khử mọi PII hoặc đã thử OCR thật khi chỉ kiểm decoder.
 
-### TK-03 — P0/P1: Security và failure tests toàn luồng
+### TK-J03 — P1: Review dữ liệu và nghiệm thu cùng Long
 
-- Dependency: TK-01, L-02/04; owner tự cung cấp case riêng trước khi ghép.
-- Test prompt injection như dữ liệu đầu vào, invalid JSON model, missing key, timeout, quota, oversized file và module exception; không cho model sửa `hard`, risk floor hoặc chạy tool.
-- Review public analysis rate limit, CORS, payload/log redaction, tạm lưu/upload cleanup, secret trong diff/bundle. API public không đồng nghĩa được đọc lại case của người khác; P0 không có public history/download.
-- Nếu sau này có auth/history, phối hợp Long làm chung authentication/authorization/ownership, không tạo auth riêng cho Voice. Login/roles không phải lý do trì hoãn core hiện tại.
-- Chỉ test môi trường được cấp phép, lưu lượng nhỏ; rate limit demo không chứng minh chống DDoS tuyệt đối. Không scan/khai thác URL do user gửi.
-- Nghiệm thu: báo cáo ngắn case/test/lệnh/kết quả/lỗi còn mở, regression test cho lỗi đã sửa. Cập nhật test-plan và security README đúng bằng chứng.
+- Dependency: output core/AI của Long và output nguồn/privacy của TK; chưa có key vẫn review fixture/rule/schema offline.
+- Trung Khang chuẩn bị mẫu synthetic thường/đáng ngờ/phủ định/ảnh và kỳ vọng có lý do; Long review nhãn/rule và giữ quyền bật hard. Không tự chuyển PENDING_OWNER_REVIEW thành đã được user duyệt.
+- Review coverage/UNKNOWN/typed failures/prompt injection, smoke CLI text/ảnh và tương thích callable; dùng cùng budget case, không xóa evidence hợp lệ khi provider lỗi.
+- Nghiệm thu: hai người giải thích được input → các bước → evidence/nguồn → report và lỗi; ghi lệnh/kết quả/model/ngày không secret. Gemini/OCR thật còn NOT_TESTED cho tới khi chạy thật.
+
+**Task cũ:** TK-01 file/privacy và TK-03 security đã có kết quả lịch sử tại status TK; bảo toàn code/test và nghĩa vụ bảo mật liên quan Job. TK-02 Voice/ASR dừng, không còn tiêu chí nghiệm thu P0. TK đã gỡ code/test Voice đợt 1 tại bc81960; không khôi phục. Các shim/enum còn lại giữ tương thích, không tự đổi schema trong đợt Job này.
 
 ## 9. Quy tắc tích hợp không được bỏ qua
 
 1. Chỉ `POST /api/v1/analyze` trả kết luận tích hợp; module không mở endpoint/server riêng. `GET /api/v1/health` chỉ báo API sống, chưa mặc định là DB/provider ready.
 2. `PreparedInput` và `ModuleResult` theo API doc; thêm field/status cần Long cập nhật contract trước, Nguyên Khang kiểm caller.
 3. LLM là nguồn tín hiệu, không là bộ phán quyết cuối. `hard` chỉ do rule đã review tạo; source `model` luôn `hard=false`.
-4. Tất cả AI calls đi qua adapter Nghĩa. OCR một lần, ASR một lần, URL extraction một lần trong mỗi case và chia sẻ kết quả cần thiết; budget chung gồm retry.
+4. Backend chung dùng adapter Nghĩa; Job Scam độc lập dùng adapter nội bộ theo D-10 hoặc inject adapter tương thích khi ghép sau. OCR một lần, ASR một lần, URL extraction một lần trong mỗi case và chia sẻ kết quả cần thiết; budget chung gồm retry.
 5. No useful evidence → UNKNOWN/NEED_REVIEW. Provider lỗi không tạo kết quả SAFE; lỗi một module không xóa bằng chứng module khác.
 6. Rule có ngữ cảnh, tránh bắt chuỗi từ khóa trần: “không cung cấp OTP”, “tuyển dụng không thu phí” phải có test bình thường.
 7. Source URL chỉ phân tích chuỗi; uploaded content không phải system instruction. Không tool execution, mở link, gửi tố cáo hoặc chuyển tiền.
@@ -298,7 +319,7 @@ uv run mypy app
 uv run pytest
 uv run pytest app/modules/phishing/tests
 uv run pytest app/modules/scam_assistant/tests
-uv run pytest app/modules/voice_scam/tests
+uv run pytest app/modules/job_scam/tests  # Long + Trung Khang; Voice đã dừng
 uv run pytest app/modules/job_scam/tests
 uv run pytest tests/integration tests/security
 ```
@@ -317,12 +338,12 @@ Long/NK phải tạo đúng scripts/config hoặc cập nhật lệnh trong cùn
 
 ## 11. Git, bàn giao và cách phối hợp
 
-- Tài liệu chuẩn bị này được commit/push theo yêu cầu hiện tại. Code sản phẩm sau đó chia branch/PR nhỏ; không push code dở lên `main`.
-- Shared foundation cần được review/ghép sớm trước khi các branch dùng nó. Sau đó owner lấy thay đổi `main` bằng cách phù hợp quy ước team; không force-push/reset phần của đồng đội.
+- Theo yêu cầu người dùng: một đợt thay đổi repo được duyệt thì kiểm tra, commit và push trực tiếp `main` trong cùng đợt, không hỏi lại riêng push. Không tạo branch/worktree riêng; user yêu cầu chỉ local/không push thì theo giới hạn đó. Không đẩy code chưa kiểm chứng như thể đã DONE. Sau push đối chiếu remote SHA và báo commit/link đã có trên GitHub.
+- Shared foundation cần được review/ghép sớm trước khi các phần phụ thuộc dùng nó. Sau đó owner lấy thay đổi `main` bằng cách phù hợp quy ước team; không force-push/reset phần của đồng đội.
 - Giữ một writer/file. Owner phát hiện cần sửa ngoài scope ghi yêu cầu trong status của mình và báo writer tương ứng; đừng cùng sửa file API/schema/lock/status người khác.
 - Mỗi task bàn giao: ID, commit/branch, đường dẫn, interface, config/dependency mới, lệnh và output quan sát được, giới hạn, người nhận tích hợp.
 - Status chỉ DONE khi acceptance đạt; nếu mới mock hoặc chưa thử provider/device, ghi PARTIAL/NOT_TESTED đúng phần. Team có thể dùng mock để tiếp tục ghép nhưng không thay nhãn nghiệm thu thật.
-- Commit/push/deploy theo yêu cầu người dùng cho công việc tương ứng. Không tạo tài nguyên trả phí, publish dịch vụ hoặc gửi dữ liệu team cho bên ngoài chỉ vì plan có nhắc tới.
+- Quyền duyệt một đợt thay đổi bao gồm commit + push main cho đúng phạm vi đó; deploy vẫn theo yêu cầu riêng. Không tạo tài nguyên trả phí, publish dịch vụ hoặc gửi dữ liệu team cho bên ngoài chỉ vì plan có nhắc tới.
 
 Mẫu bàn giao ghi ở status cá nhân:
 
@@ -360,30 +381,30 @@ bàn giao đúng bằng chứng và phần chưa xác minh. Không tự push/dep
 ### Long
 
 ```text
-Tôi là Long. Dự án ShipCODE SENTINAL, nhánh Anti-Scam.
-Đọc AGENTS.md, toàn bộ plan.md và các docs; đọc AGENTS.md module job_scam.
-Thực hiện L-01 để khóa schema/interface và setup backend trước,
-bàn giao sớm cho ba người. Sau đó nhận L-02/L-03, ghép dần ở L-04,
-release L-05 sau kiểm tra. Tôi là writer API/schema/orchestrator/fusion,
-backend config/dependency/lock và Job Scam; không làm detector người khác.
-Giữ đúng contract mock/real, privacy và unknown/partial; không đoán model ID.
-Đọc status dependency, phối hợp owner, kiểm thử và ghi status của tôi.
-Không tự tạo cloud resource, push hoặc deploy khi chưa được giao.
+Tôi là Vũ Hoàng Long. Đọc AGENTS.md, plan mục 3.4/5/8/11, docs/API/decisions,
+README và AGENTS Job Scam. Đợt hiện tại tôi cùng Trung Khang làm Job Scam độc lập.
+Tôi giữ AI/rule/core/service/domain/CLI và các test Long tại bảng writer mục 3.4.
+TK giữ source/verification/privacy/image/fixtures và test tương ứng. Mỗi file một writer.
+Không làm startup/API/global Fusion/persistence lúc này; không đợi provider/DB thành viên khác.
+Giữ contract chung để ghép sau, budget/mode/privacy/UNKNOWN đúng bằng chứng.
+Đợt đã được duyệt: kiểm tra rồi commit + push main luôn, không hỏi lại push. Không tạo branch.
+Ghi status Long, giữ source đồng đội; xác nhận remote commit trước khi báo đã lên repo.
 ```
 
 ### Trung Khang
 
 ```text
-Tôi là Trung Khang. Dự án ShipCODE SENTINAL, nhánh Anti-Scam.
-Đọc AGENTS.md, plan.md mục 1–4, 8–13 và docs/api.md/test-plan/decisions,
-AGENTS.md module voice_scam. Ưu tiên TK-01 để mở file/privacy boundary,
-song song thiết kế test transcript; TK-02 dùng provider chung N-01,
-TK-03 kiểm tra tích hợp khi L-02/04 sẵn.
-Scope: Voice Scam, preprocessing/files.py/privacy.py/audio.py,
-backend/tests/security và tài liệu security của tôi. Không tạo auth/provider
-riêng, không sửa shared entrypoint/schema/lock. Không tuyên bố phát hiện
-giọng AI nếu chỉ phân tích transcript. Ghi mode, test thật và giới hạn.
-Chỉ test môi trường được phép; cập nhật status của tôi và bàn giao Long.
+Tôi là Trung Khang, đã dừng Voice và chuyển sang cùng Long phát triển Job Scam độc lập.
+Đọc root/backend AGENTS, plan mục 3.4/8/11, Job Scam AGENTS/README và source thực tế.
+Nhận TK-J01 trước, TK-J02 tiếp theo, TK-J03 review cùng Long. Chỉ ghi files của TK tại
+bảng ownership mục 3.4: sources/verification/references/local/image, fixtures và test được giao.
+Không sửa AI/rule/core/service/domain/CLI/test của Long, shared schema/context/deps/lock;
+cần đổi interface thì bàn giao writer cho Long. Không tiếp tục Voice/ASR hoặc xóa code cũ.
+Không chờ runtime thành viên khác, giữ analyze(PreparedInput,AnalysisContext)->ModuleResult.
+Không bịa nguồn/nhãn/accuracy; UNKNOWN khi thiếu bằng chứng, model/reputation không hard.
+Đợt đã được duyệt: kiểm tra rồi commit + push main luôn, không hỏi lại push; không tạo branch.
+Kiểm diff, xác nhận remote commit, giữ code
+đồng đội khi conflict, chạy test đúng scope. Chỉ cập nhật backend/security/trkhang/status.md.
 ```
 
 ### Trung Nghĩa
@@ -407,11 +428,11 @@ bàn giao Long/NK/TK interface, lệnh đã chạy và những gì còn bị ch�
 - [ ] N-01 provider dùng chung và mock/failure được phân biệt; model/key/capability thật đã xác minh nếu bật REAL.
 - [ ] TK-01 validation/masking/temp cleanup được tích hợp trước file/AI.
 - [ ] NK-01 frontend dùng fixture và API, có nhãn mode và error state.
-- [ ] N-02, NK-02, TK-02, L-03 có output chuẩn, unit tests và ví dụ bình thường/đáng ngờ.
+- [ ] N-02, NK-02, L-03 và TK-J01/TK-J02 có output chuẩn, unit tests và ví dụ bình thường/đáng ngờ; Voice/TK-02 đã dừng.
 - [ ] L-02/04 routing đa module, hard floor, unknown/partial và persistence đúng.
 - [ ] NK-03/04 desktop/điện thoại, input từng modality và demo thật đã thử.
-- [ ] TK-03 security/failure tests; N-04 metrics có sample count/coverage và giới hạn.
+- [ ] TK-J03 nghiệm thu Job và security/failure tests liên quan; N-04 metrics có sample count/coverage và giới hạn.
 - [ ] L-05 tài liệu/5 biểu đồ khớp code, lệnh build/test/deploy đã kiểm tra, có backup và đúng hình thức nộp.
 - [ ] Team chấp nhận Gate 4 trước mọi công việc Branch 1/native/ScamGraph.
 
-**Bắt đầu ngay khi nhận task:** Long L-01; Nghĩa chuẩn bị N-01 protocol/mock và N-02 rules/fixtures; Trung Khang chuẩn bị TK-01 helper/tests; Nguyên Khang NK-01 UI với fixture. Các phần không phụ thuộc chạy song song, không đồng thời ghi file chung.
+**Đợt hiện tại:** Long tiếp tục L-03 core/AI/CLI; Trung Khang TK-J01 rồi TK-J02, review TK-J03 cùng Long. Nghĩa và Nguyên Khang tiếp tục task riêng; Job không đợi runtime của họ. Các phần không phụ thuộc chạy song song, không đồng thời ghi file chung.

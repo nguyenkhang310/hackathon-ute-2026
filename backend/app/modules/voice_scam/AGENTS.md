@@ -1,5 +1,7 @@
 # ShipCODE SENTINAL — Voice Scam
 
+**Dừng phát triển trong phạm vi hiện tại — 12/12/2026.** Người dùng chuyển Trung Khang sang cùng Long làm Job Scam độc lập. Đọc plan mục 3.4/8 và AGENTS job_scam để nhận việc mới. TK đã gỡ code/test Voice đợt 1 ở bc81960; không khôi phục. Hướng dẫn dưới đây là lịch sử; giữ shim/enum còn cần tương thích, chỉ mở lại Voice/ASR khi được giao riêng.
+
 **Owner: Trung Khang. Task TK-02; helper/security TK-01/03.** Kế thừa root và `backend/AGENTS.md`.
 
 ## Đọc và phạm vi

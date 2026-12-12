@@ -109,6 +109,81 @@ def test_negation_does_not_hide_later_payment_requirement() -> None:
     assert {signal.code for signal in result.signals} == {"JOB_UPFRONT_FEE"}
 
 
+@pytest.mark.parametrize(
+    "text,code",
+    [
+        (
+            "Tuyển cộng tác viên. Bạn cần nạp tiền. Sau đó mới nhận nhiệm vụ.",
+            "JOB_TASK_TOPUP",
+        ),
+        (
+            "Tuyển cộng tác viên. Bạn phải nạp tiền, sau đó bạn mới được nhận nhiệm vụ.",
+            "JOB_TASK_TOPUP",
+        ),
+        (
+            "Để phòng tránh lừa đảo ứng viên phải đóng phí để nhận việc.",
+            "JOB_UPFRONT_FEE",
+        ),
+    ],
+)
+def test_payment_context_regressions_produce_evidence(text: str, code: str) -> None:
+    results = run(text).signals
+    assert code in {s.code for s in results}
+    assert all(s.evidence in text for s in results)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ứng viên tự thanh toán phí công chứng hồ sơ tại cơ quan nhà nước.",
+        "Ứng viên tự thanh toán phí công chứng hồ sơ ngay tại cơ quan nhà nước.",
+        "Để phòng tránh lừa đảo ứng viên không phải đóng phí để nhận việc.",
+        "Để phòng tránh lừa đảo hãy gọi tổng đài trước khi đóng phí nhận việc.",
+        "Cảnh báo: ứng viên phải đóng phí nhận việc là dấu hiệu lừa đảo.",
+        "Tuyển cộng tác viên. Bạn không cần nạp tiền. Sau đó mới nhận nhiệm vụ.",
+        "Tuyển cộng tác viên. Bạn cần nạp tiền điện thoại để gọi điện. "
+        "Công việc nhận nhiệm vụ mỗi sáng.",
+        "Tuyển cộng tác viên. Bạn cần nạp tiền. Bạn không phải nhận nhiệm vụ.",
+        "Tuyển cộng tác viên. Bạn cần nạp tiền. Một thông báo khác. Sau đó mới nhận nhiệm vụ.",
+        "Tuyển cộng tác viên. Bạn cần nạp tiền.\n\nSau đó mới nhận nhiệm vụ.",
+    ],
+)
+def test_context_fixes_preserve_negative_and_unrelated_cases(text: str) -> None:
+    assert run(text).signals == []
+
+
+def test_official_paperwork_mention_does_not_exempt_payment_to_recruiter() -> None:
+    result = run(
+        "Ứng viên tự thanh toán phí công chứng hồ sơ cho nhà tuyển dụng tại cơ quan nhà nước."
+    )
+    assert any(s.code == "JOB_UPFRONT_FEE" for s in result.signals)
+
+
+def test_paperwork_payment_to_hr_is_not_self_paid_cost() -> None:
+    result = run(
+        "Ứng viên tự thanh toán phí công chứng hồ sơ cho phòng nhân sự tại cơ quan nhà nước."
+    )
+    assert any(s.code == "JOB_UPFRONT_FEE" for s in result.signals)
+
+
+def test_adjacent_clause_inference_cannot_become_hard_by_configuration() -> None:
+    result = run(
+        "Tuyển cộng tác viên. Bạn cần nạp tiền. Sau đó mới nhận nhiệm vụ.",
+        context(reviewed_hard_rules=frozenset({"JOB_TASK_TOPUP"})),
+    )
+    signal = next(s for s in result.signals if s.code == "JOB_TASK_TOPUP")
+    assert signal.confidence == "medium"
+    assert not signal.hard
+
+
+def test_paperwork_cost_does_not_hide_a_separate_employment_fee() -> None:
+    result = run(
+        "Ứng viên tự thanh toán phí công chứng hồ sơ tại cơ quan nhà nước. "
+        "Ứng viên phải đóng phí giữ chỗ để nhận việc."
+    )
+    assert any(s.code == "JOB_UPFRONT_FEE" for s in result.signals)
+
+
 def test_requesting_cv_does_not_hide_an_additional_secret_request() -> None:
     result = run("Khi tuyển dụng, ứng viên cần gửi CV và mã OTP cho người tuyển.")
     assert {signal.code for signal in result.signals} == {"JOB_CREDENTIAL_REQUEST"}

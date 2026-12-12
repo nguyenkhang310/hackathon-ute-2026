@@ -44,6 +44,7 @@ class RuleFinding:
     code: str
     evidence: str  # Private RAM only; detector must mask before returning or persisting.
     quoted_for_review: bool = False
+    requires_review: bool = False  # Adjacent clauses need semantic review before hard.
 
 
 def normalize(text: str) -> str:
@@ -88,6 +89,25 @@ _ADVISORY = re.compile(
     r"\b(?:canh bao|canh giac|phong tranh|de phong|dau hieu lua dao|la lua dao|"
     r"khong bao gio|tuyet doi khong)\b"
 )
+_PRETEXT = re.compile(r"^(?:de|nham)\s+(?:phong tranh|de phong)\s+(?:lua dao|mao danh|rui ro)\b")
+_DIRECT_REQUEST = re.compile(
+    r"\b(?:can|phai|yeu cau|bat buoc|vui long|hay)\s+"
+    r"(?:(?:truc tiep|lap tuc|ngay)\s+)?"
+)
+_WARNING_JUDGMENT = re.compile(r"\b(?:la dau hieu lua dao|la lua dao)\b")
+_NEXT_TASK = re.compile(
+    r"^(?:sau do|khi do|nap xong)\s+(?:(?:ban|ung vien)\s+)?moi\s+"
+    r"(?:(?:duoc|co the)\s+)?(?:nhan|mo|kich hoat|lam|thuc hien)\b"
+)
+_SELF_PAID = re.compile(r"\btu\s+(?:thanh toan|chi tra|tra phi)\b")
+_PAPERWORK_FEE = re.compile(r"\bphi\s+(?:cong chung|chung thuc|sao y)\b")
+_PUBLIC_OFFICE = re.compile(
+    r"\btai\s+(?:co quan nha nuoc|uy ban|ubnd|van phong cong chung|phong cong chung)\b"
+)
+_RECRUITER_RECIPIENT = re.compile(
+    r"\b(?:cho|vao|ve)\s+(?:nha tuyen dung|nguoi tuyen|cong ty|chung toi|"
+    r"tai khoan|phong nhan su|nhan su|hr)\b"
+)
 _EMPLOYER_PAYS = re.compile(
     r"\b(?:cong ty|doanh nghiep|nha tuyen dung|chung toi)\s+"
     r"(?:(?:se|truc tiep|chu dong)\s+)?(?:chi tra|thanh toan|hoan tra|hoan lai|dong|nap|tra)\b"
@@ -112,7 +132,28 @@ def clauses(text: str) -> list[str]:
 
 
 def is_advisory(evidence: str) -> bool:
-    return bool(_ADVISORY.search(normalize(evidence)))
+    clause = normalize(evidence)
+    if not _ADVISORY.search(clause):
+        return False
+    if _PRETEXT.search(clause) and not _WARNING_JUDGMENT.search(clause):
+        for demand in _DIRECT_REQUEST.finditer(clause):
+            if any(pattern.match(clause, demand.end()) for pattern in (_PAY, _TOPUP, _SHARE)):
+                if not _NEGATED.search(clause[: demand.start()]):
+                    return False  # A demand disguised as prevention is still a demand.
+    return True
+
+
+def _self_paid_paperwork(clause: str) -> bool:
+    """Do not label a stated personal document cost as payment to the recruiter.
+
+    This is text context, not verification that the office or fee is genuine.
+    """
+    return bool(
+        _SELF_PAID.search(clause)
+        and _PAPERWORK_FEE.search(clause)
+        and _PUBLIC_OFFICE.search(clause)
+        and not _RECRUITER_RECIPIENT.search(clause)
+    )
 
 
 def quoted_for_review(text: str, evidence: str) -> bool:
@@ -152,7 +193,11 @@ def detect_rules(text: str) -> list[RuleFinding]:
     if not _JOB_CONTEXT.search(normalize(text)):
         return []
     findings: dict[str, RuleFinding] = {}
-    for original in clauses(text):
+    parts = clauses(text)
+    cursor = 0
+    for index, original in enumerate(parts):
+        start = text.index(original, cursor)
+        cursor = start + len(original)
         clause = normalize(original)
         if is_advisory(original):
             continue
@@ -160,19 +205,44 @@ def detect_rules(text: str) -> list[RuleFinding]:
         topups = _positive_actions(_TOPUP, clause)
         shares = _positive_actions(_SHARE, clause)
         employer_pays = bool(_EMPLOYER_PAYS.search(clause))
+        paperwork_cost = _self_paid_paperwork(clause)
         fee = bool(_FEE.search(clause))
         money = bool(_MONEY.search(clause))
         task = bool(_TASK.search(clause))
         job_condition = bool(_JOB_CONDITION.search(clause))
         demanded = bool(_DEMAND.search(clause)) or bool(pays and pays[0].start() < 3)
+        linked_evidence: str | None = None
+        if topups and money and demanded and not task and index + 1 < len(parts):
+            following = parts[index + 1]
+            next_start = text.index(following, cursor)
+            separator = text[cursor:next_start]
+            if original.endswith((".", "!", "?")):
+                separator = original[-1] + separator
+            # Only an explicit condition in the immediately adjacent clause;
+            # never link unrelated paragraphs or scan the entire document.
+            if (
+                re.fullmatch(r"[,.!?][ \t]*", separator)
+                and _NEXT_TASK.search(normalize(following))
+                and _TASK.search(normalize(following))
+                and not is_advisory(following)
+                and next_start + len(following) - start <= 320
+            ):
+                task = True
+                linked_evidence = text[start : next_start + len(following)]
         codes: list[str] = []
-        if pays and fee and job_condition and demanded and not employer_pays:
+        if pays and fee and job_condition and demanded and not employer_pays and not paperwork_cost:
             codes.append("JOB_UPFRONT_FEE")
         if topups and money and task and not employer_pays:
             codes.append("JOB_TASK_TOPUP")
         if _requests_secret(shares, clause) and not employer_pays:
             codes.append("JOB_CREDENTIAL_REQUEST")
-        if (pays or topups) and (fee or money) and _URGENCY.search(clause) and not employer_pays:
+        if (
+            (pays or topups)
+            and (fee or money)
+            and _URGENCY.search(clause)
+            and not employer_pays
+            and not paperwork_cost
+        ):
             codes.append("JOB_PAYMENT_URGENCY")
         channel = _CHANNEL.search(clause)
         if channel and not _NEGATED.search(clause[: channel.start()]):
@@ -181,7 +251,14 @@ def detect_rules(text: str) -> list[RuleFinding]:
         if hype and not _NEGATED.search(clause[: hype.start()]):
             codes.append("JOB_INCOME_PROMISE")
         for code in codes:
+            evidence = linked_evidence if code == "JOB_TASK_TOPUP" and linked_evidence else original
             findings.setdefault(
-                code, RuleFinding(code, original, quoted_for_review(text, original))
+                code,
+                RuleFinding(
+                    code,
+                    evidence,
+                    quoted_for_review(text, evidence),
+                    requires_review=evidence != original,
+                ),
             )
     return list(findings.values())

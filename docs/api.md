@@ -4,6 +4,8 @@
 
 Phần đã hiện thực: `backend/app/schemas/analysis.py` (`PreparedInput`, `ExtractedEntities`, `Entities`, `Signal`, `ModuleResult`) và `backend/app/services/context.py` (`AnalysisContext`, provider protocol, safe failure, budget). Context inject `mask_text`, `extract_entities`, `provider`, mode/deadline/budget; có `prepared_entities` dùng lại kết quả preprocessing. `reviewed_hard_rules` là cấu hình server sau review, mặc định rỗng; không nhận từ HTTP. PreparedInput là kiểu nội bộ, **không** dùng thay request schema công khai. SDK/helpers thật và HTTP handler còn phải tích hợp; xem README Job Scam và status Long.
 
+**Cập nhật phạm vi 12/12/2026:** Voice/audio dừng, Trung Khang cùng Long làm Job Scam độc lập theo plan mục 3.4/8. Các enum/type `voice_scam`, `audio`, task `analyze_voice` và mô tả ASR bên dưới giữ cho tương thích/lịch sử; không có cam kết hỗ trợ hiện tại và không phải việc mới của TK. Routing/audio không bật cho tới quyết định mở lại và nghiệm thu riêng. Không đổi field/enum runtime trong đợt phân công này.
+
 ## 1. HTTP và transport
 
 - `GET /api/v1/health`: liveness; không gọi Gemini, không trả secrets hoặc hứa DB đã ready.
@@ -109,7 +111,7 @@ Provider gọi `context.ai_budget.reserve_call()` **trước mỗi network attem
 
 Task chuẩn: `analyze_job`, `analyze_scam`, `analyze_voice`, `explain_evidence`. Job đã dùng `analyze_job` với Pydantic class JobSemanticAnalysis. Không chọn task từ nội dung người dùng. P0 **chưa gọi explain_evidence sau fusion**: giải thích từ signal/template, dành budget cho extraction/detector. N-01 tắt retry trong SDK (`HttpRetryOptions(attempts=1)` ở bản đã khóa); adapter quản lý tối đa một retry có reserve, tránh retry ngầm vượt 3 calls.
 
-**TK-02 cần nối:** model_output.py hiện dùng task `voice_scam_transcript_analysis` và RESPONSE_SCHEMA dạng dict. Khi viết analyze(), TK gọi `analyze_voice`, chuyển wire schema sang Pydantic class `extra='forbid'` trong module mình rồi giữ parse_model_output để kiểm evidence. Nghĩa đăng ký TASK_INSTRUCTIONS_VI với `analyze_voice`; không mở task tùy ý. Đây là bàn giao owner, chưa sửa file TK hoặc chạy provider thật.
+**Bàn giao TK-02 lịch sử, đã dừng theo phạm vi mới:** model_output.py hiện dùng task `voice_scam_transcript_analysis` và RESPONSE_SCHEMA dạng dict. Khi viết analyze(), TK gọi `analyze_voice`, chuyển wire schema sang Pydantic class `extra='forbid'` trong module mình rồi giữ parse_model_output để kiểm evidence. Nghĩa đăng ký TASK_INSTRUCTIONS_VI với `analyze_voice`; không mở task tùy ý. Đây là bàn giao owner, chưa sửa file TK hoặc chạy provider thật.
 
 #### Session và repository N-03 — async đã chốt
 
@@ -174,6 +176,22 @@ Media **chưa bật**: TK/NK/Nghĩa phải xác minh decoder/OCR/STT/provider th
 `ExtractionResult` đã có trong schemas/analysis.py: `text: str|null`, `complete: bool`, `analysis_mode: REAL|RULES_ONLY|MOCK`, `limitations_vi: list[str]`, `error_code: ErrorCode|null`, `has_speech: bool|null` (ASR, OCR/QR để null). Complete cần nonempty text và không lỗi; has_speech=false không được có transcript. Lỗi mới `NO_SPEECH_DETECTED`: thiếu lời nói, không phải xác nhận an toàn. Thiếu/noisy OCR/ASR không được đổi thành chữ bịa đặt.
 
 Typed provider failures: `PROVIDER_UNAVAILABLE`, `PROVIDER_TIMEOUT`, `UNSUPPORTED_MODALITY`, `INVALID_PROVIDER_OUTPUT`, `BUDGET_EXCEEDED`; helper/module có thể dùng `EXTRACTION_FAILED`, `QR_UNREADABLE`, `MODULE_TIMEOUT`, `MODULE_FAILED`; persistence dùng `PERSISTENCE_UNAVAILABLE`. Không chứa key, prompt, URL raw hoặc SDK stack trong public payload. Long định nghĩa type chung; owner triển khai mapping. Thêm code mới phải ghi nghĩa, không trả nguyên message SDK.
+
+### Job Scam độc lập — bổ sung 12/12/2026
+
+Theo yêu cầu Long, `JobScamModule(...).analyze(PreparedInput, AnalysisContext)` là bound method
+cho pipeline content + đối chiếu nguồn; trả **ModuleResult hiện có**, không đổi public API.
+`app.modules.job_scam.analyze` cũ giữ content-only để tương thích. `JobReport`/CLI chỉ là báo
+cáo riêng phạm vi Job, không thay `AnalysisResponse` hoặc Risk Fusion chung. Registry có thể
+inject provider/helper chung; adapter độc lập chỉ thuộc Job, không buộc module khác dùng.
+
+Nguồn thuộc catalog server review, không nhận host/key/catalog tùy ý từ HTTP. Signal mới
+`JOB_CONTACT_DOMAIN_MISMATCH`, `JOB_APPLICATION_DOMAIN_MISMATCH`,
+`JOB_OFFICIAL_SALARY_MISMATCH` có source reputation, hard=false; chúng mô tả khác biệt với
+nguồn, không khẳng định doanh nghiệp lừa đảo. Danh mục hiện chỉ FPT/Vietcombank, chưa tra cứu
+pháp lý hoặc danh tính. Thiếu nguồn/role/semantic/extraction → coverage=false, không SAFE;
+chỉ khớp tên vị trí mà thiếu link bài ứng tuyển tương ứng chưa đủ coverage. Chi tiết nguồn,
+giới hạn network/OCR và lệnh chạy nằm tại README Job Scam. Public HTTP media vẫn chưa bật.
 
 ## 3. ModuleResult và Signal
 
@@ -264,7 +282,7 @@ Các fixture response dùng chung: [docs/examples](examples). Không có sample 
 | job | Job Scam; thêm Phishing nếu có URL |
 | image | OCR một lần → cùng routing text; job hint thêm Job Scam, không bỏ Scam Assistant |
 | qr | Decode local: URL → Phishing; plain text → routing text; unreadable → NEED_REVIEW |
-| audio | ASR một lần → Voice Scam; thêm Phishing nếu transcript có URL, Job Scam nếu có dấu hiệu tuyển dụng |
+| audio | Ngoài phạm vi hiện tại; routing ASR/Voice giữ lịch sử, chưa bật |
 
 Module hint chỉ thêm module phù hợp dữ liệu, không ghi đè kết quả và không gọi lại module đã có. QR không đọc được/audio thiếu transcript không đưa chuỗi rỗng vào rule rồi coi là SAFE. Không dùng LLM làm router duy nhất.
 

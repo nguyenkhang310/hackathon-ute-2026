@@ -4,7 +4,7 @@
 
 ## 1. Ranh giới và luồng dữ liệu
 
-Một FastAPI backend có router, preprocessing, bốn detector, provider adapter và fusion. Các detector độc lập; không gọi nội bộ nhau, không tự kết nối DB hoặc tạo SDK client. Orchestrator chịu trách nhiệm chọn module, context/budget, lỗi từng module, tổng hợp và persistence.
+Một FastAPI backend có router, preprocessing, ba detector hoạt động, provider adapter và fusion. Các detector độc lập; không gọi nội bộ nhau, không tự kết nối DB hoặc tạo SDK client. Orchestrator chịu trách nhiệm chọn module, context/budget, lỗi từng module, tổng hợp và persistence.
 
 HTTP → validate → preprocessing một lần → routing xác định → module(s) → fusion → response validation/masking → transaction lưu metadata tối thiểu → kết quả. Temp cleanup ở mọi nhánh. Lỗi DB không làm giả tuyên bố đã lưu; lỗi một detector không xóa output detector khác.
 
@@ -19,14 +19,14 @@ flowchart LR
   U[Người dùng] --> W[Web responsive]
   subgraph Untrusted[Client và nội dung không tin cậy]
     W
-    F[Text / URL / ảnh / QR / audio]
+    F[Text / URL / ảnh / QR]
   end
   W -->|HTTPS khi deploy| API
   F --> API
   subgraph Backend[Một FastAPI backend - trust boundary server]
     API[Validate HTTP / file / rate limit] --> P[Preprocessing và masking]
     P --> O[Orchestrator / deadline / budget]
-    O --> M[Bốn detector]
+    O --> M[Ba detector hoạt động]
     M --> RF[Risk Fusion xác định]
     RF --> RV[Response validation / masking]
     O --> PR[Provider adapter chung]
@@ -50,16 +50,14 @@ flowchart LR
   A[Người dùng phổ thông] --> U1([Kiểm tra tin nhắn / ảnh])
   A --> U2([Kiểm tra URL / QR])
   A --> U3([Kiểm tra tuyển dụng])
-  A --> U4([Kiểm tra audio nghi giả danh])
   U1 --> R([Xem nguy cơ / bằng chứng / hướng xử lý])
   U2 --> R
   U3 --> R
-  U4 --> R
   R --> L([Nhận biết giới hạn / thiếu dữ liệu])
   T[Thành viên team] --> D([Chạy dữ liệu demo và test có nhãn])
 ```
 
-Không đưa login/history/video/tố cáo tự động vào sơ đồ P0 khi chưa có tính năng.
+Voice/audio dừng theo người dùng 12/12/2026; Job do Long + Trung Khang theo plan mục 3.4. Không đưa login/history/video/tố cáo tự động vào sơ đồ P0 khi chưa có tính năng.
 
 ## 4. Sequence — text tuyển dụng có URL, dự kiến
 
@@ -168,3 +166,30 @@ Một case có 0..n signal, 0..n execution (tối đa một row/module/case nh�
 ## 7. Điểm mở rộng sau Gate 4
 
 Provider abstraction có thể trở thành một phần LLM Gateway sau này; hiện chưa có Gateway dashboard hay AI Agent. Endpoint/client khác dùng cùng orchestration khi được giao. Mọi thay đổi private history/auth/agent tools cần thiết kế trust boundary và quyền riêng, không suy ra đã có từ sơ đồ này.
+
+## 8. Job Scam độc lập — source đã triển khai, API chung chưa ghép
+
+Theo D-10, module Long có CLI riêng để chạy text/ảnh; đây là lệnh local gọi cùng package,
+không có server/database thứ hai. `service.JobScamModule` ghép content detector, facts và
+đối chiếu nguồn, giữ bound method analyze nhận/trả schema chung. Context dùng provider/helper
+inject hoặc adapter local; budget AI vẫn cùng object của case. SourceFactory chỉ nhận danh
+mục host do server review và deadline, có request budget riêng cho đọc nguồn.
+
+```mermaid
+flowchart LR
+  C[CLI local / caller nội bộ] --> J[JobScamModule]
+  J --> D[Content detector: rule + privacy + semantic]
+  D --> A[Gemini adapter hoặc provider inject]
+  J --> V[Company / Job evidence checks]
+  V --> T[Catalog nguồn chính thức]
+  V --> H[HTTPS read-only có allowlist / search tùy chọn]
+  C --> O[Kiểm ảnh / OCR local adapter khi được phép]
+  O --> J
+  J --> R[JobReport local hoặc ModuleResult để ghép]
+```
+
+Danh mục hiện FPT/Vietcombank; chưa legal registry/identity verification. Source URL/date/mode
+được trả trong JobReport; public AnalysisResponse chưa thêm các field này. OCR/semantic Gemini
+thật còn NOT_TESTED; không lấy mock làm bằng chứng. HTTP media/registry/API/persistence toàn
+hệ thống trong các sơ đồ dự kiến ở trên vẫn chưa được nghiệm thu. Chi tiết chạy và giới hạn
+tại README Job Scam; các module khác không phụ thuộc vào adapter local này.

@@ -1,15 +1,19 @@
 """Dependency injection for detectors. No provider client, masking or DB implementation."""
 
+from __future__ import annotations
+
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 from uuid import uuid4
 
 from pydantic import BaseModel
 
 from app.schemas.analysis import AnalysisMode, ErrorCode, ExtractedEntities, ModuleResult
-from app.services.preprocessing.files import ValidatedFile
+
+if TYPE_CHECKING:
+    from app.services.preprocessing.files import ValidatedFile
 
 
 class AnalysisFailure(Exception):
@@ -51,7 +55,7 @@ class StructuredProvider(Protocol):
         task: str,
         content: str,
         response_schema: type[BaseModel],
-        context: "AnalysisContext",
+        context: AnalysisContext,
     ) -> object:
         """Validate capabilities and reserve budget for every network attempt, including retry."""
         ...

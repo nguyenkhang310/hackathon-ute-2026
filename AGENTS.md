@@ -3,7 +3,7 @@
 ## Bối cảnh
 
 Đã nhận đề **AI Defense & Anti-Scam**. Tên sản phẩm chính xác là **ShipCODE SENTINAL**; không tự sửa thành SENTINEL.
-Giai đoạn hiện tại triển khai nhánh **Anti-Scam**, một backend, bốn module, một kết quả tiếng Việt.
+Giai đoạn hiện tại triển khai nhánh **Anti-Scam**, một backend, ba module hoạt động, một kết quả tiếng Việt. Ngày 12/12/2026, người dùng dừng Voice và chuyển Trung Khang cùng Long phát triển Job Scam độc lập; các shim/enum Voice còn lại giữ để tương thích; TK đã gỡ code/test Voice đợt 1 ở bc81960, không khôi phục lại.
 Đọc `README.md`, **`plan.md`**, `docs/brief.md`, `docs/api.md`, `docs/architecture.md`, `docs/decisions.md` và AGENTS.md gần file định sửa trước khi làm.
 `plan.md` là kế hoạch thực thi hiện hành; tài liệu KHIEN_SO_AI cũ là đầu vào tham khảo local, không phải nguồn phân công/branding hiện tại.
 Stack kế hoạch: React + TypeScript + Vite (web responsive/PWA), Python 3.12 + FastAPI/Pydantic, PostgreSQL, một adapter Google GenAI và mock. Dependency/version chỉ cài và khóa ở Foundation, không xem là đã tồn tại.
@@ -11,7 +11,7 @@ Stack kế hoạch: React + TypeScript + Vite (web responsive/PWA), Python 3.12 
 ## 1. Backend Architecture & Integration — Nguyên Khang và Long
 
 - **Nguyên Khang:** sở hữu `backend/app/modules/scam_assistant/` và toàn bộ `frontend/`; nhận task NK-* trong `plan.md`.
-- **Long:** sở hữu `backend/app/modules/job_scam/`, API/schema/orchestrator/Risk Fusion và cấu hình backend; nhận task L-*.
+- **Long:** đầu mối Job Scam, cùng Trung Khang phát triển `backend/app/modules/job_scam/` theo ownership từng file tại plan mục 3.4. Giữ API/schema/orchestrator/Risk Fusion và cấu hình backend; tích hợp chung để đợt riêng.
 - `backend/architecture-integration/nkhang/`, `long/` chứa `status.md` để nhận việc và bàn giao, không chứa source runtime.
 - Long là writer tích hợp cho `docs/api.md`, root config, backend dependency/lockfile và shared entrypoint; Nguyên Khang review contract/UX. Hai người không cùng ghi một file.
 - Thiết kế kiến trúc backend và API contract.
@@ -22,7 +22,8 @@ Stack kế hoạch: React + TypeScript + Vite (web responsive/PWA), Python 3.12 
 
 ## 2. Backend & Security — Trung Khang
 
-- **Module chính:** `backend/app/modules/voice_scam/`; nhận task TK-*.
+- **Module hiện tại:** cùng Long phát triển `backend/app/modules/job_scam/`; nhận TK-J01/TK-J02/TK-J03. Phụ trách nguồn/kiểm chứng tuyển dụng, privacy/entity và kiểm tra ảnh theo ownership plan mục 3.4.
+- Voice/ASR dừng trong phạm vi hiện tại; giữ shim/enum còn cần cho tương thích, không khôi phục code/test TK đã gỡ hoặc tự tiếp tục ASR.
 - Sở hữu helper `backend/app/services/preprocessing/files.py`, `privacy.py`, `audio.py` và `backend/tests/security/`.
 - `backend/security/trkhang/status.md` là bảng tiến độ của Trung Khang; `backend/security/README.md` ghi checklist/review chung.
 - Authentication, Authorization.
@@ -34,7 +35,7 @@ Stack kế hoạch: React + TypeScript + Vite (web responsive/PWA), Python 3.12 
 
 - **Module chính:** `backend/app/modules/phishing/`; nhận task N-*.
 - Sở hữu `backend/app/services/ai_provider/`, `backend/app/database/`, `backend/migrations/` và `backend/app/services/preprocessing/text.py`.
-- `backend/features-data/nghia/status.md` là bảng tiến độ của Trung Nghĩa.
+- `backend/phish_dect/nghia/status.md` là bảng tiến độ của Trung Nghĩa.
 - Database và nghiệp vụ được phân công.
 - Tích hợp dịch vụ bên ngoài hoặc AI khi đề bài cần.
 - Hỗ trợ kiểm thử và deployment; phối hợp Nguyên Khang + Long để tích hợp.
@@ -57,14 +58,15 @@ Stack kế hoạch: React + TypeScript + Vite (web responsive/PWA), Python 3.12 
 - Làm trong phạm vi task; giữ thay đổi của đồng đội. Phối hợp người phụ trách khi cần sửa cấu trúc hoặc phần dùng chung.
 - Không đưa secret, token, mật khẩu hoặc dữ liệu người dùng vào repo hay frontend.
 - Khi có code, chạy kiểm tra phù hợp; bàn giao cách chạy, kết quả và phần chưa kiểm chứng.
-- Không tự commit, push hoặc deploy khi người dùng chưa yêu cầu.
+- Chỉ triển khai trong phạm vi người dùng đã duyệt. Theo quy ước mới: khi một đợt thay đổi repo được duyệt, hoàn tất kiểm tra rồi commit **và push lên main trong cùng đợt**, không hỏi lại riêng bước push; trừ khi user chỉ định giữ local/không push. Deploy hoặc tạo tài nguyên/dịch vụ mới vẫn cần quyền riêng.
+- Commit trực tiếp trên `main`, không tự tạo branch/worktree riêng. Đồng bộ và xử lý conflict bằng cách đối chiếu hai phía, giữ công việc đồng đội; không force-push/reset để bỏ thay đổi. Sau push kiểm remote main chứa commit và báo SHA/link; không báo đã có trên GitHub khi mới commit local.
 
 ## Nguyên tắc phát triển sản phẩm trong 24 giờ
 
-- Mục tiêu hiện tại: web dùng được trên desktop/điện thoại, API và bốn module chạy thật, dễ sử dụng và đủ ổn định để demo. Không suy diễn tiêu chí chấm hay cam kết đạt giải.
+- Mục tiêu hiện tại: web dùng được trên desktop/điện thoại, API và ba module đang hoạt động chạy thật, dễ sử dụng và đủ ổn định để demo. Không suy diễn tiêu chí chấm hay cam kết đạt giải.
 - Agile tinh gọn, phát triển tăng trưởng và lặp: Phân tích đề → Thiết kế → Foundation → MVP → Kiểm thử/củng cố bảo mật → Nâng cao → Release/demo. Kiểm thử và bảo mật là hoạt động xuyên suốt, không đợi đến cuối.
 - Foundation phải có cấu trúc, stack, cách chạy, contract, kết nối các thành phần, dữ liệu thử, cấu hình và xử lý lỗi cơ bản; sớm chứng minh một luồng web/app → API → dữ liệu khi phù hợp.
-- MVP có ba nhóm chức năng người dùng: gửi nội dung đa định dạng; nhận đánh giá/bằng chứng/hướng xử lý; kiểm tra kết quả trên điện thoại qua giao diện responsive. Bốn detector là module bên trong, không phải bốn sản phẩm. History/ScamGraph/Telegram/native/Gateway/Agent ngoài P0; giữ thời gian tích hợp, nghỉ luân phiên, kiểm thử và diễn tập.
+- MVP có ba nhóm chức năng người dùng: gửi nội dung đa định dạng; nhận đánh giá/bằng chứng/hướng xử lý; kiểm tra kết quả trên điện thoại qua giao diện responsive. Ba detector đang hoạt động là module bên trong; Voice/audio để ngoài phạm vi hiện tại. History/ScamGraph/Telegram/native/Gateway/Agent ngoài P0; giữ thời gian tích hợp, nghỉ luân phiên, kiểm thử và diễn tập.
 - Chọn công nghệ theo yêu cầu đề, khả năng team và khả năng triển khai trong thời gian thi. Tái sử dụng thành phần có sẵn được phép. Không ép AI/RAG, microservices, thư viện, cloud hay công nghệ phức tạp nếu không có giá trị rõ ràng.
 - Tuân thủ thể lệ về AI, mã chuẩn bị trước, nguồn dữ liệu và nộp bài; điều chưa xác minh phải đánh dấu. Không tiết lộ ý tưởng nội bộ, mã nguồn, token, dữ liệu hoặc tài liệu cuộc thi cho bên ngoài khi chưa được phép.
 
