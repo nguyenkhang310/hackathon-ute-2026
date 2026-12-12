@@ -43,9 +43,11 @@ def billing_compute_usd() -> float:
     """Use gross metered compute, not credits or billed-zero totals."""
     try:
         workspace = modal.Workspace.from_context()
+        # Modal resolves the workspace lazily. The billing call hydrates its name;
+        # checking name before this call incorrectly rejects the correct profile.
+        summary = workspace.billing.summary(cycle="2026-12")
         if workspace.name != "trungnghia1862":
             raise ValueError("Unexpected workspace")
-        summary = workspace.billing.summary(cycle="2026-12")
         amount = float(summary.metered_cost_breakdown["Ephemeral Apps"])
         if not math.isfinite(amount) or amount < 0:
             raise ValueError("Invalid billing summary")

@@ -358,6 +358,21 @@ def test_full_controller_billing_is_fail_closed(monkeypatch, failure):
         full_run.billing_compute_usd()
 
 
+def test_billing_hydrates_lazy_workspace_before_checking_account(monkeypatch):
+    from app.modules.voice_scam.benchmarking.ishiki import full_run
+
+    workspace = SimpleNamespace(name=None)
+
+    def summary(**kwargs):
+        assert kwargs == {"cycle": "2026-12"}
+        workspace.name = "trungnghia1862"
+        return SimpleNamespace(metered_cost_breakdown={"Ephemeral Apps": 0.8})
+
+    workspace.billing = SimpleNamespace(summary=summary)
+    monkeypatch.setattr(full_run.modal.Workspace, "from_context", lambda: workspace)
+    assert full_run.billing_compute_usd() == 0.8
+
+
 def test_full_controller_budget_preserves_highwater_and_reserves_once():
     from app.modules.voice_scam.benchmarking.ishiki import full_run
 
