@@ -13,6 +13,98 @@ MODEL_SHA = "b" * 64
 PREPROCESSING = "mono/16k/padded/fp32:v1"
 
 
+def test_modal_poll_timeout_is_pending_but_worker_timeout_is_fatal():
+    import modal
+
+    from app.modules.voice_scam.benchmarking.ishiki.full_run import poll_call
+
+    class Call:
+        def __init__(self, error=None):
+            self.error = error
+
+        def get(self, timeout):
+            assert timeout == 0
+            if self.error:
+                raise self.error
+            return {"status": "DONE"}
+
+    for error in (TimeoutError(), modal.exception.TimeoutError()):
+        assert poll_call(Call(error)) == (False, None)
+    assert poll_call(Call()) == (True, {"status": "DONE"})
+    with pytest.raises(modal.exception.FunctionTimeoutError):
+        poll_call(Call(modal.exception.FunctionTimeoutError()))
+
+
+@pytest.mark.parametrize("parts", [1, 2, 3])
+def test_parallel_entry_ownership_is_exhaustive_disjoint_and_balanced(parts):
+    from app.modules.voice_scam.benchmarking.ishiki.modal_app import partition_entries
+
+    entries = list(range(101))
+    shards = [partition_entries(entries, index, parts) for index in range(parts)]
+    assert sorted(value for shard in shards for value in shard) == entries
+    assert sum(len(shard) for shard in shards) == len(set(entries))
+    assert max(map(len, shards)) - min(map(len, shards)) <= 1
+    assert shards == [partition_entries(entries, index, parts) for index in range(parts)]
+    for index in (-1, parts):
+        with pytest.raises(ValueError, match="Invalid extraction partition"):
+            partition_entries(entries, index, parts)
+
+
+def test_parallel_merge_restores_order_and_rejects_missing_overlap_and_corruption(tmp_path):
+    import numpy as np
+
+    from app.modules.voice_scam.benchmarking.ishiki.full_run import merge_feature_parts
+    from app.modules.voice_scam.benchmarking.ishiki.modal_app import partition_entries
+    from app.modules.voice_scam.benchmarking.manifest import Entry
+
+    entries = [
+        Entry(str(i), "audio.wav", "bonafide", "test" if i >= 6 else "train",
+              str(i), str(i), str(i) * 64, "fixture", "r") for i in range(9)
+    ]
+    directories = []
+    for index in range(3):
+        directory = tmp_path / f"part-{index}"
+        directory.mkdir()
+        rows = [
+            {"id": entry.id, "sha256": entry.sha256, "condition": condition}
+            for entry in partition_entries(entries, index, 3)
+            for condition in (("raw", "telephone", "mp3_64k")
+                              if entry.split == "test" else ("raw",))
+        ]
+        features = np.array([[int(row["id"])] * 14 for row in rows], dtype=np.float32)
+        np.savez(directory / "features.npz", features=features,
+                 baseline=np.zeros(len(rows), dtype=np.float32),
+                 latency_ms=np.ones(len(rows)), ids=np.array([row["id"] for row in rows]),
+                 conditions=np.array([row["condition"] for row in rows]))
+        pipeline.atomic_json(directory / "prepared.json", {
+            "rows": rows, "cache_key": f"key-{index}", "preprocessing": PREPROCESSING,
+        })
+        pipeline.atomic_json(directory / "gpu_report.json", {
+            "cache_key": f"key-{index}", "features_sha256": pipeline.sha256(
+                directory / "features.npz"), "encoder_unchanged": True,
+            "device": "NVIDIA H100", "seconds": 1,
+        })
+        directories.append(directory)
+    run = tmp_path / "merged"
+    run.mkdir()
+    result = merge_feature_parts(run, directories, entries, MANIFEST_SHA)
+    assert result["parallel_workers"] == 3 and result["samples"] == 15
+    with np.load(run / "features.npz", allow_pickle=False) as saved:
+        assert saved["ids"].tolist() == [str(i) for i in range(6)] + [
+            str(i) for i in range(6, 9) for _ in range(3)
+        ]
+        assert saved["features"][:, 0].tolist() == list(range(6)) + [
+            i for i in range(6, 9) for _ in range(3)
+        ]
+    for bad in (directories[:2], [directories[0], directories[0], directories[2]]):
+        with pytest.raises(ValueError, match="missing|Overlapping"):
+            merge_feature_parts(run, bad, entries, MANIFEST_SHA)
+    with (directories[0] / "features.npz").open("ab") as stream:
+        stream.write(b"corruption")
+    with pytest.raises(ValueError, match="Unverified"):
+        merge_feature_parts(run, directories, entries, MANIFEST_SHA)
+
+
 def test_billing_snapshot_requires_recent_verified_low_spend(monkeypatch):
     from app.modules.voice_scam.benchmarking.ishiki import full_run
 

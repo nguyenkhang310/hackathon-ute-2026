@@ -39,6 +39,16 @@ RESERVATIONS = {"controller": 1.0, "pilot": 1.0, "dataset": 1.0,
 TIMEOUTS = {"pilot": 600, "dataset": 7200, "full_audio": 7200, "full_h100": 1800}
 
 
+def poll_call(child):
+    """SDK 1.7 poll expiry raises built-in TimeoutError; worker expiry is fatal."""
+    try:
+        return True, child.get(timeout=0)
+    except modal.exception.FunctionTimeoutError:
+        raise
+    except (TimeoutError, modal.exception.TimeoutError):
+        return False, None
+
+
 def billing_compute_usd() -> float:
     """Use gross metered compute, not credits or billed-zero totals."""
     try:
@@ -260,10 +270,10 @@ def _run_controller(run_id: str, pilot_run_id: str, source_run_id: str, deadline
             return False
         child = modal.FunctionCall.from_id(state["calls"][name])
         try:
-            result = child.get(timeout=0)
+            completed, result = poll_call(child)
         except modal.exception.FunctionTimeoutError:
             raise RuntimeError("CHILD_TIMEOUT") from None
-        except modal.exception.TimeoutError:
+        if not completed:
             return False
         if not isinstance(result, dict) or result.get("status") in {
             "FAILED", "AUTH_REQUIRED", "PARTIAL", "PROVISIONAL", "RATE_LIMITED",
@@ -345,3 +355,196 @@ def full(run_id: str = "full-v1", pilot_run_id: str = "pilot-h100-v1",
                                    billing_compute_usd(), time.time())
     print(json.dumps({"controller_call_id": child.object_id, "run_id": run_id,
                       "app_id": app.app_id, "status": "SUBMITTED"}))
+
+
+@app.function(image=image, volumes=VOLUMES, cpu=4, memory=16384,
+              timeout=3600, max_containers=3, retries=0)
+def prepare_full_part(run_id: str, index: int, parts: int) -> dict:
+    return _prepare_audio(run_id, full=True, part_index=index, parts=parts)
+
+
+@app.function(image=image, volumes=VOLUMES, gpu="H100", cpu=4, memory=16384,
+              timeout=1800, max_containers=3, retries=0)
+def extract_full_part(run_id: str) -> dict:
+    return _extract_features(run_id, require_h100=True)
+
+
+def merge_feature_parts(run_dir, part_dirs, entries, digest):
+    """Verify disjoint shards and restore canonical row order before fitting."""
+    import numpy as np
+
+    from app.modules.voice_scam.benchmarking.ishiki.pipeline import (
+        MODEL_SHA,
+        fingerprint,
+        sha256,
+    )
+    from app.modules.voice_scam.benchmarking.ishiki.train import _read_cache
+
+    arrays = {name: [] for name in ("features", "baseline", "latency_ms", "ids", "conditions")}
+    reports, identities, seen = [], [], set()
+    preprocessing = None
+    for directory in part_dirs:
+        identity = json.loads((directory / "prepared.json").read_text())
+        report = json.loads((directory / "gpu_report.json").read_text())
+        if (report["cache_key"] != identity["cache_key"]
+                or report["features_sha256"] != sha256(directory / "features.npz")
+                or not report.get("encoder_unchanged")
+                or "H100" not in report.get("device", "")):
+            raise ValueError("Unverified parallel feature shard")
+        if preprocessing is not None and preprocessing != identity["preprocessing"]:
+            raise ValueError("Parallel preprocessing identities differ")
+        preprocessing = identity["preprocessing"]
+        with np.load(directory / "features.npz", allow_pickle=False) as saved:
+            actual = list(zip(saved["ids"].tolist(), saved["conditions"].tolist(), strict=True))
+            expected = [(row["id"], row["condition"]) for row in identity["rows"]]
+            if actual != expected or seen.intersection(actual) or len(set(actual)) != len(actual):
+                raise ValueError("Overlapping or reordered parallel feature shard")
+            seen.update(actual)
+            for name in arrays:
+                arrays[name].append(saved[name])
+        identities.extend(identity["rows"])
+        reports.append(report)
+    expected = [
+        (entry.id, condition) for entry in entries
+        for condition in (("raw", "telephone", "mp3_64k") if entry.split == "test" else ("raw",))
+    ]
+    lookup = {(row["id"], row["condition"]): i for i, row in enumerate(identities)}
+    if seen != set(expected) or len(identities) != len(expected):
+        raise ValueError("Parallel cache has missing or foreign cohort rows")
+    source_hashes = {entry.id: entry.sha256 for entry in entries}
+    if any(row["sha256"] != source_hashes[row["id"]] for row in identities):
+        raise ValueError("Parallel audio provenance differs from the locked cohort")
+    order = [lookup[pair] for pair in expected]
+    rows = [identities[i] for i in order]
+    key = fingerprint(digest, MODEL_SHA, preprocessing,
+                      [(row["id"], row["sha256"], row["condition"]) for row in rows])
+    staged = run_dir / "features.parallel.tmp.npz"
+    np.savez(staged, **{name: np.concatenate(values)[order] for name, values in arrays.items()})
+    _read_cache(staged, entries)  # Same complete-cohort validator used by training.
+    os.replace(staged, run_dir / "features.npz")
+    atomic_json(run_dir / "prepared.json", {
+        "cache_key": key, "rows": rows, "preprocessing": preprocessing,
+        "storage": "verified parallel shard waveforms; no duplicate merged waveform file",
+    })
+    report = {
+        **reports[0], "cache_key": key, "samples": len(rows),
+        "features_sha256": sha256(run_dir / "features.npz"),
+        "parallel_workers": len(reports), "shards": reports,
+        "seconds": max(report["seconds"] for report in reports),
+        "gpu_seconds_sum": sum(report["seconds"] for report in reports),
+    }
+    atomic_json(run_dir / "gpu_report.json", report)
+    return report
+
+
+@app.function(image=image, volumes=VOLUMES, cpu=0.5, memory=2048,
+              timeout=10800, max_containers=1, retries=0)
+def orchestrate_parallel(run_id: str, workers: int, total_spend_snapshot: float) -> dict:
+    """Bounded independent CPU->H100 chains, followed by one shared head fit."""
+    if workers not in (2, 3):
+        raise ValueError("Choose two or three independent H100 workers")
+    # Includes gross already-recorded compute, Volume and egress; $16 reserves
+    # three half-hour H100s, bounded CPU preparation and export, below $25 target.
+    if not math.isfinite(total_spend_snapshot) or not 0 <= total_spend_snapshot <= 9:
+        raise RuntimeError("STOPPED_BUDGET")
+    root, run_dir = paths(run_id)
+    volume.reload()
+    if run_dir.exists():
+        raise ValueError("Parallel run already exists; reconcile before resubmitting")
+    run_dir.mkdir(parents=True)
+    state = {
+        "run_id": run_id, "status": "WAITING_VERIFIED_FULL", "workers": workers,
+        "controller_call_id": modal.current_function_call_id(), "calls": {}, "results": {},
+        "spend_snapshot_usd": total_spend_snapshot, "additional_reservation_usd": 16,
+        "deadline": DEADLINE,
+    }
+    deadline = dt.datetime.fromisoformat(DEADLINE).timestamp()
+    children = {}
+
+    def persist():
+        atomic_json(run_dir / "parallel_controller.json", state)
+        volume.commit()
+
+    def submit(name, function, *args):
+        state["calls"][name] = "SUBMITTING"
+        persist()
+        child = function.spawn(*args)
+        children[name] = child
+        state["calls"][name] = child.object_id
+        persist()
+
+    def ready(name):
+        if name in state["results"]:
+            return True
+        try:
+            completed, result = poll_call(children[name])
+        except modal.exception.FunctionTimeoutError:
+            raise RuntimeError(f"Worker timed out: {name}") from None
+        if not completed:
+            return False
+        state["results"][name] = result
+        volume.reload()
+        persist()
+        return True
+
+    try:
+        persist()
+        while True:
+            volume.reload()
+            if time.time() + 5520 >= deadline:
+                raise RuntimeError("STOPPED_DEADLINE")
+            info = root / "full-v3" / "dataset_info.json"
+            if info.exists() and json.loads(info.read_text()).get("status") == "VERIFIED_FULL":
+                break
+            time.sleep(20)
+        pilot = json.loads((paths("pilot-h100-v1")[1] / "h100_report.json").read_text())
+        if not pilot_promising(pilot):
+            raise ValueError("Pilot validation gate did not pass")
+        entries, digest = full_training_manifest(root, run_dir)
+        state.update(status="PARALLEL_CPU_AND_H100", manifest_sha256=digest)
+        persist()
+        part_ids = [f"{run_id}-p{i}" for i in range(workers)]
+        for i, part_id in enumerate(part_ids):
+            submit(f"prepare_{i}", prepare_full_part, part_id, i, workers)
+        while len([name for name in state["results"] if name.startswith("extract_")]) < workers:
+            if time.time() + 120 >= deadline:
+                raise RuntimeError("STOPPED_DEADLINE")
+            for i, part_id in enumerate(part_ids):
+                if ready(f"prepare_{i}"):
+                    if f"extract_{i}" not in children:
+                        if time.time() + 1920 >= deadline:
+                            raise RuntimeError("STOPPED_DEADLINE")
+                        submit(f"extract_{i}", extract_full_part, part_id)
+                    ready(f"extract_{i}")
+            time.sleep(10)
+        volume.reload()
+        merge_feature_parts(run_dir, [paths(part_id)[1] for part_id in part_ids], entries, digest)
+        state["status"] = "H100_HEAD_TRAINING_AND_BENCHMARK"
+        persist()
+        submit("train", train_full_h100, run_id)
+        while not ready("train"):
+            if time.time() + 120 >= deadline:
+                raise RuntimeError("STOPPED_DEADLINE")
+            time.sleep(10)
+        state["status"] = "COMPLETED_FULL"
+        persist()
+        return state
+    except BaseException as exc:
+        state.update(status="FAILED", error_type=type(exc).__name__)
+        persist()
+        for name, child in children.items():
+            if name not in state["results"]:
+                child.cancel(terminate_containers=True)
+        raise
+
+
+@app.local_entrypoint()
+def parallel(run_id: str = "full-parallel-v1", workers: int = 3):
+    workspace = modal.Workspace.from_context()
+    summary = workspace.billing.summary(cycle="2026-12")
+    if workspace.name != "trungnghia1862":
+        raise ValueError("Unexpected workspace")
+    total = float(sum(summary.metered_cost_breakdown.values()))
+    child = orchestrate_parallel.spawn(run_id, workers, total)
+    print(json.dumps({"app_id": app.app_id, "controller_call_id": child.object_id,
+                      "run_id": run_id, "workers": workers, "spend_snapshot_usd": total}))

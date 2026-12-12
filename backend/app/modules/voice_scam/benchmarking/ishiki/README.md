@@ -72,6 +72,36 @@ xem `controller.json`/`progress.json`, không suy ra thành công từ tên app.
 
 ### Pipeline H100 hiện hành
 
+Full run hỗ trợ **2–3 H100 trích đặc trưng song song**. Mỗi CPU worker chuẩn bị một phần
+audio theo phép chia xen kẽ xác định, giữ nguyên manifest và preprocessing. Phần nào xong
+thì controller gọi H100 cho phần đó ngay; không giữ GPU chờ CPU. Các worker ghi thư mục
+riêng. Chỉ sau khi đủ cả cohort, controller kiểm checksum, ID không trùng/thiếu, nguồn audio
+và thứ tự chuẩn rồi ghép features; một H100 tiếp tục train head, calibration, benchmark và export.
+Không nhân ba lượt huấn luyện trên cùng dữ liệu hoặc dùng test để chọn model.
+
+```powershell
+$env:PYTHONPATH = 'D:\hackathon\backend'
+modal run --detach --profile trungnghia1862 `
+  -m app.modules.voice_scam.benchmarking.ishiki.full_run::parallel `
+  --run-id <RUN_ID_MOI> --workers 3
+```
+
+Chỉ submit sau khi kiểm kê job và xác nhận không có pipeline full khác hoạt động. CLI kiểm
+đúng workspace, lấy tổng gross metered cost (compute, Volume, egress) và chỉ nhận snapshot
+không quá 9 USD, cộng dự toán tối đa 16 USD cho run để giữ mục tiêu 25 USD. Snapshot không
+phải số dư credit. Mỗi CPU part giới hạn 1 giờ, mỗi H100 part 30 phút, tối đa 3 container;
+không retry tự động. Controller deadline 05:30 ngày 13/12/2026 UTC+7. Checkpoint feature mỗi
+1.024 mẫu và cuối phần; model arithmetic và FP16 upstream không đổi. Poll hết thời gian
+chờ được coi là PENDING; timeout thực sự của worker vẫn là lỗi.
+
+Theo dõi `/artifacts/ishiki/<run-id>/parallel_controller.json` và
+`/artifacts/ishiki/<run-id>-p0/` đến `-p2/` (`progress.json`, `gpu_report.json`).
+Controller chạy detached và ghi call ID trước/sau spawn. Khi run lỗi, giữ artifacts và
+đối chiếu các child call trước recovery; không submit lại run ID hoặc xóa cache mù.
+Full 50k chỉ được chạy khi `full-v3/dataset_info.json` có `status=VERIFIED_FULL`.
+
+Luồng một H100 bên dưới vẫn được giữ để dùng khi không cần chia extraction.
+
 Pilot H100 tái sử dụng frozen features đã kiểm chứng; cập nhật head trên CUDA, tối đa ba epoch,
 early stopping theo validation. Không trích lại feature L4 đã có. FP32 phù hợp head 15 tham số;
 backbone giữ preprocessing/FP16 đã khóa, không tự chuyển BF16 làm lệch cache.

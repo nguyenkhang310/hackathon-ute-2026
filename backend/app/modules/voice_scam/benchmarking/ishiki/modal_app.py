@@ -76,7 +76,9 @@ def prepare(run_id: str) -> dict:
     return _prepare_audio(run_id)
 
 
-def _prepare_audio(run_id: str, *, full: bool = False) -> dict:
+def _prepare_audio(
+    run_id: str, *, full: bool = False, part_index: int = 0, parts: int = 1
+) -> dict:
     import json
     import math
     import shutil
@@ -113,6 +115,7 @@ def _prepare_audio(run_id: str, *, full: bool = False) -> dict:
         entries = load_cohort(root, MANIFEST_SHA)
     if not full and len(entries) != 8000:
         raise ValueError("The official pilot must contain 8000 samples")
+    entries = partition_entries(entries, part_index, parts)
     for name in ("dataset_manifest.jsonl", "dataset_info.json"):
         shutil.copyfile(root / name, run_dir / name)
     model_dir = root / "models" / MODEL_REVISION
@@ -346,7 +349,9 @@ def _extract_features(run_id: str, *, require_h100: bool = False) -> dict:
         baseline[offset:end] = scores.cpu().numpy()
         latency[offset:end] = elapsed * 1000 / (end - offset)
         offset = end
-        if offset % 64 == 0 or offset == n:
+        # Committing every two H100 batches stalls inference on remote storage.
+        # Keep a bounded checkpoint interval without changing model arithmetic.
+        if offset % 1024 == 0 or offset == n:
             temporary = run_dir / "features.partial.tmp.npz"
             np.savez(
                 temporary,
@@ -410,6 +415,13 @@ def _extract_features(run_id: str, *, require_h100: bool = False) -> dict:
     atomic_json(run_dir / "gpu_report.json", report)
     volume.commit()
     return report
+
+
+def partition_entries(entries, index: int, parts: int):
+    """Disjoint striding balances test/codec work even for split-sorted input."""
+    if not 1 <= parts <= 3 or not 0 <= index < parts or len(entries) < parts:
+        raise ValueError("Invalid extraction partition")
+    return entries[index::parts]
 
 
 @app.function(
