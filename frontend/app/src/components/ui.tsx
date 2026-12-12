@@ -66,7 +66,8 @@ export function Screen({ children, footer = true, style, testID }: PropsWithChil
   return <ScrollView testID={testID} style={{ flex: 1, backgroundColor: colors.bg }} contentInsetAdjustmentBehavior="automatic"
     automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
     contentContainerStyle={[{ gap: space.xl, paddingTop: Platform.OS === 'ios' ? 12 : 24, paddingHorizontal: width < 360 ? 16 : 20,
-      paddingBottom: footer ? 120 + insets.bottom : 32 + insets.bottom, width: '100%', maxWidth: 780, alignSelf: 'center' }, style]}>{children}</ScrollView>;
+      paddingBottom: footer ? (Platform.OS === 'web' ? 120 + insets.bottom : space.xl) : 32 + insets.bottom,
+      width: '100%', maxWidth: 780, alignSelf: 'center' }, style]}>{children}</ScrollView>;
 }
 export function Section({ title, action, onPress }: { title: string; action?: string; onPress?: () => void }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 30 }}>

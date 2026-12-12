@@ -61,15 +61,15 @@ export const analysisSchema = z.object({
 export type Analysis = z.infer<typeof analysisSchema>;
 export type CheckKind = 'message' | 'link' | 'job' | 'voice';
 export type Risk = Analysis['risk_level'];
-export type Media = { uri: string; name: string; mime: string; size: number; file?: File; owned?: boolean };
+export type Media = { uri: string; name: string; mime: string; size: number; file?: File };
 export type Submission = {
   kind: CheckKind; text: string; linkMode: 'url' | 'qr'; media: Media | null; externalAudio: boolean;
 };
 export const LIMITS = { text: 10000, url: 2048, bytes: 10 * 1024 * 1024 };
 export const CHECKS = [
   { id: 'message', title: 'Tin nhắn & ảnh', short: 'Tin nhắn', icon: 'message', detail: 'Tin nhắn, ảnh chụp màn hình' },
-  { id: 'link', title: 'Liên kết & QR', short: 'Liên kết', icon: 'link', detail: 'Địa chỉ web, mã QR' },
-  { id: 'job', title: 'Tuyển dụng', short: 'Việc làm', icon: 'briefcase', detail: 'Tin tuyển dụng, lời mời làm việc' },
+  { id: 'link', title: 'Liên kết & QR', short: 'Liên kết', icon: 'link', detail: 'Địa chỉ web hoặc ảnh mã QR' },
+  { id: 'job', title: 'Tuyển dụng', short: 'Tuyển dụng', icon: 'briefcase', detail: 'Tin đăng hoặc lời mời làm việc' },
   { id: 'voice', title: 'Giọng nói', short: 'Giọng nói', icon: 'wave', detail: 'Bản ghi WAV hoặc MP3' },
 ] as const;
 export const RISK_LABEL: Record<Risk, string> = {

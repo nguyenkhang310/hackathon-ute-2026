@@ -1,2 +1,7 @@
 import { TabStack } from '@/components/tab-stack';
-export default function Layout() { return <TabStack title="Tổng quan" route="index" />; }
+
+export const unstable_settings = { anchor: 'index' };
+
+export default function Layout() {
+  return <TabStack title="Kiểm tra" route="index" branded />;
+}

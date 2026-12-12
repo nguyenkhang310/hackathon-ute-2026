@@ -6,13 +6,12 @@ import { Image } from 'expo-image';
 import { Icon } from '@/components/icon';
 import { Button, Disclosure, IconButton, Label, Note, Panel, Row, Screen } from '@/components/ui';
 import { Toggle } from '@/components/toggle';
-import { LIMITS, validateSubmission, type CheckKind, type Media, type Submission } from '@/lib/analysis';
+import { CHECKS, LIMITS, validateSubmission, type CheckKind, type Media, type Submission } from '@/lib/analysis';
 import { ApiError, createAnalysisClient } from '@/lib/api';
 import { chooseFile, releaseMedia, takePhoto } from '@/lib/media';
 import { useApp } from '@/state/app-state';
-import { radius } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 import { ModuleHeader } from '@/components/tab-stack';
-import { sampleMedia } from '@/lib/samples';
 
 const baseUrl = (Platform.OS === 'web' && __DEV__ ? '/api/v1' : process.env.EXPO_PUBLIC_API_URL) ?? (Platform.OS === 'web' ? '/api/v1' : Platform.OS === 'android' ? 'http://10.0.2.2:8000/api/v1' : 'http://127.0.0.1:8000/api/v1');
 const client = createAnalysisClient(baseUrl, Platform.OS !== 'web');
@@ -73,14 +72,6 @@ function CheckForm({ initialKind, initialText }: { initialKind: CheckKind; initi
       else notify('Chưa có nội dung để dán.');
     } catch { notify('Chưa đọc được bộ nhớ tạm. Bạn có thể dán trực tiếp vào ô nhập.'); }
   }
-  async function loadSample(kind: 'image' | 'qr' | 'audio') {
-    if (picking || pending) return; setPicking(true); setError('');
-    try { const media = await sampleMedia(kind); if (!alive.current) return;
-      releaseMedia(mediaRef.current); mediaRef.current = media; setImageConsent(false);
-      setDraft(previous => ({ ...previous, media, text: '', linkMode: kind === 'qr' ? 'qr' : previous.linkMode }));
-    } catch { if (alive.current) setError('Chưa mở được tệp mẫu. Bạn có thể chọn tệp của mình.'); }
-    finally { if (alive.current) setPicking(false); }
-  }
   async function submit() {
     if (request.current) return;
     const problem = validateSubmission(draft);
@@ -107,13 +98,18 @@ function CheckForm({ initialKind, initialText }: { initialKind: CheckKind; initi
   const isUrl = draft.kind === 'link' && draft.linkMode === 'url';
   const isQr = draft.kind === 'link' && draft.linkMode === 'qr';
   const isAudio = draft.kind === 'voice';
-  return <Screen testID={`${draft.kind}-screen`} style={{ gap: 24 }}>
-    <Stack.Screen options={{ title: { message: 'Tin nhắn', link: 'Liên kết', job: 'Tuyển dụng', voice: 'Giọng nói' }[draft.kind] }} />
-    <ModuleHeader title={{ message: 'Tin nhắn', link: 'Liên kết', job: 'Tuyển dụng', voice: 'Giọng nói' }[draft.kind]} />
+  const title = CHECKS.find(check => check.id === draft.kind)!.title;
+  return <Screen testID={`${draft.kind}-screen`} style={{ gap: space.lg }}>
+    <Stack.Screen options={{ title }} />
+    <ModuleHeader title={title} back />
     {draft.kind === 'link' && <View style={{ flexDirection: 'row', padding: 3, backgroundColor: colors.raised, borderRadius: 9 }}>
       {(['url', 'qr'] as const).map(mode => <Pressable key={mode} accessibilityRole="tab" accessibilityLabel={mode === 'url' ? 'Liên kết' : 'Ảnh QR'}
         accessibilityState={{ selected: draft.linkMode === mode }} disabled={pending || picking}
-        onPress={() => { removeFile(); setDraft(previous => ({ ...previous, linkMode: mode, text: '' })); }}
+        onPress={() => {
+          if (mode === draft.linkMode) return;
+          removeFile();
+          setDraft(previous => ({ ...previous, linkMode: mode, text: '' }));
+        }}
         style={{ flex: 1, minHeight: 40, paddingVertical: 9, alignItems: 'center', justifyContent: 'center', borderRadius: 7,
           backgroundColor: draft.linkMode === mode ? colors.surface : 'transparent' }}>
         <Label size={15} weight="500">{mode === 'url' ? 'Liên kết' : 'Ảnh QR'}</Label>
@@ -126,20 +122,20 @@ function CheckForm({ initialKind, initialText }: { initialKind: CheckKind; initi
           placeholder={isUrl ? 'https://…' : draft.kind === 'job' ? 'Nhập nội dung tuyển dụng…' : 'Nhập hoặc dán tin nhắn…'}
           placeholderTextColor={colors.faint} autoCapitalize={isUrl ? 'none' : 'sentences'} autoCorrect={!isUrl}
           keyboardType={isUrl ? 'url' : 'default'} textAlignVertical="top" scrollEnabled={false}
-          style={{ color: colors.text, fontSize: 17, lineHeight: 25, padding: 16, minHeight: isUrl ? 62 : 176, borderRadius: radius.medium }} />
+          style={{ color: colors.text, fontSize: 17, lineHeight: 25, padding: 16, minHeight: isUrl ? 56 : 136, borderRadius: radius.medium }} />
       </View>
       {draft.text.length > 0 && <Label size={13} style={{ textAlign: 'right', color: draft.text.length > (isUrl ? LIMITS.url : LIMITS.text) ? colors.danger : colors.faint }}>
         {draft.text.length.toLocaleString('vi-VN')} / {(isUrl ? LIMITS.url : LIMITS.text).toLocaleString('vi-VN')}
       </Label>}
     </View>}
-    <Panel style={{ gap: 0 }}>
+    {(!draft.media || (!isAudio && !isQr)) && <Panel style={{ gap: 0 }}>
       {!isAudio && !isQr && <Row title="Dán nội dung" icon="paste" onPress={paste} disabled={pending || picking} last={isUrl} />}
       {!isUrl && !draft.media && <>
         <Row title={picking ? 'Đang mở tệp…' : isAudio ? 'Chọn bản ghi' : isQr ? 'Chọn ảnh QR' : 'Thêm ảnh'}
           icon={isAudio ? 'wave' : isQr ? 'qr' : 'photo'} onPress={() => pick()} disabled={pending || picking} testID="choose-file" last={isAudio} />
         {!isAudio && <Row title={isQr ? 'Chụp mã QR' : 'Chụp ảnh'} icon="camera" onPress={() => pick(true)} disabled={pending || picking} last />}
       </>}
-    </Panel>
+    </Panel>}
     {draft.media && <View style={{ gap: 16 }}>
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 8 }}>
         {isAudio ? <Icon name="wave" size={32} />
@@ -170,13 +166,5 @@ function CheckForm({ initialKind, initialText }: { initialKind: CheckKind; initi
         <Button title="Hủy kiểm tra" secondary onPress={() => request.current?.abort()} />
       </>}
     </View>
-    <Disclosure title="Thử với ví dụ">
-      <Label size={13} muted>Nội dung tự soạn để thử. Chỉ gửi tới API khi bạn bấm Kiểm tra.</Label>
-      {!isAudio && <Row title={draft.kind === 'link' ? 'Liên kết .invalid' : draft.kind === 'job' ? 'Tin yêu cầu phí kích hoạt' : 'Tin yêu cầu mã OTP'} disabled={picking || pending}
-        onPress={() => { removeFile(); setDraft(previous => ({ ...previous, text: draft.kind === 'link' ? 'https://sentinal-sample.invalid/' : draft.kind === 'job' ? 'Tuyển cộng tác viên online. Chuyển phí kích hoạt 500.000 đồng trước khi nhận việc.' : 'Tài khoản sắp bị khóa. Hãy gửi mã OTP để xác minh ngay.', linkMode: 'url' })); }} last />}
-      <Row title={isAudio ? 'WAV im lặng 2,5 giây' : draft.kind === 'link' ? 'Ảnh QR .invalid' : 'Ảnh tin nhắn OTP'} disabled={picking || pending}
-        onPress={() => loadSample(isAudio ? 'audio' : draft.kind === 'link' ? 'qr' : 'image')} last />
-      {isAudio && <Note text="Bản ghi mẫu không có lời nói; dùng để xem cách xử lý dữ liệu chưa đủ, không đánh giá chất lượng nhận diện giọng giả." />}
-    </Disclosure>
   </Screen>;
 }

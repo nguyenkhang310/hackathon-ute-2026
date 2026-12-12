@@ -2,6 +2,16 @@
 
 Owner: Nguyên Khang. Phạm vi commit: `frontend/app/`. Source backend/web và thay đổi đồng đội được giữ nguyên. Yêu cầu giao app trong phiên này là quyền triển khai mới, thay cho mô tả giữ chỗ native trước đó.
 
+## Bố cục Kiểm tra, Lịch sử, Cẩm nang
+
+- Trang đầu mở thẳng một nhóm bốn loại kiểm tra. Bốn form mở trong stack Kiểm tra. Nút Cài đặt cạnh logo và lối vào bài xử lý chuyển tiền đều hoạt động từ trang đầu.
+- Các trang mô phỏng, thống kê mẫu và tệp ví dụ đã được gỡ khỏi app. Lịch sử dùng response của phiên. Bộ lọc và thao tác xóa mở khi người dùng cần. Màn kết quả đưa hướng xử lý lên ngay sau nhãn nguy cơ và giữ mode/trạng thái từ API.
+- `npm test` có **25 unit test PASS**. Typecheck, lint và export iOS/Android/web đều thành công.
+- Chrome với bản export ở cổng 8084 có **87 kiểm tra giao diện, 13 kiểm tra trạng thái và 6 kiểm tra luồng** đều qua. Ma trận 320–1024 px, chế độ sáng/tối, chữ tăng 150%, quay lại giữ bản nháp, đồng ý gửi ảnh, lỗi/hủy/timeout ở lớp kiểm thử, lọc và xóa lịch sử. Không có lỗi JavaScript runtime trong các lượt cuối.
+- Đã xem ảnh trang Kiểm tra sáng/tối, form tin nhắn và Cài đặt ở 390 px. Hình ảnh lấy từ Chrome. Người dùng kiểm tra cách trình bày trên iPhone trong Expo Go.
+
+Các mục bên dưới là kết quả lịch sử của các bố cục trước.
+
 ## Sửa khoảng trắng đầu trang theo ảnh iPhone — code/Chrome PASS, native chờ xác nhận
 
 - Bằng chứng mới: ảnh người dùng gửi có toolbar thương hiệu nhưng thiếu tiêu đề Tổng quan/Cộng đồng, phía dưới có vùng trắng lớn. Đây là lỗi native mà ma trận Chrome đợt trước không xác minh được.

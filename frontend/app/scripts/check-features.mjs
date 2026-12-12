@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 
 const base = process.env.APP_TEST_URL || 'http://127.0.0.1:8082';
@@ -15,125 +15,37 @@ async function shot(name) { await page.screenshot({ path: `artifacts/studio-${na
 const button = name => page.getByRole('button', { name, exact: true });
 try {
   await visit('/', 'overview');
-  const logo = page.getByRole('button', { name: 'ShipCODE SENTINAL · Tổng quan', exact: true }).locator('img');
-  assert.equal(await logo.count(), 1);
+  const home = page.getByTestId('overview-screen');
+  const logo = home.locator('img[alt="Logo ShipCODE"]');
+  await logo.waitFor();
   await logo.evaluate(image => { if (!image.complete || image.naturalWidth === 0) throw new Error('Brand logo did not load'); });
-  await page.getByRole('combobox', { name: 'Nguồn thống kê', exact: true }).selectOption('sample');
-  await page.getByText('14', { exact: true }).waitFor();
-  await page.getByRole('combobox', { name: 'Khoảng thời gian', exact: true }).selectOption('14');
-  await page.getByText('16', { exact: true }).waitFor();
-  const bars = page.getByTestId('overview-screen').getByRole('button', { name: /\d+\/\d+\/\d+, \d+ lượt, \d+ cảnh báo/ });
-  assert.equal(await bars.count(), 14);
-  const selectedLabel = await bars.last().getAttribute('aria-label');
-  await bars.last().click();
-  await page.getByText(selectedLabel.replace(', ', ': ').replace(', ', ' · '), { exact: true }).waitFor();
-  await shot('overview-sample');
-  checks.push('logo-and-explicit-sample-summary-7-and-14-days');
-  await button('Lịch sử').click();
-  await page.getByTestId('recent-screen').waitFor();
-  await page.getByRole('combobox', { name: 'Loại kiểm tra', exact: true }).selectOption('message');
-  await page.getByRole('combobox', { name: 'Mức nguy cơ', exact: true }).selectOption('DANGEROUS');
-  await page.getByRole('textbox', { name: 'Tìm trong lịch sử', exact: true }).fill('OTP');
-  await page.getByRole('button', { name: 'Tin nhắn & ảnh, Nguy cơ cao', exact: true }).first().click();
-  await page.getByTestId('result-screen').waitFor();
-  await page.getByTestId('result-screen').getByText('Dữ liệu giả lập', { exact: true }).waitFor();
-  checks.push('history-filter-search-and-open-label-preserving-result');
-
-  await visit('/community', 'community');
-  await page.getByRole('combobox', { name: 'Sắp xếp cảnh báo', exact: true }).selectOption('mine');
-  await page.getByText('Không có cảnh báo phù hợp', { exact: true }).waitFor();
-  await button('Tạo báo cáo').click();
-  await page.getByTestId('report-screen').waitFor();
-  assert.equal(await button('Lưu báo cáo trong phiên').isEnabled(), false);
-  await page.getByRole('textbox', { name: 'Tiêu đề', exact: true }).fill('Cảnh báo thử, không phải dữ liệu thật');
-  await page.getByRole('textbox', { name: 'Đối tượng liên quan', exact: true }).fill('0901234567');
-  await page.getByRole('textbox', { name: 'Chi tiết', exact: true }).fill('Nội dung tự soạn để kiểm tra bản báo cáo.');
-  await button('Lưu báo cáo trong phiên').click();
-  await page.getByText('Cảnh báo thử, không phải dữ liệu thật', { exact: true }).waitFor();
-  await page.getByText('09•• ••• 567', { exact: true }).waitFor();
-  assert.equal((await page.locator('body').innerText()).includes('0901234567'), false);
-  await button('Chi tiết báo cáo').click();
-  await page.getByText('Nội dung tự soạn để kiểm tra bản báo cáo.', { exact: true }).waitFor();
-  await button('Hữu ích, 0').click(); await button('Hữu ích, 1').waitFor();
-  await button('Hữu ích, 1').click(); await button('Hữu ích, 0').waitFor();
-  await shot('community-own-report');
-  checks.push('report-validates-masks-keeps-detail-and-helpful-can-be-undone');
-
-  await visit('/graph?node=p1', 'graph');
-  await page.getByText('09•• ••• 812', { exact: true }).waitFor();
-  await page.getByRole('textbox', { name: 'Tra cứu đối tượng', exact: true }).fill('bank-login');
-  await button('bank-login.invalid').first().click();
-  await page.getByText('bank-login.invalid', { exact: true }).waitFor();
-  await shot('graph');
-  await button('Kiểm tra liên kết bằng API').click();
-  await page.getByTestId('link-screen').waitFor();
-  assert.equal(await page.getByTestId('link-screen').getByTestId('analysis-input').inputValue(), 'https://bank-login.invalid');
-  assert.equal(analysisRequests, 0);
-  checks.push('graph-focus-search-neighbors-and-prefill-without-auto-submission');
-
-  await visit('/contacts', 'contacts');
-  await button('Thêm người thân').click();
-  await page.getByTestId('contact-edit-screen').waitFor();
-  assert.equal(await button('Thêm vào danh sách').isEnabled(), false);
-  await page.getByRole('textbox', { name: 'Họ tên', exact: true }).fill('Người thân thử');
-  await page.getByRole('textbox', { name: 'Số điện thoại', exact: true }).fill('0912345678');
-  await button('Thêm vào danh sách').click();
-  await page.getByText('Người thân thử', { exact: true }).waitFor();
-  assert.equal((await page.locator('body').innerText()).includes('0912345678'), false);
-  await button('Xóa Người thân thử').click(); await button('Giữ lại').click();
-  await button('Xóa Người thân thử').click(); await button('Xác nhận xóa').click();
-  assert.equal(await page.getByText('Người thân thử', { exact: true }).count(), 0);
-  checks.push('contact-add-validation-mask-cancel-and-confirm-removal');
-
-  await visit('/agents', 'agents');
-  await button('Tạm dừng tất cả').click();
-  assert.equal(await page.getByRole('switch', { name: 'Đọc hội thoại · Trợ lý CSKH', exact: true }).isEnabled(), false);
-  await button('Bật lại tất cả').click();
-  assert.equal(await page.getByRole('switch', { name: 'Đọc hội thoại · Trợ lý CSKH', exact: true }).isEnabled(), true);
-  await button('Phê duyệt Trợ lý thanh toán').click();
-  assert.equal(await button('Phê duyệt Trợ lý thanh toán').count(), 0);
-  await button('Mở nhật ký bảo mật').click();
-  await page.getByTestId('logs-screen').waitFor();
-  await page.getByRole('textbox', { name: 'Tìm nhật ký', exact: true }).fill('Phê duyệt mô phỏng');
-  await page.getByText('Phê duyệt mô phỏng: Chuyển 2.000.000đ tới •••• 4521', { exact: true }).waitFor();
-  const downloadPromise = page.waitForEvent('download'); await button('Xuất CSV').click(); const download = await downloadPromise;
-  const csv = await readFile(await download.path(), 'utf8');
-  assert.ok(csv.includes('Phê duyệt mô phỏng')); assert.equal(csv.includes('Prompt injection trong tài liệu tải lên'), false);
-  checks.push('agents-pause-disables-tools-approval-writes-filterable-exportable-log');
-
-  await visit('/library', 'library');
-  await button('LLM Gateway').click(); await page.getByTestId('gateway-screen').waitFor();
-  const policy = page.getByRole('switch', { name: 'Chống Prompt Injection', exact: true });
-  assert.equal(await policy.isChecked(), true); await page.getByText('Chống Prompt Injection', { exact: true }).click(); assert.equal(await policy.isChecked(), false);
-  await page.goBack(); await page.getByTestId('library-screen').waitFor();
-  await button('Security Logs').click();
-  await page.getByText('Tắt mô phỏng: Chống Prompt Injection', { exact: true }).waitFor();
-  checks.push('gateway-policy-state-creates-session-log');
-
-  await visit('/settings', 'settings');
-  await button('Bạn').click(); await page.getByTestId('profile-screen').waitFor();
-  await page.getByRole('textbox', { name: 'Tên hiển thị', exact: true }).fill('Khang thử');
-  await page.getByRole('textbox', { name: 'Email', exact: true }).fill('bad');
-  assert.equal(await button('Lưu hồ sơ').isEnabled(), false);
-  await page.getByRole('textbox', { name: 'Email', exact: true }).fill('synthetic@example.invalid');
-  await button('Lưu hồ sơ').click(); await page.getByText('Khang thử', { exact: true }).waitFor();
-  await button('Bảo mật tài khoản').click();
-  await page.getByText('Chưa có dịch vụ tài khoản; chưa thể bật xác thực hai lớp', { exact: true }).waitFor();
-  checks.push('profile-edit-validation-and-no-false-two-factor-claim');
-
-  await visit('/notifications', 'notifications');
-  await button('Đánh dấu tất cả đã đọc').click();
-  assert.equal(await button('Đánh dấu tất cả đã đọc').isEnabled(), false);
-  await button('Trợ lý thanh toán cần phê duyệt').click(); await page.getByTestId('agents-screen').waitFor();
-  checks.push('notifications-read-all-and-route-to-destination');
-
-  for (const [path, title, filename] of [['/message', 'Ảnh tin nhắn OTP', 'tin-nhan-otp-mau.png'], ['/link', 'Ảnh QR .invalid', 'qr-mau.invalid.png'], ['/voice', 'WAV im lặng 2,5 giây', 'im-lang-2.5-giay.wav']]) {
-    await visit(path); await button('Thử với ví dụ').click(); await button(title).click(); await page.getByText(filename, { exact: true }).waitFor();
-    if (path === '/message') await page.getByText('Đồng ý xử lý ảnh', { exact: true }).waitFor();
-    if (path === '/link') assert.equal(await page.getByText('Đồng ý xử lý ảnh', { exact: true }).count(), 0);
+  for (const kind of ['message', 'link', 'job', 'voice']) {
+    const action = home.getByTestId(`start-${kind}`);
+    const dock = await page.getByTestId('module-dock').boundingBox();
+    const item = await action.boundingBox();
+    assert.ok(dock && item && item.y + item.height <= dock.y, `${kind} is visible without scrolling`);
+    await action.click();
+    await page.getByTestId(`${kind}-screen`).waitFor();
+    await page.getByTestId('tab-home').click();
+    await page.waitForURL(url => url.pathname === '/');
   }
   assert.equal(analysisRequests, 0);
-  checks.push('bundled-synthetic-image-qr-wav-load-and-preserve-consent-boundary');
+  await shot('focused-home');
+  checks.push('all-four-checks-are-visible-and-one-tap-from-home');
+
+  for (const path of ['/community', '/graph', '/agents', '/gateway', '/logs', '/contacts', '/notifications', '/profile']) {
+    const response = await page.goto(base + path, { waitUntil: 'networkidle' });
+    if (response?.status() !== 404) await page.getByText('Không tìm thấy trang', { exact: true }).waitFor();
+  }
+  checks.push('retired-preview-routes-cannot-open');
+
+  await visit('/', 'overview');
+  await page.getByTestId('tab-history').click();
+  await page.getByText('Chưa có kết quả', { exact: true }).waitFor();
+  await button('Kiểm tra nội dung').click();
+  await home.waitFor();
+  await page.waitForURL(url => url.pathname === '/');
+  checks.push('empty-history-returns-to-the-checks');
 
   let cases = 0;
   await page.route('**/api/v1/analyze', async route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
@@ -145,33 +57,59 @@ try {
       wage: { explanation_vi: 'Quy đổi thử với giả định số giờ được ghi rõ.' }, verify_steps_vi: ['Đối chiếu doanh nghiệp.'], not_checked_vi: ['Chưa xác minh nhà tuyển dụng.'], floors_vi: [],
     },
   }) }));
-  await visit('/job', 'job');
-  await page.getByTestId('analysis-input').fill('Nội dung tự soạn cho kiểm thử tiêu chí.'); await page.getByTestId('submit-analysis').click();
-  await page.getByTestId('result-screen').getByText('Nguy cơ cao', { exact: true }).waitFor();
-  await button('Các tiêu chí đã xét').click(); await page.getByText('Lý do theo tiêu chí mẫu.', { exact: true }).waitFor();
-  await button('Mức lương và giả định').click(); await page.getByText('Quy đổi thử với giả định số giờ được ghi rõ.', { exact: true }).waitFor();
+  await home.getByTestId('start-job').click();
+  const job = page.getByTestId('job-screen');
+  await job.getByTestId('analysis-input').fill('Nội dung tự soạn cho kiểm thử tiêu chí.');
+  await job.getByTestId('submit-analysis').click();
+  const result = page.getByTestId('result-screen');
+  await result.getByText('Nguy cơ cao', { exact: true }).waitFor();
+  await button('Các tiêu chí đã xét').click();
+  await page.getByText('Lý do theo tiêu chí mẫu.', { exact: true }).waitFor();
+  await button('Mức lương và giả định').click();
+  await page.getByText('Quy đổi thử với giả định số giờ được ghi rõ.', { exact: true }).waitFor();
   await button('Đóng kết quả').click();
-  await page.getByTestId('job-screen').getByRole('button', { name: 'Hồ sơ và cài đặt', exact: true }).click();
+  await job.getByRole('button', { name: 'Về trang Kiểm tra', exact: true }).click();
+  await home.getByText('Gần đây', { exact: true }).waitFor();
+  await home.getByRole('button', { name: 'Xem tất cả', exact: true }).click();
+  const history = page.getByTestId('recent-screen');
+  const entry = history.getByRole('button', { name: 'Tuyển dụng, Nguy cơ cao', exact: true });
+  await entry.waitFor();
+  assert.equal(await history.getByRole('button', { name: 'Xóa kết quả 1', exact: true }).count(), 0);
+  await button('Bộ lọc').click();
+  await history.getByRole('combobox', { name: 'Mức nguy cơ' }).selectOption('SAFE');
+  await history.getByText('Không có kết quả phù hợp', { exact: true }).waitFor();
+  await button('Xóa bộ lọc').click();
+  await entry.click();
+  await result.getByText('Nguy cơ cao', { exact: true }).waitFor();
+  await button('Đóng kết quả').click();
+  await history.getByRole('button', { name: 'Sửa', exact: true }).click();
+  await history.getByRole('button', { name: 'Xóa kết quả 1', exact: true }).click();
+  await history.getByRole('button', { name: 'Xác nhận xóa kết quả', exact: true }).click();
+  await history.getByText('Chưa có kết quả', { exact: true }).waitFor();
+  checks.push('job-details-and-consistent-history-filter-open-delete');
+
+  await page.getByTestId('tab-home').click();
+  await home.getByRole('button', { name: 'Cài đặt', exact: true }).click();
   await page.getByText('Giữ lịch sử trong phiên', { exact: true }).click();
   await button('Đóng cài đặt').click();
-  await page.getByTestId('job-screen').getByTestId('analysis-input').fill('Lần kiểm tra không ghi thêm lịch sử.');
-  await page.getByTestId('job-screen').getByTestId('submit-analysis').click(); await page.getByTestId('result-screen').waitFor();
+  await home.getByTestId('start-job').click();
+  await job.getByTestId('analysis-input').fill('Lần kiểm tra không ghi thêm lịch sử.');
+  await job.getByTestId('submit-analysis').click();
+  await result.getByText('Nguy cơ cao', { exact: true }).waitFor();
   await button('Đóng kết quả').click();
-  await page.getByTestId('job-screen').getByRole('button', { name: 'ShipCODE SENTINAL · Tổng quan', exact: true }).click();
-  await page.getByTestId('overview-screen').getByText('Lượt kiểm tra', { exact: true }).locator('..').getByText('1', { exact: true }).waitFor();
+  await page.getByTestId('tab-history').click();
+  await history.getByText('Đang tắt lưu lịch sử', { exact: true }).waitFor();
   assert.equal(cases, 2);
-  checks.push('job-criteria-and-wage-render-without-lowering-verdict-and-history-toggle-stops-new-records');
+  checks.push('disabling-history-keeps-result-available-without-adding-it');
 
-  await visit('/settings', 'settings'); await page.getByRole('combobox', { name: 'Chế độ hiển thị', exact: true }).selectOption('dark');
-  for (const [path, id] of [['/', 'overview'], ['/scan', 'scan'], ['/community', 'community'], ['/library', 'library'], ['/graph', 'graph'], ['/agents', 'agents'], ['/gateway', 'gateway'], ['/logs', 'logs']]) {
+  await visit('/settings', 'settings');
+  await page.getByRole('combobox', { name: 'Chế độ hiển thị', exact: true }).selectOption('dark');
+  for (const [path, id] of [['/', 'overview'], ['/recent', 'recent'], ['/guide', 'guide'], ['/settings', 'settings']]) {
     await visit(path, id);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await shot(id + '-dark');
   }
-  const storage = await page.evaluate(() => ({ ...localStorage }));
-  assert.deepEqual(Object.keys(storage), ['sentinal.preferences.v1']);
-  assert.deepEqual(Object.keys(JSON.parse(storage['sentinal.preferences.v1'])).sort(), ['haptics', 'theme']);
-  checks.push('new-pages-dark-no-overflow-and-no-profile-report-or-contact-persistence');
+  checks.push('focused-navigation-dark-no-overflow');
   assert.deepEqual(errors, []);
   await writeFile('artifacts/features-report.json', JSON.stringify({ checks, total: checks.length, errors, nativeTested: false }, null, 2));
   console.log(JSON.stringify({ status: 'PASS', checks: checks.length, runtimeErrors: errors.length }));

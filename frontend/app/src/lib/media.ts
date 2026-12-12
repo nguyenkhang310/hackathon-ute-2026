@@ -25,7 +25,7 @@ export async function takePhoto(): Promise<Media | null> {
     size: asset.fileSize ?? (Platform.OS !== 'web' ? new LocalFile(asset.uri).size : 0), file: asset.file };
 }
 export function releaseMedia(media: Media | null) {
-  if (!media || media.owned === false) return;
+  if (!media) return;
   if (Platform.OS === 'web') {
     if (media.uri.startsWith('blob:')) URL.revokeObjectURL(media.uri);
     return;

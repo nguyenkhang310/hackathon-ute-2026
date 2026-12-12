@@ -1,2 +1,5 @@
 import { Redirect } from 'expo-router';
-export default function More() { return <Redirect href="/library" />; }
+
+export default function MoreRedirect() {
+  return <Redirect href="/settings" />;
+}
