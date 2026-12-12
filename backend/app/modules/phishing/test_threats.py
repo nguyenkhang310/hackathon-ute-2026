@@ -16,6 +16,28 @@ class ThreatTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         threats._CACHE.clear()
 
+    async def test_live_format_protobuf_negative_and_canonical_match(self):
+        # Independent captured wire shape from Google v5, public synthetic domains only.
+        for payload, expected in [
+            (bytes.fromhex("120308ac02"), "NO_MATCH"),
+            (b"\x0a\x11\x0a\x0cexample.com/\x12\x01\x02\x12\x03\x08\xac\x02", "MATCH"),
+            (b"\x12\x03\x08", "UNAVAILABLE"),
+            (b"\x12\x03\x08\xac\x02\x0a\xff", "UNAVAILABLE"),
+        ]:
+            with self.subTest(expected=expected):
+                threats._CACHE.clear()
+                async with httpx.AsyncClient(
+                    transport=httpx.MockTransport(
+                        lambda _, value=payload: httpx.Response(
+                            200, content=value, headers={"content-type": "application/x-protobuf"}
+                        )
+                    )
+                ) as client:
+                    actual = await threats.lookup_url(
+                        "https://example.com/", api_key="fixture", client=client
+                    )
+                    self.assertEqual(expected, actual["status"])
+
     async def test_missing_key_never_connects(self):
         with patch.dict("os.environ", {"SAFE_BROWSING_API_KEY": ""}):
             result = await threats.lookup_url("https://www.google.com/")

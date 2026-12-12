@@ -9,8 +9,9 @@ import os
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
+from app.modules.phishing.presentation import url_finding
 from app.modules.phishing.rules import URLValidationError, analyze_url, validate_url
 from app.schemas.analysis import PreparedInput, Signal
 from app.services.context import AnalysisContext
@@ -109,6 +110,42 @@ def _ti_result(result: dict[str, Any], context: AnalysisContext) -> dict[str, An
 class EvidenceExplanation(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     explanation_vi: str = Field(min_length=1, max_length=1200)
+
+
+def _explanation_options(signals: list[dict[str, Any]]) -> list[str]:
+    """Constrain AI wording to verified backend facts, not unsupported claims.
+
+    Gemini selects presentation from a small server-owned catalog. In particular
+    a schema-valid sentence cannot invent a blacklist lookup or an authority.
+    """
+    catalog = {
+        "URL_IP_HOST": "Liên kết dùng địa chỉ IP thay tên miền; hãy đối chiếu qua kênh chính thức.",
+        "URL_IDN_HOST": (
+            "Tên miền có Unicode/Punycode. Unicode có thể hợp lệ; cần đọc kỹ cách viết."
+        ),
+        "URL_MIXED_SCRIPT_HOST": (
+            "Tên miền trộn bảng chữ khác nhau. Một số ký tự nhìn giống chữ Latin "
+            "nhưng dẫn tới tên miền khác; hãy so sánh cả dạng Punycode."
+        ),
+        "URL_CONFUSABLE_HOST": (
+            "Tên miền chứa ký tự Unicode có hình dáng gần giống chữ Latin. "
+            "Đây là dấu hiệu cần xác minh, chưa chứng minh giả mạo một thương hiệu."
+        ),
+        "URL_USERINFO": "Phần trước dấu @ có thể gây nhầm lẫn; hostname sau dấu @ mới là đích.",
+        "URL_ML_PHISHING": (
+            "Model local nhận thấy đặc trưng URL giống mẫu phishing đã học. "
+            "Ước lượng chưa hiệu chuẩn và model vẫn có thể báo nhầm hoặc bỏ sót."
+        ),
+        "URL_THREAT_INTELLIGENCE_MATCH": (
+            "Nguồn threat intelligence đã trả kết quả khớp. "
+            "Hãy dừng nhập thông tin và xác minh qua kênh độc lập."
+        ),
+    }
+    options = list(dict.fromkeys(catalog.get(s["code"], s["message_vi"]) for s in signals))[:6]
+    combined = " ".join(options)
+    if combined and len(combined) <= 1200:
+        options.append(combined)
+    return list(dict.fromkeys(options))
 
 
 def _signal(
@@ -235,6 +272,7 @@ async def analyze_phishing(prepared: PreparedInput, context: AnalysisContext) ->
     ):
         risk = "SUSPICIOUS"
     details: dict[str, Any] = {
+        "url_findings": [url_finding(raw) for raw in valid],
         "ml": ml,
         "rules": {"status": rules_status, "signal_count": rule_count},
         "threat_intelligence": ti,
@@ -266,19 +304,34 @@ async def analyze_phishing(prepared: PreparedInput, context: AnalysisContext) ->
                     {"code": s["code"], "message_vi": s["message_vi"], "source": s["source"]}
                     for s in signals
                 ]
+                options = _explanation_options(signals)
+                output_schema = create_model(
+                    "GroundedEvidenceExplanation",
+                    __base__=EvidenceExplanation,
+                    explanation_vi=(
+                        str,
+                        Field(
+                            min_length=1,
+                            max_length=1200,
+                            json_schema_extra={"enum": [option for option in options]},
+                        ),
+                    ),
+                )
                 async with asyncio.timeout(min(15, context.budget.seconds_remaining())):
                     output = await context.provider.analyze_structured(
                         "explain_evidence",
                         json.dumps(evidence, ensure_ascii=False),
-                        EvidenceExplanation,
+                        output_schema,
                         context,
                     )
                 if isinstance(output, BaseModel):
                     output = output.model_dump()
                 explanation = EvidenceExplanation.model_validate(output).explanation_vi
+                if explanation not in options:
+                    raise ValueError("Ungrounded explanation")
                 details["explanation_vi"] = public_text(explanation, context)
                 stage.update(
-                    status="ok", detail_vi="Chỉ giải thích bằng chứng backend đã xác minh."
+                    status="ok", detail_vi="AI chọn lời giải thích trong các câu backend xác minh."
                 )
             except Exception:
                 stage.update(

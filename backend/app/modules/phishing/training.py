@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .features import FEATURE_NAMES, FEATURE_VERSION, extract_features, normalize_and_group
-from .ml import MODEL_FORMAT, artifact_id, predict_url
+from .ml import FOREST_FORMAT, MODEL_FORMAT, artifact_id, predict_url
 from .rules import URLValidationError, analyze_url
 
 SOURCE_URL = "https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset"
@@ -43,10 +43,18 @@ def rule_positive(signals: list[dict[str, Any]]) -> bool:
     )
 
 
-def _write_json(path: Path, content: Any) -> None:
+def _write_json(path: Path, content: Any, *, compact: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(json.dumps(content, indent=2, allow_nan=False), encoding="utf-8")
+    temporary.write_text(
+        json.dumps(
+            content,
+            indent=None if compact else 2,
+            separators=(",", ":") if compact else None,
+            allow_nan=False,
+        ),
+        encoding="utf-8",
+    )
     temporary.replace(path)
 
 
@@ -101,11 +109,20 @@ def load_dataset(path: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
 
 
 def train_and_evaluate(
-    dataset: Path, model_path: Path, output: Path, seed: int = 20261212
+    dataset: Path,
+    model_path: Path,
+    output: Path,
+    seed: int = 20261212,
+    algorithm: str = "logistic",
 ) -> dict[str, Any]:
-    """Fit scaler/model only on train; tune threshold only on validation; test once."""
+    """Train on train only; select threshold on validation; report exploratory test.
+
+    This project has reused the same test split after earlier audits. It is not
+    an untouched lockbox or independent-source pretrained-model comparison.
+    """
     import numpy as np
     import sklearn  # type: ignore[import-untyped]
+    from sklearn.ensemble import RandomForestClassifier  # type: ignore[import-untyped]
     from sklearn.linear_model import LogisticRegression  # type: ignore[import-untyped]
     from sklearn.metrics import (  # type: ignore[import-untyped]
         confusion_matrix,
@@ -128,10 +145,29 @@ def train_and_evaluate(
     assert not (domains["train"] & domains["test"])
     assert not (domains["train"] & domains["validation"])
     assert not (domains["validation"] & domains["test"])
-    scaler = StandardScaler().fit(x[indices["train"]])
-    model = LogisticRegression(C=1.0, max_iter=1000, random_state=seed)
+    if algorithm == "logistic":
+        scaler = StandardScaler().fit(x[indices["train"]])
+        inference_x = scaler.transform(x)
+        model = LogisticRegression(C=1.0, max_iter=1000, random_state=seed)
+        algorithm_description = "sklearn LogisticRegression C=1; StandardScaler train-only"
+    elif algorithm == "random-forest":
+        inference_x = x
+        model = RandomForestClassifier(
+            n_estimators=64,
+            max_depth=12,
+            min_samples_leaf=5,
+            max_features=1.0,
+            n_jobs=2,
+            random_state=seed,
+        )
+        algorithm_description = (
+            "sklearn RandomForestClassifier 64 trees; depth<=12; "
+            "leaf>=5; all features; CPU 2 threads"
+        )
+    else:
+        raise ValueError("Unsupported algorithm")
     training_start = time.perf_counter()
-    model.fit(scaler.transform(x[indices["train"]]), y[indices["train"]])
+    model.fit(inference_x[indices["train"]], y[indices["train"]])
     training_seconds = time.perf_counter() - training_start
 
     def metrics(truth: Any, predicted: Any) -> dict[str, Any]:
@@ -148,7 +184,7 @@ def train_and_evaluate(
         }
 
     validation_y = y[indices["validation"]]
-    validation_probability = model.predict_proba(scaler.transform(x[indices["validation"]]))[:, 1]
+    validation_probability = model.predict_proba(inference_x[indices["validation"]])[:, 1]
     threshold_results = [
         (float(threshold), metrics(validation_y, validation_probability >= threshold))
         for threshold in np.linspace(0.05, 0.95, 181)
@@ -170,17 +206,40 @@ def train_and_evaluate(
         }
         for name, index in indices.items()
     }
+    parameters: dict[str, Any]
+    if algorithm == "logistic":
+        parameters = {
+            "means": scaler.mean_.tolist(),
+            "scales": scaler.scale_.tolist(),
+            "coefficients": model.coef_[0].tolist(),
+            "intercept": float(model.intercept_[0]),
+        }
+    else:
+        trees = []
+        for estimator in model.estimators_:
+            tree = estimator.tree_
+            nodes = []
+            for node_index in range(tree.node_count):
+                values = tree.value[node_index, 0]
+                nodes.append(
+                    [
+                        int(tree.feature[node_index]),
+                        float(tree.threshold[node_index]),
+                        int(tree.children_left[node_index]),
+                        int(tree.children_right[node_index]),
+                        float(values[1] / values.sum()),
+                    ]
+                )
+            trees.append(nodes)
+        parameters = {"trees": trees}
     payload = {
-        "format": MODEL_FORMAT,
+        "format": MODEL_FORMAT if algorithm == "logistic" else FOREST_FORMAT,
         "feature_version": FEATURE_VERSION,
         "feature_names": list(FEATURE_NAMES),
-        "means": scaler.mean_.tolist(),
-        "scales": scaler.scale_.tolist(),
-        "coefficients": model.coef_[0].tolist(),
-        "intercept": float(model.intercept_[0]),
+        **parameters,
         "threshold": threshold,
         "metadata": {
-            "algorithm": "sklearn LogisticRegression C=1; StandardScaler train-only",
+            "algorithm": algorithm_description,
             "sklearn_version": sklearn.__version__,
             "source": SOURCE_URL,
             "dataset_license": "CC BY 4.0",
@@ -193,7 +252,9 @@ def train_and_evaluate(
             "threshold_policy": "maximum validation F1",
             "calibrated": False,
             "training_features": "Canonical hostname only; no scheme/path/query/leading www",
-            "revision_reason": "v2 removes v1 acquisition bias found during dataset audit",
+            "revision_reason": (
+                "Host-only features remove v1 acquisition bias; RF chosen on validation"
+            ),
             "source_code_sha256": {
                 name: _sha(Path(__file__).with_name(name))
                 for name in ("features.py", "rules.py", "training.py")
@@ -201,11 +262,11 @@ def train_and_evaluate(
         },
     }
     payload["model_id"] = artifact_id(payload)
-    _write_json(model_path, payload)
+    _write_json(model_path, payload, compact=True)
 
     test_index = indices["test"]
     truth = y[test_index]
-    probability = model.predict_proba(scaler.transform(x[test_index]))[:, 1]
+    probability = model.predict_proba(inference_x[test_index])[:, 1]
     ml_predicted = probability >= threshold
     rule_predicted = np.asarray(
         [rule_positive(analyze_url(records[i]["url"])["signals"]) for i in test_index]
@@ -247,6 +308,8 @@ def train_and_evaluate(
     report = {
         "status": "measured",
         "model_id": payload["model_id"],
+        "algorithm": algorithm_description,
+        "model_artifact_bytes": model_path.stat().st_size,
         "dataset_sha256": dataset_sha,
         "source": SOURCE_URL,
         "license": "CC BY 4.0",
@@ -334,8 +397,11 @@ def main() -> None:
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=20261212)
+    parser.add_argument("--algorithm", choices=("logistic", "random-forest"), default="logistic")
     args = parser.parse_args()
-    report = train_and_evaluate(args.dataset, args.model.resolve(), args.output, args.seed)
+    report = train_and_evaluate(
+        args.dataset, args.model.resolve(), args.output, args.seed, args.algorithm
+    )
     print(
         json.dumps(
             {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import time
 from collections import OrderedDict, deque
 from collections.abc import AsyncIterator, MutableMapping
@@ -37,16 +38,17 @@ class RequestGuards:
     forwarded header. Deployments with a proxy need a separately reviewed policy.
     """
 
-    def __init__(self, app: Any, *, limit: int = 20) -> None:
+    def __init__(self, app: Any, *, limit: int = 20, origins: set[str] | None = None) -> None:
         self.app = app
         self.limit = limit
+        self.origins = ORIGINS if origins is None else origins
         self.peers: OrderedDict[str, deque[float]] = OrderedDict()
         self.upload_slots = asyncio.Semaphore(4)
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] == "http":
             origin = dict(scope.get("headers", [])).get(b"origin", b"").decode("latin1")
-            if origin and origin not in ORIGINS:
+            if origin and origin not in self.origins:
                 response = JSONResponse(
                     {
                         "error": {
@@ -177,6 +179,12 @@ def create_app(
 
         load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False, interpolate=False)
     config = (os.environ if load_environment else {}) if settings is None else settings
+    origins = set(ORIGINS)
+    extension_id = config.get("CHROME_EXTENSION_ID", "").strip()
+    if extension_id:
+        if not re.fullmatch("[a-p]{32}", extension_id):
+            raise ValueError("CHROME_EXTENSION_ID must be a 32-character Chrome ID")
+        origins.add(f"chrome-extension://{extension_id}")
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -237,18 +245,13 @@ def create_app(
     )
     application.state.analysis_slots = asyncio.Semaphore(4)
     application.state.voice_slots = asyncio.Semaphore(1)
-    application.add_middleware(RequestGuards, limit=rate_limit)
+    application.add_middleware(RequestGuards, limit=rate_limit, origins=origins)
     application.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
     )
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-            "http://localhost:4173",
-            "http://127.0.0.1:4173",
-        ],
+        allow_origins=sorted(origins),
         allow_credentials=False,
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],

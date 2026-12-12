@@ -133,6 +133,36 @@ def _signal(code: str, message: str, evidence: str, severity: str = "low") -> di
     }
 
 
+def unicode_warnings(hostname: str) -> tuple[bool, bool]:
+    """Small offline heuristic, not a full Unicode UTS #39 implementation.
+
+    Check each label separately: mixed Latin/Cyrillic/Greek scripts, or a label
+    made exclusively from a small set of commonly confused Cyrillic/Greek
+    letters. IDN alone is not evidence of impersonating a particular brand.
+    """
+    try:
+        unicode_host = hostname.encode("ascii").decode("idna")
+    except UnicodeError:
+        return False, False
+    lookalikes = set("аесорхуіјѕԁԛӏΑΒΕΖΗΙΚΜΝΟΡΤΥΧαεικνορτυχω")
+    mixed = confusable = False
+    for label in unicode_host.split("."):
+        letters = [c for c in label if c.isalpha()]
+        scripts = {
+            prefix
+            for c in letters
+            for prefix in ("LATIN", "CYRILLIC", "GREEK")
+            if unicodedata.name(c, "").startswith(prefix)
+        }
+        mixed |= len(scripts) > 1
+        confusable |= (
+            bool(letters)
+            and any(ord(c) > 127 for c in letters)
+            and all(c in lookalikes or c.isascii() for c in letters)
+        )
+    return mixed, confusable
+
+
 def analyze_url(raw: str) -> dict[str, Any]:
     """Return observable warnings and a URL origin with sensitive parts omitted.
 
@@ -158,6 +188,18 @@ def analyze_url(raw: str) -> dict[str, Any]:
                 f"Tên miền IDN chuẩn hóa: {parsed.public_url}",
             )
         )
+        mixed, confusable = unicode_warnings(parsed.hostname)
+        if mixed or confusable:
+            signals.append(
+                _signal(
+                    "URL_MIXED_SCRIPT_HOST" if mixed else "URL_CONFUSABLE_HOST",
+                    "Tên miền trộn bảng chữ Latin/Greek/Cyrillic; ký tự có thể gây nhầm thị giác."
+                    if mixed
+                    else "Tên miền có ký tự Unicode gần giống chữ Latin; cần đối chiếu.",
+                    "Heuristic Unicode offline, không xác minh thương hiệu hay toàn bộ UTS #39.",
+                    "medium",
+                )
+            )
     if parsed.has_userinfo:
         signals.append(
             _signal(

@@ -29,6 +29,99 @@ _PRIVACY_NOTE = (
 )
 
 
+def _wire_fields(data: bytes) -> list[tuple[int, int, int | bytes]]:
+    """Bounded protobuf wire reader; no code generation or downloaded code.
+
+    urls.search currently returns application/x-protobuf even when JSON is
+    requested. Only the documented SearchUrlsResponse/ThreatUrl/Duration fields
+    are interpreted. Unknown wire fields are skipped, not used as evidence.
+    """
+    offset = 0
+
+    def varint() -> int:
+        nonlocal offset
+        value = 0
+        for shift in range(0, 70, 7):
+            if offset >= len(data):
+                raise ValueError("Truncated protobuf")
+            byte = data[offset]
+            offset += 1
+            value |= (byte & 127) << shift
+            if byte < 128:
+                if value > 2**64 - 1:
+                    raise ValueError("Oversized integer")
+                return value
+        raise ValueError("Invalid protobuf")
+
+    fields: list[tuple[int, int, int | bytes]] = []
+    while offset < len(data):
+        if len(fields) >= 4096:
+            raise ValueError("Too many fields")
+        key = varint()
+        number, wire = key >> 3, key & 7
+        if number == 0:
+            raise ValueError("Invalid field")
+        if wire == 0:
+            fields.append((number, wire, varint()))
+            continue
+        size = varint() if wire == 2 else {1: 8, 5: 4}.get(wire)
+        if size is None or size > len(data) - offset:
+            raise ValueError("Invalid wire size")
+        fields.append((number, wire, data[offset : offset + size]))
+        offset += size
+    return fields
+
+
+def _protobuf_payload(data: bytes) -> dict[str, Any]:
+    # Google API definitions: developers.google.com/safe-browsing/reference/rest/v5/urls/search
+    names = {
+        1: "MALWARE",
+        2: "SOCIAL_ENGINEERING",
+        3: "UNWANTED_SOFTWARE",
+        4: "POTENTIALLY_HARMFUL_APPLICATION",
+    }
+    threats: list[dict[str, Any]] = []
+    duration = None
+    for field, wire, value in _wire_fields(data):
+        if field not in {1, 2}:
+            continue
+        if wire != 2 or not isinstance(value, bytes):
+            raise ValueError("Unexpected field type")
+        if field == 2:
+            if duration is not None:
+                raise ValueError("Duplicate duration")
+            parts = _wire_fields(value)
+            if any(n not in {1, 2} or w != 0 for n, w, _ in parts):
+                raise ValueError("Invalid duration")
+            if len({n for n, _, _ in parts}) != len(parts):
+                raise ValueError("Duplicate duration component")
+            values = {n: v for n, _, v in parts}
+            seconds, nanos = values.get(1, 0), values.get(2, 0)
+            if not isinstance(seconds, int) or not isinstance(nanos, int) or nanos >= 10**9:
+                raise ValueError("Invalid duration")
+            duration = f"{seconds + nanos / 10**9:.9f}s"
+        else:
+            urls, enums = [], []
+            for n, w, v in _wire_fields(value):
+                if n == 1 and w == 2 and isinstance(v, bytes):
+                    urls.append(v.decode("utf-8", errors="strict"))
+                elif n == 2 and w == 0 and isinstance(v, int):
+                    enums.append(v)
+                elif n == 2 and w == 2 and isinstance(v, bytes):
+                    # ThreatType is a packed enum (values 0..4 fit one byte).
+                    if any(e > 127 for e in v):
+                        raise ValueError("Unknown threat enum")
+                    enums.extend(v)
+                elif n in {1, 2}:
+                    raise ValueError("Invalid threat field")
+            if len(urls) != 1 or not enums or any(e not in names for e in enums):
+                raise ValueError("Unknown threat result")
+            threats.append({"url": urls[0], "threatTypes": [names[e] for e in enums]})
+    if duration is None:
+        raise ValueError("Missing duration")
+    return {"threats": threats, "cacheDuration": duration}
+
+
 def _result(
     status: str, provider: str, note: str, types: list[str] | None = None
 ) -> dict[str, Any]:
@@ -150,7 +243,12 @@ async def lookup_url(
         )
         if response.status_code != 200 or len(response.content) > 262_144:
             raise ValueError("Unavailable upstream")
-        payload = response.json()
+        content_type = response.headers.get("content-type", "").split(";")[0].strip()
+        payload = (
+            _protobuf_payload(response.content)
+            if content_type == "application/x-protobuf"
+            else response.json()
+        )
         duration = payload.get("cacheDuration", "")
         if not isinstance(duration, str) or not re.fullmatch(r"\d+(?:\.\d{1,9})?s", duration):
             raise ValueError("Invalid cache duration")
@@ -165,8 +263,12 @@ async def lookup_url(
             if not isinstance(item, dict) or not isinstance(item.get("url"), str):
                 raise ValueError("Unexpected threat URL")
             # Google's result may contain a host-suffix expression of our root.
-            matched = urlsplit(item["url"])
             requested = urlsplit(target)
+            expression = item["url"]
+            # Live v5 protobuf returns canonical host/path expressions without a scheme.
+            matched = urlsplit(
+                expression if "://" in expression else f"{requested.scheme}://{expression}"
+            )
             if (
                 matched.scheme != requested.scheme
                 or not matched.hostname

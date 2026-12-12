@@ -287,14 +287,19 @@ async def _finish(
     result = await _analyze(prepared, context)
     if extraction is not None:
         result["limitations_vi"].extend(extraction.limitations_vi)
-        if extraction.analysis_mode == "REAL":
+        if extraction.analysis_mode == "MOCK":
+            result["analysis_mode"] = "MOCK"
+        elif extraction.analysis_mode == "REAL" and result["analysis_mode"] != "MOCK":
             result["analysis_mode"] = "REAL"
         if not extraction.complete:
             result["status"] = "PARTIAL" if prepared.text or result["signals"] else "NEED_REVIEW"
             if result["risk_level"] == "SAFE":
                 result["risk_level"] = "UNKNOWN"
             for status in result["module_statuses"]:
-                status.update(status="PARTIAL", error_code=extraction.error_code)
+                if status["status"] == "SUCCEEDED":
+                    status["status"] = "PARTIAL"
+                if status["error_code"] is None:
+                    status["error_code"] = extraction.error_code
     for field in ("reasons_vi", "recommendations_vi", "limitations_vi"):
         result[field] = list(dict.fromkeys(public_text(v, context) for v in result[field]))
     await _persist(request, prepared, result)

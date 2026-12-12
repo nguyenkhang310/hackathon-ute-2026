@@ -460,6 +460,38 @@ def test_gemini_cannot_return_risk_fields_or_receive_url(app, monkeypatch):
     assert "token" not in json.dumps(prompts)
 
 
+@pytest.mark.parametrize("grounded", [False, True])
+def test_gemini_explanation_must_match_backend_catalog(app, monkeypatch, grounded):
+    calls = []
+    invented = "Google xác nhận URL nằm trong blacklist lừa đảo."
+
+    class Provider:
+        async def analyze_structured(self, task, content, schema, context):
+            options = schema.model_json_schema()["properties"]["explanation_vi"]["enum"]
+            assert options and invented not in options
+            assert task == "explain_evidence"
+            calls.append((json.loads(content), options))
+            # This free-form sentence passes the base string schema, but it has
+            # no evidence behind it and must fail the server membership check.
+            return {"explanation_vi": options[0] if grounded else invented}
+
+    monkeypatch.setenv("PHISHING_GEMINI_EXPLANATIONS", "true")
+    app.state.provider = Provider()
+    app.state.external_ai_allowed = True
+    response = call(app, json={"input_type": "url", "url": "https://127.0.0.1/private?token=x"})
+    result = response.json()
+    assert response.status_code == 200 and result["risk_level"] == "SUSPICIOUS"
+    details = result["phishing_details"]
+    assert len(calls) == 1
+    assert "127.0.0.1" not in json.dumps(calls) and "token" not in json.dumps(calls)
+    if grounded:
+        assert details["explanation_vi"] == calls[0][1][0]
+        assert details["stages"][-1]["status"] == "ok"
+    else:
+        assert "explanation_vi" not in details and invented not in response.text
+        assert details["stages"][-1]["status"] == "unavailable"
+
+
 def test_admission_bounds_concurrent_bodies_before_reading_fifth():
     async def run():
         first_four_reading = asyncio.Event()
