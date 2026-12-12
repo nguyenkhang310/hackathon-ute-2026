@@ -77,6 +77,22 @@ SKILLED = re.compile(
     r"\+?\s?nam|tot nghiep (?:dai hoc|cao dang|thac si)|ky su|engineer|senior|truong phong|"
     r"giam doc|manager|team lead|chuyen gia|bac si|luat su)\b"
 )
+_SKILL_NEGATED = re.compile(r"(?:duoi|khong can|chua can|khong yeu cau|khong bat buoc|chua co)\s$")
+_COMMISSION = re.compile(
+    r"\b(?:hoa hong|doanh so|thuong nong|thuong doanh so|doanh thu|thu nhap khong gioi han)\b"
+)
+_BASE = re.compile(r"\b(?:luong co ban|luong cung|luong co dinh|luong cb)\b")
+_RANGE_GAP = re.compile(r"\s?(?:-|–|~|den|toi)\s?")
+
+
+def is_skilled(folded: str) -> bool:
+    """A real experience/qualification requirement, not "dưới 1 năm"/"không cần 2 năm"."""
+    return any(
+        not _SKILL_NEGATED.search(folded[max(0, m.start() - 16) : m.start()])
+        for m in SKILLED.finditer(folded)
+    )
+
+
 _UNIT = {
     "gio": "hour",
     "h": "hour",
@@ -125,6 +141,7 @@ class WageAnalysis(BaseModel):
     band_vi: str
     easy_work: bool
     skilled: bool
+    commission_based: bool = False
     points: int
     explanation_vi: str
 
@@ -177,8 +194,11 @@ def _hours_per_day(folded: str) -> tuple[float, float] | None:
     return low, high
 
 
-def _candidates(folded: str) -> list[tuple[re.Match[str], int, int, Unit]]:
-    found: list[tuple[re.Match[str], int, int, Unit]] = []
+Candidate = tuple[int, int, int, int, Unit]  # start, end, low VND, high VND, unit
+
+
+def _candidates(folded: str) -> list[Candidate]:
+    found: list[Candidate] = []
     for match in _PAY.finditer(folded):
         a_raw, a_mult, b_raw, b_mult, period = match.groups()
         if not (a_mult or b_mult) and not period:
@@ -207,7 +227,22 @@ def _candidates(folded: str) -> list[tuple[re.Match[str], int, int, Unit]]:
             unit = "month"  # "Lương 10-15 triệu" with no period is a monthly salary.
         else:
             continue
-        found.append((match, low, high, unit))
+        previous = found[-1] if found else None
+        if (
+            previous
+            and previous[4] == unit
+            and _RANGE_GAP.fullmatch(folded[previous[1] : match.start()])
+        ):
+            # "Từ 60tr/tháng đến 200 triệu/tháng": one range, not two separate amounts.
+            found[-1] = (
+                previous[0],
+                match.end(),
+                min(previous[2], low),
+                max(previous[3], high),
+                unit,
+            )
+            continue
+        found.append((match.start(), match.end(), low, high, unit))
     return found
 
 
@@ -224,12 +259,13 @@ def analyze_wage(text: str, today: date | None = None) -> WageAnalysis | None:
     lowest_min = min(minimum.values())
     hours = _hours_per_day(folded)
     easy = bool(EASY.search(folded))
-    skilled = bool(SKILLED.search(folded))
+    skilled = is_skilled(folded)
     day_hours = int(cfg["default_hours_per_day"])
 
     best: WageAnalysis | None = None
-    for match, low, high, unit in candidates:
-        quote = mask_text(text[match.start() : match.end()].strip())
+    base: WageAnalysis | None = None
+    for start, end, low, high, unit in candidates:
+        quote = mask_text(text[start:end].strip())
         hourly_min = hourly_max = None
         if unit != "task":
             h_low, h_high = hours if hours else (day_hours, day_hours)
@@ -246,8 +282,31 @@ def analyze_wage(text: str, today: date | None = None) -> WageAnalysis | None:
         analysis = _grade(
             quote, unit, low, high, hours, hourly_min, hourly_max, avg, lowest_min, easy, skilled
         )
+        if base is None and _BASE.search(folded[max(0, start - 40) : start]):
+            base = analysis
         if best is None or _rank(analysis) > _rank(best):
             best = analysis
+    if (
+        best is not None
+        and base is not None
+        and best is not base
+        and best.band in {"VERY_HIGH", "ABNORMAL"}
+        and base.band in {"NORMAL", "HIGH", "BELOW_MINIMUM"}
+        and _COMMISSION.search(folded)
+    ):
+        # Sales jobs: the headline figure is mostly commission, not guaranteed pay.
+        best = best.model_copy(
+            update={
+                "commission_based": True,
+                "points": min(best.points, 5) if easy else 0,
+                "explanation_vi": (
+                    best.explanation_vi.rstrip(".")
+                    + f". Phần lớn là hoa hồng/thưởng không được đảm bảo; lương cơ bản "
+                    f"“{base.quote}” ≈ {_ratio(base.ratio_min or 0)} lần bình quân "
+                    f"(mức {base.band_vi})."
+                )[:480],
+            }
+        )
     return best
 
 
@@ -325,7 +384,7 @@ def _grade(
         if points and easy:
             text += " trong khi tin không yêu cầu kinh nghiệm/việc nhẹ."
         elif skilled:
-            text += "; tin yêu cầu chuyên môn/kinh nghiệm nên không tính là bất thường."
+            text += "; tin có yêu cầu kinh nghiệm/chuyên môn cụ thể nên không cộng điểm."
         else:
             text += "."
     return WageAnalysis(
