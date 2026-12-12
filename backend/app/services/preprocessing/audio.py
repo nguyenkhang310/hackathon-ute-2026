@@ -27,7 +27,7 @@ import array
 import math
 import sys
 import wave
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
@@ -39,7 +39,7 @@ MIN_SOUND_RATIO = 0.03
 MIN_SOUND_SECONDS = 0.3
 
 
-class SpeechPresence(str, Enum):
+class SpeechPresence(StrEnum):
     SOUND = "SOUND"  # enough energy; may be speech (or noise): ASR decides
     SILENT = "SILENT"  # provably silent: skip ASR, report NEED_REVIEW
     UNKNOWN = "UNKNOWN"  # cannot measure locally (MP3, non-16-bit WAV, decode error)
@@ -77,7 +77,11 @@ def wav_sound_seconds(path: Path) -> tuple[float, float] | None:
         samples = array.array("h", samples[::channels])  # first channel is enough for energy
     total = len(samples) / rate
     frame = max(1, rate * FRAME_MS // 1000)
-    loud = sum(1 for i in range(0, len(samples), frame) if _frame_rms(samples, i, frame) >= SOUND_RMS_THRESHOLD)
+    loud = sum(
+        1
+        for i in range(0, len(samples), frame)
+        if _frame_rms(samples, i, frame) >= SOUND_RMS_THRESHOLD
+    )
     return loud * frame / rate, total
 
 

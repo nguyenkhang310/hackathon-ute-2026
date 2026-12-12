@@ -52,7 +52,9 @@ def test_stack_info_is_masked(capture: tuple[logging.Logger, io.StringIO]) -> No
     assert "0912345678" not in stream.getvalue()
 
 
-def test_bad_format_args_do_not_break_logging_or_leak(capture: tuple[logging.Logger, io.StringIO]) -> None:
+def test_bad_format_args_do_not_break_logging_or_leak(
+    capture: tuple[logging.Logger, io.StringIO],
+) -> None:
     logger, stream = capture
     logger.info("hai tham số %s %s", "0912345678")  # noqa: PLE1206 - wrong arg count on purpose
     out = stream.getvalue()

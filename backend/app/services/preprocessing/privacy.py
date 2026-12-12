@@ -110,8 +110,12 @@ def _replace_urls(text: str) -> str:
 def _replace_accounts(text: str) -> str:
     def repl(match: re.Match[str]) -> str:
         digits = _digits(match.group(0))
-        # Amounts never start with 0; CCCD (12 digits) always does: "079203001234 đồng" must be masked.
-        if not digits.startswith("0") and len(digits) <= MAX_AMOUNT_DIGITS and _MONEY_AFTER.match(text[match.end() :]):
+        # Amounts never start with 0; CCCD (12 digits) does: "079203001234 đồng" must be masked.
+        if (
+            not digits.startswith("0")
+            and len(digits) <= MAX_AMOUNT_DIGITS
+            and _MONEY_AFTER.match(text[match.end() :])
+        ):
             return match.group(0)  # Amount of money, not an identifier.
         return mask_account(match.group(0))
 
@@ -128,7 +132,9 @@ def mask_text(text: str) -> str:
         return text
     masked = _replace_urls(text)
     masked = _PASSWORD_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}{MASKED_VALUE}", masked)
-    masked = _OTP_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}{MASK_CHAR * len(_digits(m.group(3)))}", masked)
+    masked = _OTP_RE.sub(
+        lambda m: f"{m.group(1)}{m.group(2)}{MASK_CHAR * len(_digits(m.group(3)))}", masked
+    )
     masked = _EMAIL_RE.sub(lambda m: f"{m.group(1)}***@{m.group(2)}", masked)
     masked = _PHONE_RE.sub(lambda m: mask_phone(m.group(0)), masked)
     return _replace_accounts(masked)

@@ -45,14 +45,24 @@ FILE_INPUT_TYPES = {"image", "qr", "audio"}
 # Sniffed kind -> (input types allowed, accepted extensions, accepted MIME aliases, stored ext)
 _KINDS: dict[str, tuple[set[str], set[str], set[str], str]] = {
     "png": ({"image", "qr"}, {".png"}, {"image/png"}, ".png"),
-    "jpeg": ({"image", "qr"}, {".jpg", ".jpeg"}, {"image/jpeg", "image/jpg", "image/pjpeg"}, ".jpg"),
+    "jpeg": (
+        {"image", "qr"},
+        {".jpg", ".jpeg"},
+        {"image/jpeg", "image/jpg", "image/pjpeg"},
+        ".jpg",
+    ),
     "wav": (
         {"audio"},
         {".wav"},
         {"audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"},
         ".wav",
     ),
-    "mp3": ({"audio"}, {".mp3"}, {"audio/mpeg", "audio/mp3", "audio/mpeg3", "audio/x-mpeg-3"}, ".mp3"),
+    "mp3": (
+        {"audio"},
+        {".mp3"},
+        {"audio/mpeg", "audio/mp3", "audio/mpeg3", "audio/x-mpeg-3"},
+        ".mp3",
+    ),
 }
 _MEDIA_TYPE = {"png": "image/png", "jpeg": "image/jpeg", "wav": "audio/wav", "mp3": "audio/mpeg"}
 _GENERIC_MIME = {"", "application/octet-stream", "binary/octet-stream"}
@@ -99,7 +109,10 @@ def _error(code: str) -> FileValidationError:
         "FILE_TOO_LARGE": (413, "Tệp vượt quá dung lượng cho phép."),
         "IMAGE_TOO_MANY_PIXELS": (413, "Ảnh có kích thước quá lớn."),
         "AUDIO_TOO_LONG": (413, "Đoạn ghi âm dài hơn thời lượng cho phép."),
-        "UNSUPPORTED_FILE_TYPE": (415, "Định dạng tệp chưa được hỗ trợ (ảnh PNG/JPEG, âm thanh WAV/MP3)."),
+        "UNSUPPORTED_FILE_TYPE": (
+            415,
+            "Định dạng tệp chưa được hỗ trợ (ảnh PNG/JPEG, âm thanh WAV/MP3).",
+        ),
         "FILE_TYPE_MISMATCH": (415, "Đuôi tệp hoặc loại tệp không khớp với nội dung thật."),
         "FILE_CORRUPTED": (415, "Tệp bị hỏng hoặc không đọc được."),
     }[code]
@@ -291,7 +304,7 @@ _MP3_RATES = {3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 120
 
 
 def _mp3_frame(header: bytes) -> tuple[int, int, int, int, int] | None:
-    """Parse a Layer III frame header -> (version_bits, bitrate_kbps, sample_rate, frame_len, mono)."""
+    """Parse a Layer III header -> (version_bits, bitrate_kbps, sample_rate, frame_len, mono)."""
     if len(header) < 4 or header[0] != 0xFF or (header[1] & 0xE0) != 0xE0:
         return None
     version = (header[1] >> 3) & 0x03
@@ -362,7 +375,12 @@ def _check_hints(kind: str, ext: str, client_mime: str) -> None:
 
 
 def _inspect(
-    path: Path, size: int, input_type: str, filename: str | None, content_type: str | None, limits: FileLimits
+    path: Path,
+    size: int,
+    input_type: str,
+    filename: str | None,
+    content_type: str | None,
+    limits: FileLimits,
 ) -> tuple[str, int | None, int | None, float | None]:
     """Blocking part of validation (runs in a worker thread): sniff, check hints, read metadata."""
     try:
@@ -380,7 +398,12 @@ def _inspect(
 
 
 def _inspect_open_file(
-    f: BinaryIO, size: int, input_type: str, filename: str | None, content_type: str | None, limits: FileLimits
+    f: BinaryIO,
+    size: int,
+    input_type: str,
+    filename: str | None,
+    content_type: str | None,
+    limits: FileLimits,
 ) -> tuple[str, int | None, int | None, float | None]:
     kind = _sniff(f.read(64))
     if kind is None or kind == "unsupported":
@@ -469,6 +492,6 @@ async def prepare_file(
             except FileNotFoundError:
                 pass
             except OSError:
-                pass  # Locked/quarantined: the TTL cleanup retries later. Never mask the real error.
+                pass  # Locked/quarantined: TTL cleanup retries later. Never mask the real error.
             with _active_lock:
                 _active_paths.discard(candidate)

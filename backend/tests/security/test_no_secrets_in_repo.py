@@ -77,7 +77,10 @@ def test_scanner_catches_known_shapes() -> None:
 
 
 def test_scanner_ignores_placeholders_and_docs() -> None:
-    assert find_secrets("GEMINI_API_KEY=\nVITE_API_BASE_URL=/api\nkhông lộ key qua VITE_* hoặc bundle") == []
+    assert (
+        find_secrets("GEMINI_API_KEY=\nVITE_API_BASE_URL=/api\nkhông lộ key qua VITE_* hoặc bundle")
+        == []
+    )
 
 
 # ------------------------------------------------------------------ the repo is clean
@@ -95,7 +98,9 @@ def test_no_secret_in_publishable_files() -> None:
 
 
 def test_no_real_env_file_is_published() -> None:
-    env_files = [p for p in publishable_files() if p.name.startswith(".env") and p.name != ".env.example"]
+    env_files = [
+        p for p in publishable_files() if p.name.startswith(".env") and p.name != ".env.example"
+    ]
     assert env_files == [], [str(p.relative_to(REPO)) for p in env_files]
 
 

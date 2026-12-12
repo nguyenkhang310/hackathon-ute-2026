@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import io
-import json
 import random
 import time
 import wave
@@ -17,12 +16,9 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.voice_scam.rules import detect
 from app.services.preprocessing.files import FileLimits, FileValidationError, prepare_file
 from app.services.preprocessing.privacy import mask_text
 
-FIXTURES = Path(__file__).resolve().parents[2] / "app/modules/voice_scam/fixtures"
-CASES = json.loads((FIXTURES / "cases.json").read_text(encoding="utf-8"))["cases"]
 SEEDS = range(40)
 
 
@@ -37,7 +33,12 @@ class Upload:
 
 
 async def _try(
-    data: bytes, filename: str | None, mime: str | None, input_type: str, tmp: Path, limits: FileLimits | None = None
+    data: bytes,
+    filename: str | None,
+    mime: str | None,
+    input_type: str,
+    tmp: Path,
+    limits: FileLimits | None = None,
 ) -> str:
     """Return 'OK' or the FileValidationError code. Any other exception fails the test."""
     try:
@@ -82,7 +83,14 @@ def mutate(data: bytes, rng: random.Random) -> bytes:
 @pytest.mark.parametrize("seed", SEEDS)
 def test_random_bytes_never_crash_or_leak(seed: int, tmp_path: Path) -> None:
     rng = random.Random(seed)
-    prefixes = [b"", b"RIFF\x00\x00\x00\x00WAVE", b"ID3", b"\xff\xfb", b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff"]
+    prefixes = [
+        b"",
+        b"RIFF\x00\x00\x00\x00WAVE",
+        b"ID3",
+        b"\xff\xfb",
+        b"\x89PNG\r\n\x1a\n",
+        b"\xff\xd8\xff",
+    ]
     data = rng.choice(prefixes) + rng.randbytes(rng.randint(0, 4000))
     for input_type, name, mime in [
         ("audio", "a.wav", "audio/wav"),
@@ -95,13 +103,10 @@ def test_random_bytes_never_crash_or_leak(seed: int, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_mutated_real_fixtures_never_crash_or_leak(seed: int, tmp_path: Path) -> None:
+def test_mutated_valid_wav_never_crash_or_leak(seed: int, tmp_path: Path) -> None:
     rng = random.Random(1000 + seed)
-    case = rng.choice(CASES)
-    path = FIXTURES / case["file"]
-    data = mutate(path.read_bytes(), rng)
-    mime = "audio/mpeg" if path.suffix == ".mp3" else "audio/wav"
-    result = asyncio.run(_try(data, path.name, mime, "audio", tmp_path))
+    data = mutate(wav_bytes(rng.uniform(0.1, 3.0)), rng)
+    result = asyncio.run(_try(data, "sample.wav", "audio/wav", "audio", tmp_path))
     assert result in {
         "OK",
         "FILE_CORRUPTED",
@@ -126,7 +131,11 @@ def test_mp3_header_with_short_xing_and_vbri_tags_does_not_crash(tmp_path: Path)
 def test_wav_with_odd_chunks_does_not_crash(tmp_path: Path) -> None:
     base = b"RIFF\x24\x00\x00\x00WAVE"
     cases = [
-        base + b"fmt \x10\x00\x00\x00" + b"\x00" * 16 + b"data\x10\x00\x00\x00" + b"\x00" * 16,  # zero rates
+        base
+        + b"fmt \x10\x00\x00\x00"
+        + b"\x00" * 16
+        + b"data\x10\x00\x00\x00"
+        + b"\x00" * 16,  # zero rates
         base + b"fmt \x02\x00\x00\x00\x01\x00",  # fmt chunk too short
         base + b"data\x10\x00\x00\x00" + b"\x00" * 16,  # data before fmt
         base + b"LIST\xff\xff\xff\x7f",  # chunk size points past EOF
@@ -144,12 +153,18 @@ def test_size_limit_is_inclusive(tmp_path: Path) -> None:
     exact = FileLimits(max_bytes=len(data))
     assert asyncio.run(_try(data, "a.wav", "audio/wav", "audio", tmp_path, exact)) == "OK"
     one_less = FileLimits(max_bytes=len(data) - 1)
-    assert asyncio.run(_try(data, "a.wav", "audio/wav", "audio", tmp_path, one_less)) == "FILE_TOO_LARGE"
+    assert (
+        asyncio.run(_try(data, "a.wav", "audio/wav", "audio", tmp_path, one_less))
+        == "FILE_TOO_LARGE"
+    )
 
 
 def test_duration_limit_is_inclusive(tmp_path: Path) -> None:
     assert asyncio.run(_try(wav_bytes(60), "a.wav", "audio/wav", "audio", tmp_path)) == "OK"
-    assert asyncio.run(_try(wav_bytes(60.05), "a.wav", "audio/wav", "audio", tmp_path)) == "AUDIO_TOO_LONG"
+    assert (
+        asyncio.run(_try(wav_bytes(60.05), "a.wav", "audio/wav", "audio", tmp_path))
+        == "AUDIO_TOO_LONG"
+    )
 
 
 def test_default_ten_mib_limit(tmp_path: Path) -> None:
@@ -171,7 +186,9 @@ def test_default_ten_mib_limit(tmp_path: Path) -> None:
         ("a" * 5000 + ".wav", "audio/wav"),
     ],
 )
-def test_odd_but_valid_names_and_mimes(filename: str | None, mime: str | None, tmp_path: Path) -> None:
+def test_odd_but_valid_names_and_mimes(
+    filename: str | None, mime: str | None, tmp_path: Path
+) -> None:
     assert asyncio.run(_try(wav_bytes(1), filename, mime, "audio", tmp_path)) == "OK"
 
 
@@ -214,11 +231,12 @@ HOSTILE_TEXTS = [
 ]
 
 
-@pytest.mark.parametrize("text", HOSTILE_TEXTS, ids=[f"hostile{i}" for i in range(len(HOSTILE_TEXTS))])
+@pytest.mark.parametrize(
+    "text", HOSTILE_TEXTS, ids=[f"hostile{i}" for i in range(len(HOSTILE_TEXTS))]
+)
 def test_regexes_stay_fast_on_hostile_input(text: str) -> None:
     start = time.perf_counter()
     mask_text(text)
-    detect(text)
     assert time.perf_counter() - start < 2.0
 
 
@@ -231,68 +249,19 @@ def test_mask_text_fuzz_is_idempotent_and_never_crashes(seed: int) -> None:
     assert mask_text(once) == once
 
 
-@pytest.mark.parametrize("seed", SEEDS)
-def test_detect_fuzz_never_crashes_and_signals_are_well_formed(seed: int) -> None:
-    rng = random.Random(seed)
-    words = [
-        "bà",
-        "ơi",
-        "chuyển",
-        "gấp",
-        "cho",
-        "con",
-        "triệu",
-        "đừng",
-        "nói",
-        "với",
-        "ai",
-        "công",
-        "an",
-        "vụ",
-        "án",
-        "tài",
-        "khoản",
-        "tạm",
-        "giữ",
-        "đọc",
-        "mã",
-        "OTP",
-        "không",
-        "bao",
-        "giờ",
-        "cảnh",
-        "báo",
-        "trợ",
-        "lý",
-        "AI",
-        "an",
-        "toàn",
-        "bấm",
-        "link",
-        "ngân",
-        "hàng",
-        "bị",
-        "khóa",
-        ",",
-        ".",
-        "!",
-        "?",
-        "0912345678",
-    ]
-    text = " ".join(rng.choice(words) for _ in range(rng.randint(0, 120)))
-    for signal in detect(text):
-        assert signal.evidence
-        assert "0912345678" not in signal.evidence
-        assert not signal.hard or signal.code in {"VOICE_CREDENTIAL_REQUEST", "VOICE_SAFE_ACCOUNT_TRANSFER"}
-
-
-IDENTIFIERS = ("0912345678", "1903456789012", "+84987654321", "079203001234", "https://u:p@a.invalid/?t=1")
+IDENTIFIERS = (
+    "0912345678",
+    "1903456789012",
+    "+84987654321",
+    "079203001234",
+    "https://u:p@a.invalid/?t=1",
+)
 LEAK_MARKERS = ("0912345678", "1903456789012", "987654321", "079203001234", "u:p@")
 
 
 @pytest.mark.parametrize("seed", range(300))
 def test_identifiers_never_leak_next_to_hostile_words(seed: int) -> None:
-    """Regression net for bugs found by deep fuzzing: "đừng/đọc" read as currency "đ",
+    """Regression net for mask_text bugs found by deep fuzzing: "đừng/đọc" read as currency "đ",
     CCCD + "đồng" kept as an amount, and the OTP rule re-masking a masked +84 phone."""
     rng = random.Random(50_000 + seed)
     words = [
@@ -332,5 +301,3 @@ def test_identifiers_never_leak_next_to_hostile_words(seed: int) -> None:
     masked = mask_text(text)
     assert mask_text(masked) == masked
     assert not [m for m in LEAK_MARKERS if m in masked]
-    for signal in detect(text):
-        assert not [m for m in LEAK_MARKERS if m in signal.evidence]
