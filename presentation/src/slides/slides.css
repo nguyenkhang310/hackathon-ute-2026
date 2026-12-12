@@ -295,3 +295,16 @@ ul.dash li::before { content: '-'; position: absolute; left: 4px; color: var(--o
 .bk__attack b { color: var(--orange); }
 .bk__attack span.is-bad { background: #fdecec; }
 .bk__attack span.is-bad b { color: #c4262e; }
+
+/* ---------- Layered defense ---------- */
+.lyr { position: absolute; inset: 0; }
+.lyr__ring { position: absolute; border-radius: 30px; border: 2px solid rgba(247,122,11,calc(.25 + var(--lv) * .1)); background: rgba(247,122,11,calc(.03 + var(--lv) * .025)); transition: background .4s, border-color .4s, box-shadow .4s; }
+.lyr__ring.is-hot { border-color: var(--orange); background: rgba(247,122,11,.16); box-shadow: 0 0 0 4px rgba(247,122,11,.18); }
+.lyr__tag { position: absolute; left: 18px; top: 4px; display: flex; align-items: baseline; gap: 10px; font-size: 18px; font-weight: 800; color: var(--ink); white-space: nowrap; line-height: 26px; }
+.lyr__tag b { font-family: var(--display); font-style: italic; font-stretch: 125%; color: var(--orange); }
+.lyr__tag small { font-size: 15px; font-weight: 600; color: #6a6a66; }
+.lyr__core { position: absolute; display: grid; align-content: center; justify-items: center; gap: 8px; border-radius: 22px; background: var(--ink); color: #fff; text-align: center; padding: 12px; }
+.lyr__core b { font-size: 26px; }
+.lyr__core span { font-size: 17px; color: #c9c9c9; }
+.dfs .dk-cue strong { font-size: 27px; }
+.dfs .dk-cue { padding: 14px 0 16px; }

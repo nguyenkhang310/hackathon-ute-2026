@@ -259,5 +259,24 @@
   ],
   "duration": 22.2,
   "bytes": 1428950
+ },
+ "defense": {
+  "src": "c16-defense",
+  "segments": [
+   [
+    2.7,
+    8.3
+   ],
+   [
+    18.9,
+    40.48
+   ]
+  ],
+  "cut_seconds": 10.6,
+  "joins": [
+   5.6
+  ],
+  "duration": 27.16,
+  "bytes": 2493286
  }
 }
