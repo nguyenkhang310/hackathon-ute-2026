@@ -4,7 +4,7 @@ Chỉ **Trung Khang/agent của người này** cập nhật file. Task/acceptan
 
 | Task | Trạng thái | Bằng chứng / dependency / người nhận tích hợp |
 | --- | --- | --- |
-| TK-J01 | DOING | Nguồn + kiểm chứng Job Scam. Đợt 1: kiểm lại 2 nguồn FPT/Vietcombank (đúng), sửa 4 lỗi thật trong `verification.py`, thêm 17 test hồi quy. Chưa bổ sung nguồn mới (mục "TK-J01") |
+| TK-J01 | REVIEW | Nguồn + kiểm chứng Job Scam. Kiểm lại FPT/Vietcombank (đúng); sửa 4 lỗi `verification.py`; thêm BIDV + Thế Giới Di Động có bằng chứng; Shopee chưa kiểm chứng được (mục "TK-J01") |
 | TK-J02 | REVIEW | Fuzz `local.py` + `image.py`: tìm và sửa 6 lỗi lộ dữ liệu khi che, 3 lỗi ảnh (1 crash, 2 ảnh hợp lệ bị từ chối/xoay sai). Test mới `tests/test_privacy.py` (231 test) + 65 test ảnh. Chờ Long review (mục "TK-J02") |
 | TK-J03 | TODO | Review dữ liệu và nghiệm thu cùng Long |
 | TK-01 | REVIEW | `files.py` + `privacy.py` (+ `RedactingFilter` cho log) xong; hardening bằng fuzz đã tìm và sửa 5 lỗi (mục Hardening). Chờ Long gọi trong L-02/L-04 |
@@ -31,7 +31,12 @@ Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay
 - **Không nới lỏng phía chống giả mạo:** tên miền con chỉ khớp khi kết thúc bằng `.<domain đăng ký>`. Test giữ nguyên MISMATCH cho `employer.example.org.evil.example`, `xemployer.example.org`, `employer-example.org`, `employer.example.com`, `javascript:`.
 - **Lý do chấp nhận tên miền con:** chỉ chủ tên miền tạo được tên miền con, nên kẻ gian không giả được. Giới hạn: không kiểm việc giả mạo người gửi email (spoofing), vì đó là phần của mail server, ngoài phạm vi.
 - **Kiểm tra:** `uv run --frozen pytest app/modules/job_scam -q` → **174 passed** (trước: 157); toàn backend `uv run --frozen --all-extras pytest -q` → **757 passed, 26 subtests passed**, không skip; ruff/format/mypy `app/modules/job_scam` sạch. Long báo 797 tests + 67 subtests trên máy Long: chưa đối chiếu được chênh lệch.
-- **Chưa làm:** bổ sung nguồn chính thức mới (mỗi nguồn phải đọc được trang thật trên tên miền chính thức, có ngày); test với nguồn LIVE (mới chỉ MOCK transport).
+- **Đợt 2 — thêm nguồn (Long chọn Shopee, MWG, BIDV), đọc trang chính thức ngày 2026-12-12:**
+  - **BIDV — thêm.** `https://tuyendung.bidv.com.vn/canh-bao-lua-dao.html` (HTTP 200): "CẢNH BÁO GIẢ MẠO THÔNG TIN TUYỂN DỤNG", "Địa chỉ website https://tuyendung.bidv.com.vn/", email hỗ trợ `tuyendung.tcns@bidv.com.vn`, "lưu ý đuôi email: @bidv.com.vn". Trang có nêu VietnamWorks là kênh đăng tin, nhưng đó là bên thứ ba nên không đưa vào danh mục: tin BIDV đăng trên VietnamWorks sẽ bị báo lệch kênh (mức medium, không hard).
+  - **Thế Giới Di Động (MWG) — thêm.** `https://vieclam.thegioididong.com/` (HTTP 200): "Tuyển dụng, tìm việc làm mới nhất tại Thế Giới Di Động", "Email: tuyendung@thegioididong.com". Trang có link sang Điện Máy Xanh/Bách Hóa Xanh/mwg.vn nhưng không ghi quan hệ sở hữu bằng chữ, nên chỉ đưa tên miền `thegioididong.com`.
+  - **Shopee — CHƯA THÊM.** `shopee.vn` trả body rỗng, `careers.shopee.vn` chỉ có tiêu đề (trang dựng bằng JavaScript), `careers.shopee.com` không đọc được. Không có bằng chứng chữ trên tên miền chính thức.
+  - `verification.py`: `source_url` được nằm trên tên miền con mà công ty sở hữu (`tuyendung.<domain>`), cùng quy tắc `_within`; tên miền giả vẫn bị từ chối (có test).
+- **Chưa làm:** Shopee; test với nguồn LIVE (mới chỉ MOCK transport); Long kiểm tra kết quả nguồn qua pipeline/report.
 
 ## TK-J02 — Privacy, entity và kiểm tra ảnh
 
