@@ -54,6 +54,7 @@ Kết quả cần có, tính từ root repo:
 | `docs-nghia/voice-data/ishiki/pilot-h100-v1/threshold.json` | Ngưỡng đi cùng head |
 | `docs-nghia/models/url-random-forest.json` | Model URL, không cần sklearn khi chạy |
 | `docs-nghia/voice-data/demo/` | 3 bonafide + 3 Voice Conversion + provenance |
+| `docs-nghia/voice-data/scenarios/` | 6 voice tình huống tiếng Việt tự tạo bằng TTS + nội dung/hash/kết quả thử |
 | `docs-nghia/test-fixtures/` | Biên lai tự tạo, QR, ảnh trống, âm thanh im lặng |
 | `docs-nghia/evaluation/benchmark.json` | Số đo URL, không chứa database người dùng |
 | `docs-nghia/demo-handoff/` | Manifest hash từng file, env mẫu và bản hướng dẫn |
@@ -170,6 +171,48 @@ không trình bày là dịch vụ cộng đồng đã xác minh hoặc dữ li�
 Upload bản ghi là tính năng Voice hiện có; thu âm trực tiếp cuộc gọi, tab Messenger,
 Zalo và nút Android Quick Settings **chưa triển khai**.
 
+### Voice mượn tiền, báo tai nạn: mẫu mới để quay demo
+
+Mở `docs-nghia/voice-data/scenarios/` và chọn một trong các file:
+
+| File WAV | Tình huống |
+| --- | --- |
+| `muon_tien_gap.wav` | Mượn tiền gấp, ngăn gọi lại, yêu cầu giữ bí mật |
+| `bao_tai_nan.wav` | Báo con gặp tai nạn, thúc chuyển viện phí, ngăn liên hệ người nhà |
+| `mao_danh_nguoi_than.wav` | Xưng con đổi số, yêu cầu chuyển tiền và giữ bí mật |
+| `muon_tien_xac_minh.wav` | Hỏi mượn tiền nhưng khuyến khích gọi số cũ để xác minh |
+| `benh_vien_xac_minh.wav` | Thông báo đi bệnh viện, không yêu cầu chuyển tiền |
+| `nhac_lich_hop.wav` | Nhắc lịch họp bình thường |
+
+Tất cả là **giọng tổng hợp Gemini TTS/Kore**, gồm cả ba mẫu nội dung bình thường;
+không phải bản clone giọng thành viên hoặc bản ghi lừa đảo có thật. Vì thế một mẫu lời
+nói bình thường vẫn có thể bị cảnh báo **giả giọng**: âm thanh được tổng hợp thật.
+`scenario_manifest.json` giữ nguyên lời thoại, nguồn TTS, duration và SHA-256;
+`smoke_results.json` giữ kết quả thử API thực tế. Không đưa các mẫu này vào benchmark,
+không thay bộ VSASV đối chứng giọng thật bằng chúng.
+
+Quay hai lượt cùng file `muon_tien_gap.wav` hoặc `bao_tai_nan.wav`: lượt đầu để checkbox
+Gemini tắt để thấy kết quả âm học; lượt sau bật **Gửi bản ghi tới Gemini để phân tích
+nội dung** để xem cảnh báo lời nói nếu API khả dụng. Transcript chỉ hiện khi API cung cấp. Hai nhánh có thể cho
+kết quả khác nhau. `risk_level=UNKNOWN` ở lượt local không xóa cảnh báo âm học; nó cho
+biết chưa đánh giá nội dung. Không mở checkbox thì không có transcript.
+
+Mẫu đã có sẵn trong ZIP; không cần gọi TTS để demo. Chỉ khi cần tạo lại, từ `backend/`
+chạy `.venv/Scripts/python.exe -B demo_voice.py`. Script dùng key Gemini trong root
+`.env`, chỉ gửi lời thoại tự tạo, có timeout, số lần thử hữu hạn và tái sử dụng file đúng
+hash. TTS có quota riêng với ASR. Không dùng script này để clone người thật.
+
+**Đọc điểm đúng:** runtime dùng điểm thô của head đã học, có thể âm hoặc lớn hơn 1;
+không phải xác suất 0–1. Ngưỡng đi cùng artifact là **−0,16770941019058228**.
+Điểm từ ngưỡng trở lên là `SPOOF_LIKE`; không đổi sang ngưỡng 0,1–0,9 hoặc tự lấy sigmoid
+rồi gọi là xác suất đã hiệu chuẩn. Giữ nguyên head và threshold/checksum khi chuyển máy.
+
+Kết quả live: cả sáu mẫu local trả HTTP 200, Ishiki Compact/SCORED_PILOT và
+SPOOF_LIKE. Mẫu tai nạn bật Gemini trả SUSPICIOUS với `SA_FAMILY_EMERGENCY`;
+mẫu mượn tiền gấp bật Gemini vẫn UNKNOWN, không khẳng định đã phát hiện nội dung.
+UI dùng module đã chạy để hiện cảnh báo/khuyến nghị ngay cả khi API không trả transcript.
+Đây là kiểm tra demo, không phải ước lượng độ chính xác.
+
 ## 5. Load unpacked extension
 
 1. Chạy backend/web trước; mở Chrome → `chrome://extensions` → bật **Developer mode**.
@@ -250,7 +293,7 @@ Bằng chứng đợt đóng gói trên máy Nghĩa ngày 13/12: backend Voice +
 trường NumPy/training trong backend venv (không phải kết luận test đó đạt). Môi trường
 worker riêng có Torch CPU/NumPy/Safetensors và được kiểm inference thật riêng.
 Frontend chạy lại đợt bàn giao: **96 tests/5 files + build đạt**, có cảnh báo bundle
->500 kB; extension **8/8**. Đã kiểm hash 26 file trong ZIP và sau giải nén; sáu file voice
+>500 kB; extension **8/8**. Bản ZIP ban đầu đã kiểm hash 26 file và sau giải nén; sáu file voice
 chạy inference thật qua HTTP từ đường dẫn giải nén khác, đều 200/REAL/SCORED_PILOT,
 kèm ca im lặng và bytes giả audio bị chặn. Không gọi external AI trong smoke này.
 AI Defense demo in-process cũng chạy thực tế: BLOCK/REDACT/FLAG, duyệt/từ chối,
@@ -267,6 +310,12 @@ số; F1 **85,40%**, ROC-AUC **0,9319**, VC recall **99,29%**, FPR **14,50%** tr
 evaluation development/raw. MP3 FPR **55%**, telephone VC recall **54,64%** là hạn chế.
 Đây không phải final test/full50k, không phải accuracy 99%. Model tìm dấu hiệu spoof,
 không cần giọng đăng ký và không so sánh danh tính người gọi.
+
+Bản cập nhật sau đó bổ sung 6 voice TTS và hai JSON provenance/kết quả thử: ZIP hiện có
+**34 payload file**. Frontend đã bỏ câu “Lần chạy đầu…” và ghi rõ “Điểm thô/Ngưỡng điểm”.
+Test frontend chạy lại **97/97**, build đạt; test `test_ishiki_local.py` **26/26**, Ruff
+hai script demo đạt. Sáu WAV mới đều qua API local thật và được trả `SCORED_PILOT` /
+`SPOOF_LIKE`; đây là smoke TTS, không phải kết quả đánh giá tổng quát của model.
 
 Nguồn: [VSASV](https://huggingface.co/datasets/hustep-lab/VSASV-Dataset), revision
 `92de668616780ed4f3d7f58a82262f82b56b4557`, CC-BY-NC-4.0 theo dataset card; chỉ chuyển

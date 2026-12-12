@@ -11,6 +11,10 @@ const audioErrors: Record<string, string> = {
   INFERENCE_TIMEOUT: 'Phân tích âm thanh quá thời gian',
 }
 
+export function hasVoiceContentResult(r: AnalyzeResponse): boolean {
+  return Boolean(r.transcript_masked_vi) || r.modules_run.includes('scam_assistant')
+}
+
 export default function VoiceDetails({ response: r, contentRequested = false }: { response: AnalyzeResponse; contentRequested?: boolean }) {
   const voice = r.voice_assessment
   const pilot = voice?.pilot_detection
@@ -21,6 +25,7 @@ export default function VoiceDetails({ response: r, contentRequested = false }: 
     : voice?.status === 'SCORED_UNVALIDATED' ? 'Điểm âm thanh cần xác minh' : 'Chưa có kết quả âm thanh'
   const AcousticIcon = spoof ? I.ExclamationmarkTriangleFill : I.Waveform
   const transcript = r.transcript_masked_vi
+  const hasContent = hasVoiceContentResult(r)
   const contentTone = RISK[r.risk_level]
 
   return (
@@ -47,30 +52,30 @@ export default function VoiceDetails({ response: r, contentRequested = false }: 
               <div><dt>Mô hình</dt><dd className="mt-1 text-[14px] font-medium text-ink">{voice.model}</dd></div>
               <div><dt>Phạm vi kiểm tra</dt><dd className="mt-1 text-[14px] font-medium text-ink">{pilot ? `${pilot.analyzed_seconds.toFixed(2)} giây đầu` : 'Chưa chấm điểm'}</dd></div>
               {pilot && <>
-                <div><dt>Điểm mô hình</dt><dd className="mt-1 text-lg font-semibold text-navy">{pilot.score.toFixed(3)}</dd></div>
-                <div><dt>Ngưỡng cảnh báo</dt><dd className="mt-1 text-lg font-semibold text-navy">{pilot.threshold.toFixed(3)}</dd></div>
+                <div><dt>Điểm thô</dt><dd className="mt-1 text-lg font-semibold text-navy">{pilot.score.toFixed(3)}</dd></div>
+                <div><dt>Ngưỡng điểm</dt><dd className="mt-1 text-lg font-semibold text-navy">{pilot.threshold.toFixed(3)}</dd></div>
               </>}
             </dl>
-            {pilot && <p className="leading-relaxed">Điểm từ ngưỡng trở lên có dấu hiệu giả giọng; không phải xác suất. Ngưỡng đang dùng được hiệu chỉnh trên bộ dữ liệu pilot.</p>}
+            {pilot && <p className="leading-relaxed">Điểm ≥ ngưỡng: có dấu hiệu giả giọng. Điểm có thể âm, không phải xác suất hay phần trăm. Ngưỡng được chọn từ bộ dữ liệu pilot.</p>}
             <p className="leading-relaxed">Kết quả có thể sai, nhất là bản ghi bị nén hoặc thu qua điện thoại. Không dùng để xác nhận danh tính.</p>
           </div>
         </details>}
-      {transcript && <div className="border-t border-line p-5 sm:px-6">
+      {hasContent && <div className="border-t border-line p-5 sm:px-6">
         <div className="flex items-start gap-3">
           <I.TextBubbleFill className="mt-0.5 size-5 shrink-0 text-muted" />
           <div className="min-w-0 flex-1">
             <h3 className="text-[14px] font-medium text-muted">Nội dung lời nói</h3>
             <p className={`mt-1 text-[16px] font-medium ${contentTone.title}`}>
-              {contentTone.label}
+              {r.risk_level === 'UNKNOWN' ? 'Chưa đủ căn cứ cảnh báo' : contentTone.label}
             </p>
-            <details className="mt-2 text-[14px]">
+            {transcript && <details className="mt-2 text-[14px]">
               <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-navy">Đọc lời nói đã nhận dạng<I.ChevronDown className="chev size-4" /></summary>
               <p className="pt-1 leading-relaxed whitespace-pre-wrap text-ink">{transcript}</p>
-            </details>
+            </details>}
           </div>
         </div>
       </div>}
-      {contentRequested && !transcript && <p role="status" className="border-t border-line px-5 py-4 text-[14px] leading-relaxed text-muted sm:px-6">
+      {contentRequested && !hasContent && <p role="status" className="border-t border-line px-5 py-4 text-[14px] leading-relaxed text-muted sm:px-6">
         Chưa phân tích được lời nói. Bạn có thể thử lại sau.
       </p>}
     </div>

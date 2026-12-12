@@ -587,3 +587,19 @@ người đó cung cấp/đồng ý; đợt này chưa tạo clone hoặc cài t
   Không dừng Modal/job hoặc dịch vụ demo đang hoạt động để đóng gói.
 - Skills đọc thủ công: `repo-file-lifecycle`, `hackathon-test-evidence`. Không spawn
   agent mới. Chỉ commit source/docs, push remote **Long_fix**, giữ main nguyên vẹn.
+
+
+### Voice demo scenarios + frontend clarity — 13/12/2026
+
+- Bỏ thông báo lần chạy đầu lặp lại; ghi điểm thô/ngưỡng điểm, không đổi threshold
+  Ishiki pilot -0.16770941019058228. Không diễn giải score thành xác suất.
+- Sửa UI dùng modules_run/scam_assistant để nhận kết quả nội dung kể cả API không
+  trả transcript; giữ thông báo ASR lỗi khi thực sự không có kết quả nội dung.
+- `backend/demo_voice.py` tạo 6 kịch bản giả định bằng Gemini TTS Kore, không clone
+  danh tính; resume theo hash. Audio/manifest/kết quả API nằm ignored dưới
+  `docs-nghia/voice-data/scenarios/`, thêm vào artifact bundle (34 payload file).
+- Test thực chạy: frontend 97/97, build đạt (cảnh báo chunk >500 kB); Ishiki local
+  26/26. Sáu WAV gọi HTTP local đều 200/SCORED_PILOT/SPOOF_LIKE. Hai lượt external:
+  tai nạn SUSPICIOUS/SA_FAMILY_EMERGENCY; mượn tiền UNKNOWN, không hứa cảnh báo.
+- Mọi file đều TTS, kể cả control nội dung bình thường; không dùng làm benchmark.
+  Máy Khang chưa kiểm thử. Không sửa pipeline training của session khác.

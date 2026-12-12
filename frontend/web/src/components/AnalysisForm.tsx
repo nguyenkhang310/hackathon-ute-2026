@@ -298,8 +298,7 @@ export default function AnalysisForm(p: Props) {
             <span className="voice-wave voice-wave-processing" aria-hidden="true">
               {[12, 22, 16, 28, 18].map((height, i) => <span key={i} style={{ height, animationDelay: `${i * 100}ms` }} />)}
             </span>
-            <div><p className="text-[14px] font-medium text-navy">Đang phân tích bản ghi</p>
-              <p className="text-[13px] text-muted">Lần chạy đầu có thể lâu hơn. Bạn có thể hủy.</p></div>
+            <p className="text-[14px] font-medium text-navy">Đang phân tích bản ghi</p>
           </div>
         )}
 

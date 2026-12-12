@@ -494,6 +494,18 @@ describe("API boundary", () => {
     expect(html.includes("Chưa phân tích được lời nói")).toBe(requested);
     expect(html).not.toMatch(/<details[^>]*\sopen(?:\s|=|>)/u);
   });
+  it("shows completed Voice content warnings when the server withholds transcript", () => {
+    const response = parseApiResponse({ ...result(), modules_run: ["voice_scam", "scam_assistant"] });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("voice"), file: null, audioContentRequested: true,
+      onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Nội dung lời nói");
+    expect(html).toContain("Nguy cơ cao");
+    expect(html).toContain("Không gửi mã");
+    expect(html).not.toContain("Chưa phân tích được lời nói");
+    expect(html).not.toContain("Đọc lời nói đã nhận dạng");
+  });
   it("keeps a bonafide-like acoustic result separate from a dangerous transcript", () => {
     const response = parseApiResponse({ ...result(), transcript_masked_vi: "Gửi mã OTP cho tôi",
       voice_assessment: {

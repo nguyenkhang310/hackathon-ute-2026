@@ -14,6 +14,7 @@ OUTPUT = Path("docs-nghia/demo-handoff")
 INDEX = (OUTPUT / "bundle_manifest.json").as_posix()
 RUN = "docs-nghia/voice-data/ishiki/pilot-h100-v1"
 DEMO_MANIFEST = "docs-nghia/voice-data/demo/demo_manifest.json"
+SCENARIOS = "docs-nghia/voice-data/scenarios"
 FILES = [
     "docs-nghia/models/ishiki/model.safetensors",
     "docs-nghia/models/ishiki/source/config.json",
@@ -35,6 +36,12 @@ FILES = [
     "docs-nghia/test-fixtures/blank.png",
     "docs-nghia/test-fixtures/silence.wav",
     "docs-nghia/evaluation/benchmark.json",
+    f"{SCENARIOS}/scenario_manifest.json",
+    f"{SCENARIOS}/smoke_results.json",
+    *[f"{SCENARIOS}/{name}.wav" for name in (
+        "muon_tien_gap", "bao_tai_nan", "mao_danh_nguoi_than",
+        "muon_tien_xac_minh", "benh_vien_xac_minh", "nhac_lich_hop",
+    )],
 ]
 
 
@@ -76,6 +83,14 @@ def check_pins(root: Path) -> None:
         with (root / name).open("rb") as stream:
             if digest(stream) != sample["audio_sha256"]:
                 raise ValueError(f"Audio checksum mismatch: {name}")
+    scenarios = json.loads((root / SCENARIOS / "scenario_manifest.json").read_bytes())
+    for sample in scenarios["samples"]:
+        name = f"{SCENARIOS}/{sample['file']}"
+        if name not in FILES or sample["audio_origin"] != "synthetic_tts":
+            raise ValueError("Unexpected scenario sample")
+        with (root / name).open("rb") as stream:
+            if digest(stream) != sample["sha256"]:
+                raise ValueError(f"Scenario checksum mismatch: {name}")
 
 
 def build(root: Path) -> Path:

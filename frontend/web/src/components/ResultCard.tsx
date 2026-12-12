@@ -9,7 +9,7 @@ import ScamExplanation from './ScamExplanation'
 import I from './icons'
 import PhishingDetails from './PhishingDetails'
 import JobDetails from './JobDetails'
-import VoiceDetails from './VoiceDetails'
+import VoiceDetails, { hasVoiceContentResult } from './VoiceDetails'
 
 interface Props {
   ref?: Ref<HTMLElement>
@@ -77,7 +77,7 @@ function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
   if (screen.id === 'voice') {
     const pilot = r.voice_assessment?.pilot_detection
     lines.push(`Âm thanh: ${pilot ? pilot.decision === 'SPOOF_LIKE' ? 'Có dấu hiệu giả giọng' : 'Chưa thấy dấu hiệu giả giọng' : 'Chưa có kết luận'}.`)
-    if (r.transcript_masked_vi) lines.push(`Nội dung lời nói: ${RISK[r.risk_level].label}.`)
+    if (hasVoiceContentResult(r)) lines.push(`Nội dung lời nói: ${RISK[r.risk_level].label}.`)
     lines.push('Không xác nhận danh tính hoặc kết luận giọng thật/giả.')
   }
   if (r.status === 'PARTIAL' && !clearJob) lines.push('Lưu ý: Một phần nội dung chưa được kiểm tra.')
@@ -90,7 +90,7 @@ function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
     if (findings.notSeen.length) lines.push('', 'Dấu hiệu chưa thấy trong phần đã đọc:', ...findings.notSeen.map(x => `• ${x}`))
     if (findings.wage) lines.push('', `Phân tích lương: ${findings.wage.explanation_vi}`)
     lines.push('', CLEAR_JOB.limit, `Bước tiếp theo: ${CLEAR_JOB.action}`)
-  } else if (screen.id !== 'voice' || r.transcript_masked_vi) {
+  } else if (screen.id !== 'voice' || hasVoiceContentResult(r)) {
     const reasons = visibleResultReasons(r, screen)
     if (reasons.length) lines.push('', warn ? 'Điểm đáng ngờ:' : 'Nhận xét:', ...reasons.map((x) => `• ${x}`))
     if (r.recommendations_vi.length) lines.push('', 'Nên làm gì:', ...r.recommendations_vi.slice(0, 3).map((x) => `• ${x}`))
@@ -135,8 +135,8 @@ export default function ResultCard({ ref, response: r, screen, file, audioConten
   const hasExplanation = explanation.findings.length > 0
   const onlyPhishing = r.modules_run.length === 1 && r.modules_run[0] === 'phishing' && !!r.phishing_details
   const showEvidence = !compactJob && !onlyPhishing && (!hasExplanation || r.signals.some(s => s.module !== 'scam_assistant'))
-  const visibleReasons = clearJob || (screen.id === 'voice' && !r.transcript_masked_vi) ? [] : showEvidence ? reasons : !compactJob && !onlyPhishing && r.status === 'PARTIAL' ? reasons.slice(-1) : []
-  const recs = clearJob || (screen.id === 'voice' && !r.transcript_masked_vi)
+  const visibleReasons = clearJob || (screen.id === 'voice' && !hasVoiceContentResult(r)) ? [] : showEvidence ? reasons : !compactJob && !onlyPhishing && r.status === 'PARTIAL' ? reasons.slice(-1) : []
+  const recs = clearJob || (screen.id === 'voice' && !hasVoiceContentResult(r))
     ? [] : r.recommendations_vi.slice(0, onlyPhishing ? 1 : 3)
   const statuses = r.module_statuses.length
     ? r.module_statuses
