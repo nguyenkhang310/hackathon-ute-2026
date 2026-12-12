@@ -285,14 +285,11 @@ export default function AnalysisForm(p: Props) {
         )}
 
         {media && (
-          <label className="mx-1 mt-4 flex min-h-16 cursor-pointer items-start gap-3 rounded-[14px] border border-line px-4 py-3 has-checked:border-navy/30 has-checked:bg-info-bg">
+          <label className="mx-1 mt-4 flex min-h-12 cursor-pointer items-center gap-3 rounded-[14px] border border-line px-4 py-3 has-checked:border-navy/30 has-checked:bg-info-bg">
             <input type="checkbox" checked={!!draft.audioExternalAi} disabled={busy || !draft.file}
               onChange={(e) => p.onAudioExternalAi?.(e.target.checked)}
-              className="mt-1 size-4 shrink-0 accent-navy" />
-            <span>
-              <span className="block text-[14px] font-medium text-ink">Phân tích thêm nội dung lời nói</span>
-              <span className="mt-0.5 block text-[13px] text-muted">Tùy chọn. Tôi đồng ý gửi bản ghi tới Gemini.</span>
-            </span>
+              className="size-4 shrink-0 accent-navy" />
+            <span className="text-[14px] font-medium text-ink">Gửi bản ghi tới Gemini để phân tích nội dung</span>
           </label>
         )}
 
@@ -308,7 +305,6 @@ export default function AnalysisForm(p: Props) {
 
         <div className="mt-2 flex flex-col gap-3 px-1 pb-0.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1">
-            {media && !draft.file && <span className="flex items-center gap-1.5 px-2 text-[13px] text-muted"><I.LockFill className="size-4" />Chỉ gửi sang Gemini khi bạn đồng ý</span>}
             {config.kind === "textImage" && !jobUrl && (
               <>
                 <button

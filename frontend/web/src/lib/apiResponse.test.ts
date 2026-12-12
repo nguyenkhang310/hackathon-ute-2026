@@ -434,8 +434,8 @@ describe("API boundary", () => {
     expect(() => parseApiResponse({ ...result(), signals: [], risk_level: "SAFE", voice_assessment: voice })).toThrow();
   });
   it.each([
-    [0.4, "SPOOF_LIKE", "Có dấu hiệu giọng tổng hợp"],
-    [-0.5, "BONAFIDE_LIKE", "Chưa thấy dấu hiệu giọng tổng hợp"],
+    [0.4, "SPOOF_LIKE", "Có dấu hiệu giả giọng"],
+    [-0.5, "BONAFIDE_LIKE", "Chưa thấy dấu hiệu giả giọng"],
   ] as const)("renders real Ishiki pilot observations without inventing probability: %s", (score, decision, message) => {
     const voice = {
       model: "Ishiki Compact", status: "SCORED_PILOT", authenticity: "UNKNOWN", vietnamese_validated: false,
@@ -474,6 +474,26 @@ describe("API boundary", () => {
     expect(body.get("module_hint")).toBe("voice_scam");
     expect(body.has("fixtureId")).toBe(false);
   });
+  it.each([false, true])("keeps local Voice output compact and reports requested ASR failure: requested=%s", (requested) => {
+    const response = parseApiResponse({ ...result(), status: "NEED_REVIEW", risk_level: "UNKNOWN",
+      signals: [], modules_run: ["voice_scam"], reasons_vi: ["Internal acoustic diagnostic"],
+      recommendations_vi: ["Gọi lại qua số đã biết trước khi cung cấp OTP"],
+      limitations_vi: ["CPU debug information"],
+      voice_assessment: { model: "Ishiki Compact", status: "NEED_REVIEW", authenticity: "UNKNOWN", vietnamese_validated: false,
+        duration_seconds: 5, elapsed_seconds: 2, error_code: "MODEL_ENV_UNAVAILABLE",
+        limitations_vi: ["CPU debug information"] },
+    });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("voice"), file: null, audioContentRequested: requested,
+      onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Chưa thể kiểm tra giọng nói");
+    expect(html).toContain("Chi tiết kết quả");
+    for (const hidden of ["CPU debug information", "Internal acoustic diagnostic", "Nên làm gì", "OTP", "Chưa có bản chép lời",
+      "Thử nghiệm âm thanh", "Xem chi tiết", "MODEL_ENV_UNAVAILABLE"]) expect(html).not.toContain(hidden);
+    expect(html.includes("Chưa phân tích được lời nói")).toBe(requested);
+    expect(html).not.toMatch(/<details[^>]*\sopen(?:\s|=|>)/u);
+  });
   it("keeps a bonafide-like acoustic result separate from a dangerous transcript", () => {
     const response = parseApiResponse({ ...result(), transcript_masked_vi: "Gửi mã OTP cho tôi",
       voice_assessment: {
@@ -486,9 +506,11 @@ describe("API boundary", () => {
     const html = renderToStaticMarkup(createElement(ResultCard, {
       response, screen: screenById("voice"), file: null, onCopy: () => {}, onViewImage: () => {},
     }));
-    expect(html).toContain("Chưa thấy dấu hiệu giọng tổng hợp");
+    expect(html).toContain("Chưa thấy dấu hiệu giả giọng");
     expect(html).toContain("Nội dung lời nói");
     expect(html).toContain("Gửi mã OTP cho tôi");
+    expect(html).toContain("Nên làm gì");
+    expect(html).toContain("Không gửi mã");
     expect(html).toContain("Nguy cơ cao");
     expect(html).not.toContain("<details open");
     expect(html).not.toMatch(/\d+(?:[.,]\d+)?%/);
@@ -501,10 +523,10 @@ describe("API boundary", () => {
     const html = renderToStaticMarkup(createElement(ResultCard, {
       response, screen: screenById("voice"), file: null, onCopy: () => {}, onViewImage: () => {},
     }));
-    expect(html).toContain("Model chưa sẵn sàng");
+    expect(html).toContain("Chưa thể kiểm tra giọng nói");
     expect(html).toContain("Nguy cơ cao");
     expect(html).toContain("Gửi mã OTP");
-    expect(html).not.toContain("Có dấu hiệu giọng tổng hợp");
+    expect(html).not.toContain("Có dấu hiệu giả giọng");
   });
   it.each([false, true])("shows explicit optional consent and honest loading feedback: busy=%s", (busy) => {
     const noop = () => {};
@@ -517,7 +539,7 @@ describe("API boundary", () => {
       onAudioExternalAi: noop, onRemoveFile: noop, onViewImage: noop, onClear: noop,
       onSubmit: noop, onCancel: noop, onPickSample: noop,
     }));
-    expect(html).toContain("Tôi đồng ý gửi bản ghi tới Gemini");
+    expect(html).toContain("Gửi bản ghi tới Gemini để phân tích nội dung");
     expect(html).not.toMatch(/<input[^>]*type="checkbox"[^>]*\schecked/);
     expect(html).toContain(`aria-busy="${busy}"`);
     expect(html).not.toContain("Ví dụ");

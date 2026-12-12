@@ -527,3 +527,23 @@ Demo: mở `http://127.0.0.1:5173/#/voice`, chọn WAV/MP3 2–60 giây, nghe l�
 mở chi tiết để xem score/ngưỡng. Detector tìm dấu hiệu tổng hợp, không cần giọng mẫu
 đăng ký và không xác thực danh tính. Muốn tạo clone của thành viên cần bản ghi do chính
 người đó cung cấp/đồng ý; đợt này chưa tạo clone hoặc cài thêm TTS.
+
+### Cập nhật giao diện DeepVoice và outline — 13/12/2026
+
+- Rút gọn màn Voice: bỏ phụ đề, badge Thử nghiệm, footer cũ; dùng “giả giọng”.
+  Kết quả chính nằm trong một thẻ; mục **Chi tiết kết quả** đóng sẵn, chỉ giữ model,
+  phạm vi, điểm/ngưỡng và giới hạn cần hiểu. Không đổ log CPU/thời gian xử lý lên UI.
+- Checkbox ghi rõ **Gửi bản ghi tới Gemini để phân tích nội dung**, tắt mặc định.
+  Không hiện khuyến nghị nội dung hoặc khối transcript trống khi chỉ kiểm âm thanh.
+  Nếu đã yêu cầu ASR nhưng không nhận được lời nói, báo ngắn gọn và giữ kết quả âm học.
+- `docs/PRESENTATION_OUTLINE.md`: giữ các chỉnh sửa outline đang có, bổ sung kịch bản
+  video quay màn hình theo UI mới; benchmark Ishiki vẫn là pilot (F1 85,40%,
+  AUC 0,9319, VC recall 99,29%, FPR 14,50%). Không tự thêm kết quả full 50k.
+- Kiểm chứng mới: `npm test -- --run` **96/96**, `npm run build` exit 0
+  (còn cảnh báo bundle >500 kB); `git diff --check` đạt. Chromium upload thật hai mẫu
+  `bonafide_01.wav` và `voice_conversion_01.wav` đều HTTP 200/REAL/SCORED_PILOT,
+  lần lượt BONAFIDE_LIKE và SPOOF_LIKE. Kiểm mở/đóng chi tiết, không khuyến nghị mặc định,
+  màn 390 px không tràn; ca bonafide không có lỗi JavaScript. Gemini ASR live chưa test lại.
+- Skills đọc thủ công: `frontend-design`, `ui-ux-pro-max` (tra UX progressive disclosure),
+  `repo-file-lifecycle`. Chỉ sửa file hiện có, không thêm dependency hoặc chạy lại training.
+  Push đợt này vào remote **Long_fix**, không main; không stage audio/model/dữ liệu nkhang.

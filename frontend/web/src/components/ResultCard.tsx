@@ -16,6 +16,7 @@ interface Props {
   response: AnalyzeResponse
   screen: ScreenConfig
   file: SelectedFile | null
+  audioContentRequested?: boolean
   embedded?: boolean
   onReset?: () => void
   onEdit?: () => void
@@ -75,8 +76,8 @@ function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
   const lines = [`ShipCODE SENTINAL · ${screen.nav}`, `Kết quả: ${verdict}`]
   if (screen.id === 'voice') {
     const pilot = r.voice_assessment?.pilot_detection
-    lines.push(`Âm thanh: ${pilot ? pilot.decision === 'SPOOF_LIKE' ? 'Có dấu hiệu giọng tổng hợp' : 'Chưa thấy dấu hiệu giọng tổng hợp' : 'Chưa có kết luận'}.`)
-    lines.push(`Nội dung lời nói: ${r.transcript_masked_vi ? RISK[r.risk_level].label : 'Chưa có bản chép lời'}.`)
+    lines.push(`Âm thanh: ${pilot ? pilot.decision === 'SPOOF_LIKE' ? 'Có dấu hiệu giả giọng' : 'Chưa thấy dấu hiệu giả giọng' : 'Chưa có kết luận'}.`)
+    if (r.transcript_masked_vi) lines.push(`Nội dung lời nói: ${RISK[r.risk_level].label}.`)
     lines.push('Không xác nhận danh tính hoặc kết luận giọng thật/giả.')
   }
   if (r.status === 'PARTIAL' && !clearJob) lines.push('Lưu ý: Một phần nội dung chưa được kiểm tra.')
@@ -89,7 +90,7 @@ function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
     if (findings.notSeen.length) lines.push('', 'Dấu hiệu chưa thấy trong phần đã đọc:', ...findings.notSeen.map(x => `• ${x}`))
     if (findings.wage) lines.push('', `Phân tích lương: ${findings.wage.explanation_vi}`)
     lines.push('', CLEAR_JOB.limit, `Bước tiếp theo: ${CLEAR_JOB.action}`)
-  } else {
+  } else if (screen.id !== 'voice' || r.transcript_masked_vi) {
     const reasons = visibleResultReasons(r, screen)
     if (reasons.length) lines.push('', warn ? 'Điểm đáng ngờ:' : 'Nhận xét:', ...reasons.map((x) => `• ${x}`))
     if (r.recommendations_vi.length) lines.push('', 'Nên làm gì:', ...r.recommendations_vi.slice(0, 3).map((x) => `• ${x}`))
@@ -106,13 +107,13 @@ function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
   return lines.join('\n')
 }
 
-export default function ResultCard({ ref, response: r, screen, file, embedded, onReset, onEdit, onPasteJobContent, onCopy, onViewImage }: Props) {
+export default function ResultCard({ ref, response: r, screen, file, audioContentRequested, embedded, onReset, onEdit, onPasteJobContent, onCopy, onViewImage }: Props) {
   const clearJob = screen.id === 'job' && clearJobObservation(r)
   const job = jobHeadline(r)
   const otherSignals = r.signals.some(s => s.module !== 'job_scam')
   const compactJob = screen.id === 'job' && !!r.job_details?.information_gap && !otherSignals
   const tone = job?.tone ?? RISK[r.risk_level]
-  const Icon = tone.icon
+  const Icon = screen.id === 'voice' ? I.Waveform : tone.icon
   const warn = r.risk_level === 'SUSPICIOUS' || r.risk_level === 'DANGEROUS'
   const unanalyzed = r.analysis_mode === 'MOCK' && r.modules_run.length === 0
   const headingId = `${screen.id}-result-title${embedded ? '-sheet' : ''}`
@@ -135,17 +136,14 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
   const onlyPhishing = r.modules_run.length === 1 && r.modules_run[0] === 'phishing' && !!r.phishing_details
   const showEvidence = !compactJob && !onlyPhishing && (!hasExplanation || r.signals.some(s => s.module !== 'scam_assistant'))
   const visibleReasons = clearJob || (screen.id === 'voice' && !r.transcript_masked_vi) ? [] : showEvidence ? reasons : !compactJob && !onlyPhishing && r.status === 'PARTIAL' ? reasons.slice(-1) : []
-  const recs = clearJob ? [] : r.recommendations_vi.slice(0, onlyPhishing ? 1 : 3)
+  const recs = clearJob || (screen.id === 'voice' && !r.transcript_masked_vi)
+    ? [] : r.recommendations_vi.slice(0, onlyPhishing ? 1 : 3)
   const statuses = r.module_statuses.length
     ? r.module_statuses
     : r.modules_run.map((module) => ({ module, status: 'OK' as const, error_code: null }))
 
-  const note =
-    screen.id === 'voice'
-      ? 'Thử nghiệm âm thanh; chưa kết luận giọng thật hay giả.'
-      : r.risk_level === 'SAFE'
-        ? 'Luôn xác minh trước khi cung cấp thông tin.'
-        : null
+  const note = screen.id !== 'voice' && r.risk_level === 'SAFE'
+    ? 'Luôn xác minh trước khi cung cấp thông tin.' : null
 
   const copy = () => onCopy(summarize(r, screen))
 
@@ -178,7 +176,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
       </div>
 
       <div className="result-body pb-2">
-        {r.status === 'PARTIAL' && !compactJob && !onlyPhishing && !clearJob && (
+        {r.status === 'PARTIAL' && screen.id !== 'voice' && !compactJob && !onlyPhishing && !clearJob && (
           <p className="mt-3 flex items-center gap-2.5 rounded-2xl bg-warn-bg px-4 py-3 text-[15px] font-medium text-warn-ink">
             <I.ExclamationmarkTriangleFill className="size-4 shrink-0 text-amber" />
             Một phần nội dung chưa được kiểm tra.
@@ -191,7 +189,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </p>
         )}
 
-        {(screen.id === 'voice' || r.voice_assessment) && <VoiceDetails response={r} />}
+        {(screen.id === 'voice' || r.voice_assessment) && <VoiceDetails response={r} contentRequested={audioContentRequested} />}
         {r.receipt_assessment && <div className="evidence-row mt-4 text-[15px]">
           <h3 className="font-medium text-warn-ink">{r.receipt_assessment.document_type === 'invoice' ? 'Hóa đơn' : 'Biên lai chuyển tiền'} · Cần đối chiếu</h3>
           <p className="mt-1 text-ink">{r.receipt_assessment.document_type === 'invoice'
@@ -313,8 +311,8 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </Section>
         )}
 
-        <div className="result-disclosure mt-5">
-          {r.transcript_masked_vi && screen.id !== 'voice' && (
+        {screen.id !== 'voice' && <div className="result-disclosure mt-5">
+          {r.transcript_masked_vi && (
             <details className="border-b border-line">
               <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-[16px] font-medium text-ink">
                 Nội dung ghi âm
@@ -361,16 +359,16 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
               </div>
             </div>
           </details>
-        </div>
+        </div>}
 
         <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <p className="text-[15px] text-muted">{note}</p>
+          {note && <p className="text-[15px] text-muted">{note}</p>}
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={copy} className="btn btn-glass sm:hidden">
               <I.DocOnDoc className="size-4" />
               Sao chép kết quả
             </button>
-            {r.risk_level === 'UNKNOWN' && onEdit && (
+            {r.risk_level === 'UNKNOWN' && onEdit && (screen.id !== 'voice' || !r.voice_assessment?.pilot_detection) && (
               <button type="button" onClick={onEdit} className="btn btn-glass">
                 <I.Pencil className="size-4" />
                 Sửa và gửi lại
@@ -379,7 +377,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
             {onReset && (
               <button type="button" onClick={onReset} className="btn btn-glass">
                 <I.ArrowCounterclockwise className="size-4" />
-                Kiểm tra nội dung khác
+                {screen.id === 'voice' ? 'Kiểm tra bản ghi khác' : 'Kiểm tra nội dung khác'}
               </button>
             )}
           </div>

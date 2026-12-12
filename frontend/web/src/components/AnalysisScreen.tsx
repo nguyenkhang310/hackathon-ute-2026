@@ -46,6 +46,7 @@ export default function AnalysisScreen({
   const [result, setResult] = useState<{
     response: AnalyzeResponse;
     file: SelectedFile | null;
+    audioContentRequested: boolean;
   } | null>(null);
   const [failure, setFailure] = useState("Chưa thể kiểm tra lúc này.");
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -210,9 +211,9 @@ export default function AnalysisScreen({
     abortRef.current = ctrl;
     try {
       const response = await analysisClient.analyze(req, ctrl.signal);
-      setResult({ response, file: fileSnapshot });
+      setResult({ response, file: fileSnapshot, audioContentRequested: req.audio_processing === "external_ai" });
       setPhase("result");
-      setAnnounce(`Đã có kết quả: ${RISK[response.risk_level].label}.`);
+      setAnnounce(config.id === "voice" ? "Đã kiểm tra bản ghi." : `Đã có kết quả: ${RISK[response.risk_level].label}.`);
       if (settings.saveHistory)
         addHistory({ screen: config.id, title: historyTitle(req), response });
     } catch (e) {
@@ -310,7 +311,6 @@ export default function AnalysisScreen({
           </span>
           <div>
             <h2 className="text-[23px] font-semibold tracking-tight text-navy">DeepVoice</h2>
-            <p className="mt-1 text-[15px] text-muted">Kiểm tra dấu hiệu giọng giả trong bản ghi cuộc gọi hoặc tin nhắn thoại.</p>
           </div>
         </div>
       )}
@@ -386,6 +386,7 @@ export default function AnalysisScreen({
           response={result.response}
           screen={config}
           file={result.file}
+          audioContentRequested={result.audioContentRequested}
           onReset={startOver}
           onEdit={editAgain}
           onPasteJobContent={() => {
