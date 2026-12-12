@@ -25,6 +25,24 @@ dụng 35.000 mẫu và warm-start từ checkpoint pilot. Dùng 5.000 mẫu đ�
 epoch và 2.500 mẫu để chốt ngưỡng. 7.500 mẫu final test giữ riêng, chỉ
 kiểm tính toàn vẹn audio. Mọi artifact Full nằm trên Volume riêng.
 
+Kiểm tra danh sách gốc hoàn tất lúc 00:05:45 ngày 13/12/2026, giờ Việt Nam.
+Trong 50.000 dòng có 45.423 WAV hợp lệ và 4.577 dòng cần thay. Trong đó
+4.276 mẫu ngoài khoảng 2–15 giây và 301 mẫu trùng SHA-256.
+
+| Split | Tổng dòng | Audio hợp lệ | Cần thay | Replay thiếu nguồn thay |
+| --- | ---: | ---: | ---: | ---: |
+| train | 35.000 | 31.641 | 3.359 | 20 |
+| validation | 5.000 | 4.574 | 426 | 12 |
+| calibration | 2.500 | 2.327 | 173 | 0 |
+| final test | 7.500 | 6.881 | 619 | 2 |
+| Tổng | 50.000 | 45.423 | 4.577 | 34 |
+
+Inventory cùng revision có 760 replay, tất cả đã nằm trong danh sách
+gốc. Bước kiểm điều kiện trả `BLOCKED_SAME_GROUP` vì 34 replay ngoài
+chuẩn không có mẫu thay cùng loại. CPU vẫn có thể xác minh trước các mẫu
+thay cùng nhóm còn lại. Chỉ xuất manifest mới sau khi đủ 50.000 WAV và
+xác minh pilot nguyên vẹn. GPU Full chưa được cấp ở mốc này.
+
 ```bash
 modal app logs ap-6Ddbi4Lbe8oGBr59VwyDWm -f --timestamps
 modal app logs ap-7swULUN0i15kQNbD4pjHCG -f --timestamps

@@ -229,15 +229,8 @@ def repair(client, metadata, parent, inventory, original_sha, data_proof, deadli
     pools = pool_for_deficits(records, inventory, metadata, deficits)
     shortages = availability(pools, deficits)
     if shortages:
-        result = {
-            "status": "BLOCKED_SAME_GROUP",
-            "parent_manifest_sha256": original_sha,
-            "original_verified": len(known),
-            "shortages": shortages,
-        }
-        atomic_json(root / "repair_report.json", result)
-        progress.emit("REPAIR_CAPACITY", result["status"], shortages=shortages)
-        return result
+        progress.emit("REPAIR_CAPACITY", "WARNING", shortages=shortages)
+    eligible = {key: slots for key, slots in deficits.items() if len(pools[key]) >= len(slots)}
     existing_speakers = Counter(
         (r["speaker_id"], r["binary_label"]) for r in records if r["sample_id"] in known
     )
@@ -260,7 +253,7 @@ def repair(client, metadata, parent, inventory, original_sha, data_proof, deadli
         commit()
 
     for attempt in range(1, 7):
-        planned = propose(pools, deficits, accepted, attempted, existing_speakers, cap)
+        planned = propose(pools, eligible, accepted, attempted, existing_speakers, cap)
         if not planned:
             break
         progress.emit(
@@ -297,8 +290,18 @@ def repair(client, metadata, parent, inventory, original_sha, data_proof, deadli
             "status": "BLOCKED_SAME_GROUP",
             "parent_manifest_sha256": original_sha,
             "original_verified": len(known),
+            "verified_replacements_ready": sum(map(len, accepted.values())),
+            "requested_replacements": needed,
+            "shortages_before_audio_check": shortages,
             "shortages_after_audio_check": remaining,
         }
+        atomic_json(
+            root / "verified_replacement_candidates.json",
+            {
+                "/".join(key): [row["sample_id"] for row in choices]
+                for key, choices in accepted.items()
+            },
+        )
         atomic_json(root / "repair_report.json", result)
         progress.emit("REPAIR_CAPACITY", result["status"], shortages=remaining)
         return result
