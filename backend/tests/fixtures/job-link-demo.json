@@ -1,0 +1,19 @@
+{
+  "url": "https://tuyen-dung-demo.invalid/nhan-vien-kho",
+  "title": "Mẫu giả lập – Tuyển nhân viên kho",
+  "paragraphs": [
+    "Công ty: Nội thất Mẫu Sentinal",
+    "Mô tả công việc: Kiểm đếm hàng và cập nhật tồn kho mỗi ca.",
+    "Địa điểm: Quận 7, TP.HCM",
+    "Lương: 9-12 triệu/tháng",
+    "Gửi CV qua bộ phận nhân sự.",
+    "Ứng viên phải đóng 500k phí giữ chỗ để nhận việc."
+  ],
+  "expected": {
+    "read_method": "HTML",
+    "risk_level": "SUSPICIOUS",
+    "risk_index": 60,
+    "missing_percent": 0,
+    "signal": "JOB_UPFRONT_FEE"
+  }
+}
