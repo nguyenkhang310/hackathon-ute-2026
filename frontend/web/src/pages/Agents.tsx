@@ -46,7 +46,7 @@ function ProposalCard({ p, onDecide, busy }: { p: Proposal; onDecide?: (p: Propo
             <span className="chip text-subtle">{ORIGIN_LABEL[p.data_origin]}</span>
           </p>
           <p className="mt-0.5 text-[14px] text-muted">
-            Trợ lý an toàn · {timeAgo(Date.parse(p.created_at))} · kết quả {RISK[p.rationale.risk_level] ?? p.rationale.risk_level}
+            {timeAgo(Date.parse(p.created_at))} · {RISK[p.rationale.risk_level] ?? p.rationale.risk_level}
             {p.status === 'PROPOSED' && ` · hết hạn sau ${minutesLeft(p.expires_at, now)} phút`}
           </p>
           <p className="mt-1 flex items-center gap-1.5 text-[14px] font-medium text-warn-ink">
@@ -55,7 +55,7 @@ function ProposalCard({ p, onDecide, busy }: { p: Proposal; onDecide?: (p: Propo
           </p>
 
           <div className="mt-3 rounded-[16px] border border-line bg-white p-3.5">
-            <p className="text-[14px] font-medium text-subtle">{p.preview.title_vi} — xem trước</p>
+            <p className="text-[14px] font-medium text-subtle">{p.preview.title_vi}</p>
             {p.preview.items_vi.length > 0 && (
               <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px] text-ink">
                 {p.preview.items_vi.map((item) => (
@@ -65,7 +65,7 @@ function ProposalCard({ p, onDecide, busy }: { p: Proposal; onDecide?: (p: Propo
             )}
             {draft && <p className="mt-2 text-[15px] whitespace-pre-wrap text-ink">{draft}</p>}
             {p.rationale.signal_codes.length > 0 && (
-              <p className="mt-2 text-[13px] text-muted">Căn cứ (rule): {p.rationale.signal_codes.join(', ')}</p>
+              <p className="mt-2 text-[13px] text-muted">Căn cứ: {p.rationale.signal_codes.join(', ')}</p>
             )}
           </div>
 
@@ -73,8 +73,8 @@ function ProposalCard({ p, onDecide, busy }: { p: Proposal; onDecide?: (p: Propo
             <p className="mt-2 flex flex-wrap items-center gap-2 text-[14px] text-safe-ink" data-testid="proposal-result">
               <I.CheckmarkCircleFill className="size-4" />
               {p.result.delivery === 'USER_COPY_ONLY'
-                ? 'Đã tạo bản nháp — hệ thống không gửi tin, bạn tự sao chép.'
-                : 'Đã hiển thị danh sách kiểm tra trong ứng dụng.'}
+                ? 'Bản nháp đã sẵn sàng để sao chép.'
+                : 'Đã mở danh sách kiểm tra.'}
               {p.result.draft_vi && (
                 <button type="button" className="btn btn-glass h-8 px-3 text-[13px]" onClick={() => copy(p.result!.draft_vi!)}>
                   <I.DocOnDoc className="size-3.5" />
@@ -191,9 +191,6 @@ export default function Agents() {
 
       <section className="card p-5">
         <CardHeader title="Tạo đề xuất từ kết quả phân tích" />
-        <p className="mb-3 text-[15px] text-muted">
-          Agent chỉ đề xuất dựa trên kết quả backend đã lưu (không nhận rủi ro từ trình duyệt). Mọi thao tác đều cần bạn duyệt.
-        </p>
         {liveCases.length > 0 ? (
           <ul className="mb-4 overflow-hidden rounded-[18px] border border-line bg-white">
             {liveCases.map((h) => (
@@ -207,7 +204,7 @@ export default function Agents() {
             ))}
           </ul>
         ) : (
-          <p className="mb-4 text-[14px] text-muted">Chưa có phân tích thật trong phiên này — hãy kiểm tra một tin nhắn ở màn hình chính, hoặc dùng mẫu tổng hợp.</p>
+          <p className="mb-4 text-[15px] text-muted">Chưa có kết quả phân tích.</p>
         )}
         <div className="flex flex-wrap gap-2">
           {FIXTURES.map((f) => (
@@ -238,7 +235,7 @@ export default function Agents() {
             <Glyph kind="agent" />
             <div className="min-w-0 flex-1">
               <h2 className="text-[17px] font-medium text-ink">Trợ lý an toàn</h2>
-              <p className="text-[14px] text-muted">Công cụ được phép · danh sách cố định ở máy chủ</p>
+              <p className="text-[14px] text-muted">Công cụ được phép</p>
             </div>
           </div>
           <ul className="mt-4 overflow-hidden rounded-[18px] border border-line bg-white">
@@ -258,7 +255,7 @@ export default function Agents() {
             <Glyph kind="shield" />
             <div className="min-w-0 flex-1">
               <h2 className="text-[17px] font-medium text-ink">Ngoài danh sách cho phép</h2>
-              <p className="text-[14px] text-muted">Máy chủ từ chối mọi đề xuất dùng các công cụ này</p>
+              <p className="text-[14px] text-muted">Luôn bị chặn</p>
             </div>
           </div>
           <ul className="mt-4 overflow-hidden rounded-[18px] border border-line bg-white">

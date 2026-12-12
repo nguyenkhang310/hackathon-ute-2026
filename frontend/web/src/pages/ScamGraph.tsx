@@ -400,7 +400,7 @@ export default function ScamGraph({ params }: { params?: NavParams }) {
             <I.Person3Fill className="size-4" />
             Cảnh báo
           </button>
-        </div> : <p className="mt-5 text-[13px] text-muted">Đường nối = cùng tên miền đăng ký. Không chứng minh cùng chủ sở hữu hay cùng nhóm lừa đảo.</p>}
+        </div> : <p className="mt-5 text-[13px] text-muted">Đường nối: cùng tên miền đăng ký. Không chứng minh cùng chủ sở hữu.</p>}
       </aside>}
     </div>
     </div>

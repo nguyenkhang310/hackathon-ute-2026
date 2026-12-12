@@ -49,7 +49,7 @@ const tryCase = async (label, expected) => {
   return box.innerText();
 };
 let text = await tryCase("Prompt injection", "Đã chặn");
-check("Injection → Đã chặn, nothing forwarded", text.includes("Đã chặn") && text.includes("Bị chặn — không gửi đi"));
+check("Injection → Đã chặn, nothing forwarded", text.includes("Đã chặn") && text.includes("Đã chặn, không gửi đi"));
 await shot(page, "gateway-block");
 text = await tryCase("Dữ liệu nhạy cảm", "Đã che dữ liệu");
 check("Canary + phone → Đã che dữ liệu", text.includes("Đã che dữ liệu"));
@@ -89,7 +89,7 @@ await shot(page, "agents-pending");
 await draftCard.getByRole("button", { name: "Phê duyệt" }).click();
 await page.locator('[data-testid="proposal"][data-status="APPROVED"]').waitFor();
 const approved = page.locator('[data-testid="proposal"][data-status="APPROVED"]');
-check("Approved draft shows copy-only result", (await approved.getByTestId("proposal-result").innerText()).includes("hệ thống không gửi tin"));
+check("Approved draft shows copy-only result", (await approved.getByTestId("proposal-result").innerText()).includes("sẵn sàng để sao chép"));
 const checklistCard = page.locator('[data-testid="proposal"][data-status="PROPOSED"]', { hasText: "danh sách kiểm tra" });
 await checklistCard.getByRole("button", { name: "Từ chối" }).click();
 await page.locator('[data-testid="proposal"][data-status="REJECTED"]').waitFor();

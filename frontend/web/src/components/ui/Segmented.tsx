@@ -16,11 +16,11 @@ interface Props<T extends string> {
   className?: string
 }
 
-/** Single-select filter chips. */
+/** Single-select pill toggle (same look as the ScamGraph source switch). */
 export default function Segmented<T extends string>({ value, onChange, options, label, disabled, size = 'md', className = '' }: Props<T>) {
-  const h = size === 'sm' ? 'min-h-11 px-3.5 py-2 text-[15px]' : 'min-h-11 px-4 py-2 text-[16px]'
+  const h = size === 'sm' ? 'min-h-9 px-3.5 text-[15px]' : 'min-h-10 px-4 text-[16px]'
   return (
-    <div role="group" aria-label={label} className={`seg ${className}`}>
+    <div role="group" aria-label={label} className={`seg-pill ${className}`}>
       {options.map((o) => {
         const on = o.value === value
         const Icon = o.icon
@@ -31,15 +31,8 @@ export default function Segmented<T extends string>({ value, onChange, options, 
             aria-pressed={on}
             disabled={disabled}
             onClick={() => onChange(o.value)}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${h} ${
-              on ? 'is-selected border border-transparent text-ink' : 'border border-[#c4c7c5] text-subtle hover:bg-hover'
-            }`}
+            className={`seg-pill-item ${h} ${on ? 'is-on' : ''}`}
           >
-            {on && !Icon && (
-              <span className="msym text-orange" style={{ fontSize: 16 }}>
-                check
-              </span>
-            )}
             {Icon && <Icon className="size-4" />}
             {o.label}
           </button>

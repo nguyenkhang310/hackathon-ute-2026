@@ -37,7 +37,7 @@ export default function AgentSuggestion({ response }: { response: AnalyzeRespons
       <Glyph kind="agent" size="lg" />
       <div className="min-w-0 flex-1">
         <p className="text-[17px] font-medium text-navy">Trợ lý an toàn đề xuất {pending.length} thao tác</p>
-        <p className="text-[15px] text-muted">{pending.map((p) => p.tool_label_vi).join(' · ')} — chỉ thực hiện khi bạn duyệt, không gửi gì ra ngoài.</p>
+        <p className="text-[15px] text-muted">{pending.map((p) => p.tool_label_vi).join(' · ')}</p>
       </div>
       <button type="button" className="btn btn-primary h-10 px-5" onClick={() => navigate('agents')}>
         Xem và duyệt

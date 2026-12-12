@@ -249,3 +249,34 @@ def test_event_store_is_bounded():
             )
         )
     assert len(list(store.all_for_tests())) == 5
+
+
+def test_hourly_window_matches_stats_for_old_events():
+    from datetime import timedelta
+
+    from app.modules.ai_defense import events as ev
+    from app.modules.ai_defense.runtime import AIDefenseRuntime
+
+    runtime = AIDefenseRuntime()
+    for _ in range(2):
+        runtime.events.record(
+            "u",
+            source="LLM_GATEWAY",
+            event_code="GATEWAY_INPUT_DECISION",
+            status="ALLOWED",
+            severity="low",
+            decision="ALLOW",
+            stage="input",
+            task="analyze_scam",
+            gateway_call_id=ev.new_id("gwc"),
+            data_origin="LIVE",
+        )
+    owner, _, event = runtime.events._items[0]
+    for hours in (1, 24):
+        runtime.events._items[0] = (
+            owner,
+            ev.utc_now() - timedelta(hours=hours, seconds=-30),
+            event,
+        )
+        overview = runtime.overview("u", hours)
+        assert sum(h["calls"] for h in overview["hourly"]) == overview["stats"]["gateway_calls"]

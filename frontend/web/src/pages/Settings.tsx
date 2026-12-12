@@ -45,10 +45,10 @@ export default function Settings() {
         <span className="grid size-16 shrink-0 place-items-center rounded-full bg-navy text-[22px] font-medium text-white">
           <AccountAvatar />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[22px] font-medium tracking-[-0.015em] text-navy">{profile.name}</p>
-          <p className="truncate text-[15px] text-muted">
-            {profile.email} · <span className="font-mono">{profile.phone}</span>
+        <div className="min-w-[180px] flex-1">
+          <p className="text-[22px] font-medium tracking-[-0.015em] break-words text-navy">{profile.name}</p>
+          <p className="text-[15px] break-words text-muted">
+            {profile.email} · <span className="font-mono whitespace-nowrap">{profile.phone}</span>
           </p>
         </div>
         <button

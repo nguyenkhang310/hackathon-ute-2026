@@ -27,6 +27,6 @@ export function UrlRelations({ graph }: { graph: UrlGraph }) {
         {i + 1}. {n.origin}
       </button>)}</div>
     </> : <p className="text-[13px] text-muted">Chưa có URL hợp lệ để nối. Hãy dán đầy đủ https://…</p>}
-    <p className="mt-3 text-[12px] text-muted">Đường nối = cùng tên miền đăng ký. Không chứng minh cùng chủ sở hữu hay cùng nhóm lừa đảo.</p>
+    <p className="mt-3 text-[12px] text-muted">Đường nối: cùng tên miền đăng ký. Không chứng minh cùng chủ sở hữu.</p>
   </div>
 }

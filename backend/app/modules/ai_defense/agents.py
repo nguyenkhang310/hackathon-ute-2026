@@ -311,20 +311,29 @@ def _checklist_id(category: str) -> str:
     return category if category in {"GENERIC_SCAM", "PHISHING", "JOB_SCAM"} else "GENERAL"
 
 
-_QUOTED = re.compile(r"[“\"«][^”\"»]{0,400}[”\"»]\s*[—–:-]?\s*")
+_QUOTED = re.compile(r"[“\"«][^”\"»]{0,400}[”\"»]")
 
 
-def _reason_without_quotes(reason: str) -> str:
-    """Data minimisation: the draft carries the reason, never quoted message text."""
-    return _QUOTED.sub("", reason).strip(" .;—–-")
+def _headline(reason: str) -> str:
+    """Data minimisation + brevity: the sign itself, never quoted message text or law text."""
+    text = _QUOTED.sub("", reason)
+    text = re.split(r"\s*\(|:\s", text, maxsplit=1)[0]
+    text = re.sub(r"\s+", " ", text).strip(" .;,—–-")
+    if len(text) > 120:
+        text = text[:120].rsplit(" ", 1)[0] + "…"
+    return text
 
 
 def _draft(snapshot: AnalysisSnapshot) -> str:
-    cleaned = [_reason_without_quotes(r) for r in snapshot.reasons_vi[:2]]
-    reasons = "; ".join(r for r in cleaned if r) or "có dấu hiệu bất thường"
+    signs = [
+        h
+        for h in dict.fromkeys(_headline(r) for r in snapshot.reasons_vi)
+        if h and not h.lower().startswith(("chỉ số rủi ro", "chưa có đủ dữ liệu"))
+    ][:2]
     text = (
         f"Mình vừa nhận một {_CATEGORY_LABEL[snapshot.category]} bị đánh giá "
-        f"{_RISK_LABEL.get(snapshot.risk_level, 'chưa rõ')}. Lý do được ghi nhận: {reasons}. "
+        f"{_RISK_LABEL.get(snapshot.risk_level, 'chưa rõ')}. "
+        f"Dấu hiệu: {'; '.join(signs) if signs else 'có điểm bất thường'}. "
         "Bạn xem giúp mình trước khi mình làm gì tiếp nhé? Mình chưa chuyển tiền, "
         "chưa gửi mã OTP hay mật khẩu."
     )

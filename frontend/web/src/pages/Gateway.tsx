@@ -109,7 +109,7 @@ export default function Gateway() {
             <p className="mt-3 text-[30px] leading-none font-normal tracking-[-0.02em] text-ink tabular-nums" data-testid={`stat-${unit}`}>
               {value === undefined ? '–' : num(value)}
             </p>
-            <p className="mt-1.5 text-[14px] text-muted">{data ? `${data.window_hours} giờ · sự kiện thật` : 'Đang tải…'}</p>
+            <p className="mt-1.5 text-[14px] text-muted">{data ? `${data.window_hours} giờ qua` : 'Đang tải…'}</p>
           </div>
         ))}
       </div>
@@ -148,8 +148,8 @@ export default function Gateway() {
         />
         {data && (
           <p className="mt-3 text-[13px] text-muted">
-            Quyết định policy: cho phép {data.stats.decisions.ALLOW ?? 0} · che {data.stats.decisions.REDACT ?? 0} · gắn cờ{' '}
-            {data.stats.decisions.FLAG ?? 0} · chặn {data.stats.decisions.BLOCK ?? 0} (mỗi lượt gọi có tối đa 2 quyết định: đầu vào và đầu ra).
+            Cho phép {data.stats.decisions.ALLOW ?? 0} · Che {data.stats.decisions.REDACT ?? 0} · Gắn cờ {data.stats.decisions.FLAG ?? 0} · Chặn{' '}
+            {data.stats.decisions.BLOCK ?? 0}
           </p>
         )}
       </section>
@@ -167,13 +167,13 @@ export default function Gateway() {
             </li>
           ))}
         </ul>
-        {data && <p className="mt-3 text-[13px] text-muted">Phiên bản {data.policy_version}. Chỉnh chính sách cần quyền quản trị (chưa mở trong bản demo).</p>}
+        {data && <p className="mt-3 text-[13px] text-muted">Phiên bản {data.policy_version}</p>}
       </section>
 
       <section className="card p-6 lg:col-span-12" aria-labelledby="gw-try">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 id="gw-try" className="text-[18px] font-medium text-ink">Thử Gateway</h2>
-          <span className="chip text-subtle">Demo nội bộ · không gọi AI · dữ liệu tổng hợp</span>
+          <span className="chip text-subtle">Dữ liệu mẫu · không gọi AI</span>
         </div>
         <div className="mb-3 flex flex-wrap gap-2">
           {SAMPLES.map((sample) => (
@@ -208,7 +208,7 @@ export default function Gateway() {
             maxLength={4000}
             rows={3}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Nhập nội dung để xem Gateway quyết định thế nào…"
+            placeholder="Nhập nội dung cần kiểm tra…"
             className="w-full resize-y rounded-[18px] border border-line bg-white px-4 py-3 text-[16px] text-ink outline-none focus:border-navy"
           />
         </label>
@@ -242,9 +242,9 @@ export default function Gateway() {
                 ))}
               </ul>
             )}
-            <p className="mt-3 text-[14px] text-muted">Nội dung sau khi che (gửi tới AI nếu được phép):</p>
+            <p className="mt-3 text-[14px] text-muted">Nội dung sau khi che</p>
             <p className="mt-1 rounded-[12px] bg-hover px-3 py-2 text-[15px] break-words whitespace-pre-wrap text-ink">
-              {inspect.redacted_preview ?? 'Bị chặn — không gửi đi.'}
+              {inspect.redacted_preview ?? 'Đã chặn, không gửi đi.'}
             </p>
           </div>
         )}
@@ -267,7 +267,23 @@ export default function Gateway() {
         ) : data.recent.length === 0 ? (
           <EmptyState icon={I.ShieldLefthalfFill} title="Chưa có lượt gọi AI nào trong 24 giờ" />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-line md:hidden">
+            {data.recent.map((r) => (
+              <li key={r.gateway_call_id} className="px-2 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-ink">{TASK_LABEL[r.task ?? ''] ?? r.task}</span>
+                  <span className={`chip ${RESULT[r.decision]}`}>{DECISION_LABEL[r.decision]}</span>
+                </div>
+                <p className="mt-1 text-[14px] text-muted">
+                  {[clock(Date.parse(r.occurred_at)), r.error_code ? `Lỗi AI: ${r.error_code}` : r.reasons.map(reasonText).join(' · '), ORIGIN_LABEL[r.data_origin]]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[760px] text-left">
               <thead>
                 <tr className="eyebrow whitespace-nowrap">
@@ -297,6 +313,7 @@ export default function Gateway() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
     </div>

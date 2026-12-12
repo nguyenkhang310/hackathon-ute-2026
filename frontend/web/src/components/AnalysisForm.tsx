@@ -358,7 +358,7 @@ export default function AnalysisForm(p: Props) {
 
         {config.kind === "link" && draft.linkMode === "qr" && (
           <p className="px-2 pt-2 text-[12.5px] text-muted">
-            Chụp rõ toàn bộ QR rồi bấm Kiểm tra. QR được giải mã local, không dùng Gemini OCR. Trên máy tính, nút camera có thể mở trình chọn ảnh; liên kết trong QR không được tự mở.
+            QR được đọc ngay trên máy; liên kết trong QR không tự mở.
           </p>
         )}
 

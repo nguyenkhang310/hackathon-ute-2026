@@ -118,6 +118,9 @@ class RequestGuards:
 
         now = time.monotonic()
         peer = (scope.get("client") or ("unknown",))[0]
+        if scope["path"].startswith("/api/v1/ai-defense/"):
+            # Own budget: AI Defense decisions must not eat the analysis allowance.
+            peer = f"{peer}|ai-defense"
         for key in list(self.peers):
             if not self.peers[key] or self.peers[key][-1] <= now - 60:
                 del self.peers[key]

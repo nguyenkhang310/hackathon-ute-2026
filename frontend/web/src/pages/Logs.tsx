@@ -29,10 +29,35 @@ const STATUS_VI: Record<string, string> = {
   DENIED: 'Bị từ chối',
 }
 
-const eventText = (e: SecurityEvent) => {
-  const reasons = e.reasons.map((r) => REASON_LABEL[r] ?? r).join(' · ')
-  return reasons ? `${e.summary_vi} — ${reasons}` : e.summary_vi
+const EVENT_LABEL: Record<string, string> = {
+  GATEWAY_INPUT_DECISION: 'Kiểm tra đầu vào AI',
+  GATEWAY_OUTPUT_DECISION: 'Kiểm tra đầu ra AI',
+  GATEWAY_PROVIDER_ERROR: 'Dịch vụ AI lỗi',
+  GATEWAY_MEDIA_FORWARDED: 'Gửi ảnh/âm thanh tới AI',
+  AGENT_PROPOSAL_CREATED: 'Agent đề xuất thao tác',
+  AGENT_PROPOSAL_APPROVED: 'Người dùng duyệt đề xuất',
+  AGENT_PROPOSAL_REJECTED: 'Người dùng từ chối đề xuất',
+  AGENT_PROPOSAL_EXPIRED: 'Đề xuất hết hạn',
+  AGENT_ACTION_EXECUTED: 'Thực hiện thao tác nội bộ',
+  AGENT_DECISION_DENIED: 'Quyết định bị từ chối',
 }
+const DENY_LABEL: Record<string, string> = {
+  PROPOSAL_NOT_FOUND: 'không tìm thấy đề xuất',
+  PROPOSAL_EXPIRED: 'đề xuất đã hết hạn',
+  PROPOSAL_ALREADY_DECIDED: 'đã quyết định trước đó',
+  TOOL_NOT_ALLOWED: 'công cụ không được phép',
+  CASE_CHANGED: 'kết quả gốc đã thay đổi',
+}
+const eventTitle = (e: SecurityEvent) => EVENT_LABEL[e.event_code] ?? e.summary_vi
+const eventDetail = (e: SecurityEvent) =>
+  [
+    ...e.reasons.filter((r) => r !== 'INJECTION_QUOTED_CONTEXT' || e.reasons.length === 1).map((r) => REASON_LABEL[r] ?? r),
+    e.error_code ?? '',
+    e.deny_reason ? DENY_LABEL[e.deny_reason] ?? e.deny_reason : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+const eventText = (e: SecurityEvent) => `${eventTitle(e)} ${eventDetail(e)}`
 const shortId = (id: string | null) => (id ? (id.length > 14 ? `${id.slice(0, 13)}…` : id) : '—')
 
 export default function Logs({ params }: { params?: NavParams }) {
@@ -144,8 +169,33 @@ export default function Logs({ params }: { params?: NavParams }) {
         ) : rows.length === 0 ? (
           <EmptyState icon={I.DocTextFill} title={remote.data.items.length ? 'Không có sự kiện phù hợp' : 'Chưa có sự kiện bảo mật nào'} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[980px] text-left">
+          <>
+          <ul className="divide-y divide-line md:hidden">
+            {rows.map((l) => (
+              <li key={l.id} className="px-3 py-3.5" data-testid="log-card">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`chip ${SEV[l.severity].cls}`}>
+                    <span className={`size-1.5 rounded-full ${SEV[l.severity].dot}`} />
+                    {SEV[l.severity].label}
+                  </span>
+                  <span className="text-[13px] text-muted tabular-nums">
+                    {dayLabel(Date.parse(l.occurred_at))}, {clock(Date.parse(l.occurred_at))}
+                  </span>
+                </div>
+                <p className="mt-2 text-[16px] font-medium text-ink">{eventTitle(l)}</p>
+                <p className="text-[14px] text-muted">
+                  {[SOURCE[l.source], STATUS_VI[l.status] ?? l.status, eventDetail(l), ORIGIN_LABEL[l.data_origin]].filter(Boolean).join(' · ')}
+                </p>
+                {l.correlation_id && (
+                  <button type="button" className="mt-1 font-mono text-[13px] text-navy" onClick={() => setQuery(l.correlation_id!)}>
+                    {shortId(l.correlation_id)}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[880px] text-left">
               <thead>
                 <tr className="eyebrow whitespace-nowrap">
                   <th className="px-4 py-2.5 font-medium">Thời gian</th>
@@ -168,9 +218,11 @@ export default function Logs({ params }: { params?: NavParams }) {
                         {SEV[l.severity].label}
                       </span>
                     </td>
-                    <td className="min-w-[320px] px-4 py-3.5 text-ink">
-                      {eventText(l)}
-                      <span className="ml-2 inline-block text-[12px] whitespace-nowrap text-muted">{ORIGIN_LABEL[l.data_origin]}</span>
+                    <td className="min-w-[300px] px-4 py-3.5 text-ink">
+                      <span className="block">{eventTitle(l)}</span>
+                      <span className="block text-[13px] text-muted">
+                        {[eventDetail(l), ORIGIN_LABEL[l.data_origin]].filter(Boolean).join(' · ')}
+                      </span>
                     </td>
                     <td className="px-4 py-3.5 whitespace-nowrap text-muted">{SOURCE[l.source]}</td>
                     <td className="px-4 py-3.5 whitespace-nowrap text-ink">{STATUS_VI[l.status] ?? l.status}</td>
@@ -193,11 +245,12 @@ export default function Logs({ params }: { params?: NavParams }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
       {remote.data && (
         <p className="mt-3 text-[13px] text-muted">
-          Hiển thị {rows.length}/{remote.data.total_matched} sự kiện thật từ máy chủ (lưu tạm trong bộ nhớ, mất khi khởi động lại). Không có nội dung tin nhắn trong nhật ký.
+          {rows.length}/{remote.data.total_matched} sự kiện
         </p>
       )}
     </div>

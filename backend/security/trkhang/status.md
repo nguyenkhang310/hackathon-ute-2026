@@ -271,3 +271,20 @@ phân tích → đề xuất → duyệt/từ chối → log cùng mã liên k�
 390px không tràn ngang, mất kết nối có trạng thái lỗi + Thử lại, không lỗi JS). Đã soát ảnh chụp.
 Playwright MCP cấu hình ở `.mcp.json` local (không commit), dùng được từ phiên Claude sau.
 NK cần biết: các file trang này đã được TK sửa trong đợt này.
+
+**Cập nhật 13/12 — rà soát trước thuyết trình (người dùng yêu cầu):**
+- UI: nút chọn kiểu viên thuốc dùng chung (`Segmented`), thanh trên cố định khi cuộn (trong suốt,
+  mờ dần, không dải trắng), avatar HCMUTE cắt khít vòng tròn (`hcmute-avatar-round.png`), rút gọn chữ
+  giải thích thừa, Logs/Gateway dạng thẻ trên điện thoại, tên hồ sơ không bị cắt.
+- Backend (agent rà soát, TK kiểm chứng + sửa, có test hồi quy `tests/security/test_demo_regressions.py`):
+  1) fusion hiện lý do/khuyến nghị của module có mức thấp hơn khi Phishing đẩy lên NGUY HIỂM;
+  2) Job loại toàn bộ kết quả AI khi tin có số tiền "1.500.000" (đối chiếu sai phép chiếu);
+  3) Job so ngày theo UTC, từ 0h–7h giờ VN tham chiếu hôm nay bị coi là không hợp lệ;
+  4) biểu đồ giờ Gateway có thể đếm thiếu so với tổng; 5) JSON lồng sâu trả 503 thay vì 422;
+  + QR không đọc được giờ nói rõ ở lý do chính; giới hạn tần suất AI Defense tách khỏi /analyze;
+  bản nháp gửi người thân chỉ giữ tiêu đề dấu hiệu.
+- Bằng chứng: backend 2088 pass/4 skip (bỏ qua `voice_scam/benchmarking/ishiki` vì test của
+  session Voice import `torch` ở đầu file làm hỏng cả bộ khi máy không có torch — cần session Voice
+  dùng `pytest.importorskip`); ruff sạch; web vitest 88/88, build OK; Playwright: AI Defense 27/27,
+  chức năng toàn app 27/27, bố cục 98 tổ hợp trang×kích thước 0 tràn/0 lỗi JS.
+- Chưa test: Gemini thật, ghi âm Voice thật, QR có mã thật (chỉ test ảnh không có QR).

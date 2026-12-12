@@ -120,7 +120,14 @@ class AIDefenseRuntime:
 
     def overview(self, owner: str, hours: int = 24) -> dict[str, Any]:
         now = self.clock()
-        items = [(m, e) for m, e in self.events.window(owner, hours) if e.source == "LLM_GATEWAY"]
+        # One window for stats AND buckets: the last `hours` clock hours, hour-aligned,
+        # so the bars always add up to the totals shown above them.
+        start_hour = (now - timedelta(hours=hours - 1)).replace(minute=0, second=0, microsecond=0)
+        items = [
+            (m, e)
+            for m, e in self.events.window(owner, hours)
+            if e.source == "LLM_GATEWAY" and m >= start_hour
+        ]
         calls: dict[str, dict[str, Any]] = {}
         decisions = {"ALLOW": 0, "REDACT": 0, "FLAG": 0, "BLOCK": 0}
         for moment, event in items:
@@ -187,7 +194,6 @@ class AIDefenseRuntime:
             "decisions": decisions,
             "events": len(items),
         }
-        start_hour = (now - timedelta(hours=hours - 1)).replace(minute=0, second=0, microsecond=0)
         hourly = []
         for i in range(hours):
             begin = start_hour + timedelta(hours=i)

@@ -132,6 +132,57 @@
     gap: 6px;
   }
 
+  /* Pill toggle: soft rounded track, the selected option floats as a white pill. */
+  .seg-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+    padding: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #d3d6db;
+  }
+  .seg-pill::-webkit-scrollbar {
+    display: none;
+  }
+  .seg-pill-item {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 999px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--color-muted);
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+  .seg-pill-item:hover:not(:disabled):not(.is-on) {
+    color: var(--color-ink);
+    background: var(--color-hover);
+  }
+  .seg-pill-item.is-on {
+    color: var(--color-navy);
+    background: #fff;
+    box-shadow:
+      0 1px 3px rgb(16 24 40 / 0.14),
+      0 0 0 1px rgb(16 24 40 / 0.06);
+  }
+  .seg-pill-item:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .seg-pill-item:focus-visible {
+    outline: 2px solid var(--color-orange);
+    outline-offset: 1px;
+  }
+
   /* Material 3 switch */
   .switch {
     position: relative;
@@ -742,7 +793,29 @@
     transition: padding-left 480ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .toolbar-glass {
+    /* Sticky top bar: no fill or rule, so it blends with the page background. */
+    position: sticky;
+    isolation: isolate;
     background: transparent;
+  }
+  .toolbar-glass::before {
+    /* Scrolled content softly dissolves under the bar: blur + page tint that fade
+       out below the bar, so there is no white strip and no hard cut line. */
+    content: "";
+    position: absolute;
+    inset: 0 0 -28px 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(to bottom, rgb(248 250 251 / 0.9) 55%, rgb(248 250 251 / 0));
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    mask-image: linear-gradient(to bottom, #000 62%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent);
+    transition: opacity 0.2s ease;
+  }
+  .toolbar-glass.is-scrolled::before {
+    opacity: 1;
   }
   .btn-glass,
   .lg {

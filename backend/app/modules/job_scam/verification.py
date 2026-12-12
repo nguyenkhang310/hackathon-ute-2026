@@ -2,7 +2,7 @@
 
 import json
 import re
-from datetime import UTC, date, datetime
+from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Literal
@@ -209,6 +209,9 @@ def _signal(code: str, message: str, evidence: str) -> Signal:
     )
 
 
+VN_TZ = timezone(timedelta(hours=7))  # Asia/Ho_Chi_Minh, no DST.
+
+
 async def verify(
     facts: JobFacts,
     catalog: ReferenceCatalog,
@@ -216,7 +219,8 @@ async def verify(
     *,
     today: date | None = None,
 ) -> tuple[VerificationCheck, VerificationCheck, list[Signal]]:
-    current_date = today or datetime.now(UTC).date()
+    # checked_at is a Vietnam calendar date; a UTC "today" is one day behind before 07:00 VN.
+    current_date = today or datetime.now(VN_TZ).date()
     company = VerificationCheck(summary_vi="Chưa có nguồn chính thức đủ để đối chiếu doanh nghiệp.")
     job = VerificationCheck(summary_vi="Chưa xác minh được tin tuyển dụng chính thức tương ứng.")
     signals: list[Signal] = []

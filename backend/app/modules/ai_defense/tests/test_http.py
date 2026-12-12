@@ -336,3 +336,25 @@ def test_events_filters_and_limits():
             "correlation_id",
         }
         assert event["occurred_at"].endswith("Z") and event["id"].startswith("evt_")
+
+
+def test_ai_defense_writes_have_their_own_rate_budget():
+    with TestClient(app_with(rate_limit=2)) as client:
+        for _ in range(2):
+            assert (
+                client.post(
+                    f"{BASE}/proposals", json={"fixture_id": "fixture-otp-bank"}
+                ).status_code
+                == 200
+            )
+        # The analysis allowance is untouched by AI Defense writes.
+        assert analyze(client)["risk_level"] == "DANGEROUS"
+
+
+def test_overview_hourly_buckets_add_up_to_totals():
+    provider = Fake()
+    with TestClient(app_with(provider)) as client:
+        analyze(client)
+        overview = client.get(f"{BASE}/gateway/overview").json()
+        assert sum(h["calls"] for h in overview["hourly"]) == overview["stats"]["gateway_calls"] > 0
+        assert len(overview["hourly"]) == 24

@@ -79,6 +79,11 @@ def _json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+_REASSURING = re.compile(
+    r"(?i)chưa thấy|chưa có đủ dữ liệu|không phát hiện|– thấp|chưa phát hiện", re.UNICODE
+)
+
+
 def _context(request: Request) -> AnalysisContext:
     provider = request.app.state.provider
     ai_defense = getattr(request.app.state, "ai_defense", None)
@@ -151,9 +156,17 @@ async def _analyze(prepared: PreparedInput, context: AnalysisContext) -> dict[st
         results.append(await analyze_phishing(prepared, context))
 
     # Prefer the Job/Assistant guidance while preserving every detector's risk floor.
-    result = next((r for r in results if "job_scam" in r["modules_run"]), results[0]).copy()
+    preferred = next((r for r in results if "job_scam" in r["modules_run"]), results[0])
+    result = preferred.copy()
     order = {"SAFE": 0, "UNKNOWN": 1, "SUSPICIOUS": 2, "DANGEROUS": 3}
     result["risk_level"] = max((r["risk_level"] for r in results), key=order.__getitem__)
+    # Detectors that raised the verdict above the preferred one must lead the explanation;
+    # otherwise a DANGEROUS badge sits next to "no warning signs" text.
+    escalated = sorted(
+        (r for r in results if order[r["risk_level"]] > order[preferred["risk_level"]]),
+        key=lambda r: order[r["risk_level"]],
+        reverse=True,
+    )
     result["modules_run"] = list(dict.fromkeys(m for r in results for m in r["modules_run"]))
     result["module_statuses"] = [s for r in results for s in r["module_statuses"]]
     signals = [s for r in results for s in r["signals"]]
@@ -196,9 +209,27 @@ async def _analyze(prepared: PreparedInput, context: AnalysisContext) -> dict[st
         if item.get("phishing_details") is not None:
             result["phishing_details"] = item["phishing_details"]
             break
-    result["reasons_vi"] = list(
-        dict.fromkeys([*result["reasons_vi"], *(s["message_vi"] for s in result["signals"])])
-    )[:3]
+    if escalated:
+        lead = {m for r in escalated for m in r["modules_run"]}
+        result["reasons_vi"] = list(
+            dict.fromkeys(
+                [
+                    *(s["message_vi"] for s in result["signals"] if s["module"] in lead),
+                    *(public_text(v, context) for r in escalated for v in r["reasons_vi"]),
+                    *(s["message_vi"] for s in result["signals"]),
+                    # Keep the lower detector's concrete concerns, never its reassurance.
+                    *(v for v in preferred["reasons_vi"] if not _REASSURING.search(v)),
+                ]
+            )
+        )[:3]
+        advice = [v for r in escalated for v in r["recommendations_vi"]]
+        result["recommendations_vi"] = list(
+            dict.fromkeys(advice or preferred["recommendations_vi"])
+        )[:3]
+    else:
+        result["reasons_vi"] = list(
+            dict.fromkeys([*result["reasons_vi"], *(s["message_vi"] for s in result["signals"])])
+        )[:3]
     return result
 
 
@@ -354,6 +385,13 @@ async def _finish(
                     [*result["reasons_vi"][:2], reason] if result["signals"] else [reason]
                 )[:3]
                 result["recommendations_vi"] = [advice, *result["recommendations_vi"]][:3]
+            elif prepared.input_type == "qr" and not (prepared.text or "").strip():
+                # Say what actually happened instead of a generic "not enough data".
+                result["reasons_vi"] = ["Không đọc được mã QR trong ảnh."]
+                result["recommendations_vi"] = [
+                    "Chụp lại rõ, đủ khung mã QR hoặc dán trực tiếp liên kết để kiểm tra.",
+                    *result["recommendations_vi"],
+                ][:3]
     if posting_note and extraction:
         reasons = result["reasons_vi"]
         if (
@@ -664,7 +702,7 @@ async def analyze(request: Request) -> dict[str, Any]:
                     source=fields.source,
                     language=fields.language,
                 )
-            except (ValidationError, ValueError, UnicodeDecodeError):
+            except (ValidationError, ValueError, UnicodeDecodeError, RecursionError):
                 raise _failure(422, "INVALID_INPUT", "Nội dung đầu vào không hợp lệ.") from None
             if (
                 fields.input_type == "job"

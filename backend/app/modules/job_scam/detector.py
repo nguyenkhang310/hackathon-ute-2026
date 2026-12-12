@@ -23,6 +23,18 @@ from app.schemas.analysis import (
 )
 from app.services.context import AnalysisContext, AnalysisFailure
 
+
+def _projected(text: str) -> str | None:
+    """Same text projection the shared provider sends to the model (None if unavailable)."""
+    try:
+        from app.services.ai_provider.provider import prepare_text_content
+        from app.services.preprocessing.privacy import mask_text as shared_mask
+
+        return prepare_text_content(text, shared_mask)
+    except Exception:
+        return None
+
+
 _UNVERIFIED = "Chưa xác minh doanh nghiệp, danh tính người tuyển dụng hoặc nguồn đăng tin."
 _FAILURE_MESSAGES: dict[ErrorCode, str] = {
     "PROVIDER_UNAVAILABLE": "Chưa thực hiện được phân tích AI; vẫn giữ các dấu hiệu từ rule.",
@@ -155,24 +167,36 @@ async def analyze(input_data: PreparedInput, context: AnalysisContext) -> Module
             if isinstance(payload, BaseModel):
                 payload = payload.model_dump()
             parsed = JobSemanticAnalysis.model_validate(payload)
+            # The model reads the provider projection (long digit runs such as amounts
+            # become [NUMBER_MASKED]); verbatim quotes are grounded against either form.
+            projected = _projected(masked_text)
+            grounds = (masked_text, projected) if projected else (masked_text,)
             if parsed.facts is not None:
                 for value in (parsed.facts.company_name, parsed.facts.job_title):
-                    if value is not None and value not in masked_text:
+                    if value is not None and not any(value in g for g in grounds):
                         raise AnalysisFailure("INVALID_PROVIDER_OUTPUT")
             # Validate ALL evidence before accepting any model signals.
             for item in parsed.signals:
-                if item.evidence not in masked_text or is_advisory(item.evidence):
+                if not any(item.evidence in g for g in grounds) or is_advisory(item.evidence):
                     raise AnalysisFailure("INVALID_PROVIDER_OUTPUT")
                 if any(
                     item.evidence in clause and is_advisory(clause)
-                    for clause in clauses(masked_text)
+                    for g in grounds
+                    for clause in clauses(g)
                 ):
                     raise AnalysisFailure("INVALID_PROVIDER_OUTPUT")
             # Apply reviews: a keyword finding the AI reads as "not a demand on the candidate"
             # is dropped and disclosed, unless it is an unambiguous demand (strong pattern).
-            sent = set(review_keys)
+            # Reviews may quote the projected evidence; map it back to the rule's own key.
+            sent: dict[tuple[str, str], tuple[str, str]] = {key: key for key in review_keys}
+            for code, evidence in review_keys:
+                shown = _projected(evidence)
+                if shown:
+                    sent.setdefault((code, shown), (code, evidence))
             verdicts: dict[tuple[str, str], RuleReview] = {
-                (r.code, r.evidence): r for r in parsed.rule_reviews if (r.code, r.evidence) in sent
+                sent[(r.code, r.evidence)]: r
+                for r in parsed.rule_reviews
+                if (r.code, r.evidence) in sent
             }
             kept: list[Signal] = []
             for signal in signals:

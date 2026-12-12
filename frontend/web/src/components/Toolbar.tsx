@@ -312,6 +312,14 @@ export default function Toolbar({ onMenu }: Props) {
   const { profile } = useStore()
   const [mobileSearch, setMobileSearch] = useState(false)
   const [greeting, setGreeting] = useState(() => greetingAt(new Date()))
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   useEffect(() => {
     const update = () => setGreeting(greetingAt(new Date()))
@@ -324,7 +332,7 @@ export default function Toolbar({ onMenu }: Props) {
   }, [])
 
   return (
-    <header className="toolbar-glass relative z-30">
+    <header className={`toolbar-glass sticky top-0 z-30 ${scrolled ? 'is-scrolled' : ''}`}>
       <div className="flex min-h-20 items-center gap-2 px-3 py-3 sm:px-6">
         <button type="button" onClick={onMenu} aria-label="Mở menu" className="icon-btn lg:hidden">
           <I.LineHorizontal3 className="size-[22px]" />
