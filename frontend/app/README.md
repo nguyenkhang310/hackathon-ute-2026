@@ -23,6 +23,8 @@ npm ci                  # lần đầu hoặc khi lockfile đổi
 npm run phone
 ```
 
+Nếu Expo đã chạy, `npm run phone` in lại QR và liên kết của đúng server đó rồi thoát thành công; không tạo thêm tiến trình hoặc chiếm cổng mới. Giữ tiến trình Expo hiện có đang chạy khi dùng điện thoại.
+
 Mac và iPhone cùng Wi-Fi/LAN. Dùng Camera iPhone quét QR → mở bằng Expo Go. **Không cần Xcode để dùng Expo Go trên điện thoại thật.** `phone` tự tìm IPv4 LAN, đặt API public tới Metro proxy trên cổng 8081; backend vẫn chỉ bind loopback 8000. Địa chỉ LAN không ghi vào source hoặc file môi trường chung. Nếu có nhiều card mạng có thể đặt `SENTINAL_DEV_HOST`; đổi cổng bằng `SENTINAL_DEV_PORT`.
 
 Backend khởi động riêng theo root README. Với môi trường Mac đã cài dependency/DB:

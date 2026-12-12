@@ -20,7 +20,18 @@ try {
 if (existing) {
   const manifest = await existing.json().catch(() => null);
   if (manifest?.extra?.expoClient?.slug === 'shipcode-sentinal' && manifest.extra?.expoClient?.hostUri === `${host}:${port}`) {
-    console.log('Expo của app đã chạy ở địa chỉ trên. Mở liên kết trong Expo Go.'); process.exit(0);
+    console.log('Expo của app đang chạy. Quét mã QR bên dưới bằng Camera để mở Expo Go:');
+    try {
+      // Reuse the QR renderer shipped with our locked Expo CLI version.
+      const require = createRequire(import.meta.url);
+      const expoRequire = createRequire(require.resolve('expo/package.json'));
+      const cliRequire = createRequire(expoRequire.resolve('@expo/cli/package.json'));
+      cliRequire('./build/src/utils/qr.js').printQRCode(`exp://${host}:${port}`).print();
+    } catch {
+      console.log(`Chưa in được QR. Mở liên kết trong Expo Go: exp://${host}:${port}`);
+    }
+    console.log('Giữ tiến trình Expo đang chạy; không cần khởi động thêm server.');
+    process.exit(0);
   }
   console.error(`Cổng ${port} đang được một phiên khác sử dụng. Dừng phiên đó hoặc đổi SENTINAL_DEV_PORT.`); process.exit(1);
 }

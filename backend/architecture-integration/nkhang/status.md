@@ -241,3 +241,9 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
 - Người dùng chốt giữ ngôn ngữ/bố cục của mẫu, đổi nhãn SENTINAL. Đã ghép layout, typography, biểu đồ, dock và chat từ mẫu; dùng robot SENTINAL ở dock, HCMUTE cho avatar app/web. Glass tái sử dụng lớp hiện có.
 - Chat text → API phân tích chung; form/consent/kết quả giữ API hiện có. Số liệu từ lịch sử phiên. Không sửa backend runtime, API hoặc plan chung.
 - App typecheck/export ba nền tảng và 25 unit test PASS; web build/79 test PASS; Chrome 32 kiểm tra giao diện mới PASS. Còn 10 lỗi lint và 14 warning ở source chuyển từ mẫu; chi tiết và giới hạn native/dependency ghi frontend/app/VERIFICATION.md.
+
+
+## App — QR khi chạy lại phone (12/12/2026)
+
+- Sửa `scripts/start-phone.mjs`: khi nhận đúng manifest của server đang chạy, in lại QR bằng renderer Expo CLI đã khóa thay vì chỉ báo đã chạy. Không khởi động server thứ hai.
+- Kiểm bằng `npm run phone` trong PTY: exit 0, QR xuất hiện; PID 99249/cổng 8081 không đổi. Manifest iOS HTTP 200, bundle development iOS HTTP 200; ESLint riêng script PASS. Chưa tự quét trên điện thoại.
