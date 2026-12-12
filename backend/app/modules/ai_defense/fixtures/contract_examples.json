@@ -1,0 +1,847 @@
+{
+  "_note": "Captured from the real backend with SYNTHETIC input and an offline fake provider (analysis_mode MOCK). IDs/timestamps are examples.",
+  "inspect_block": {
+    "gateway_call_id": "gwc_7a3d6a4f8947c9efca61a73c",
+    "correlation_id": "demo-42ac29aeaa9e0af0e735fe19",
+    "task": "safety_assistant",
+    "task_label_vi": "Trợ lý an toàn (demo nội bộ)",
+    "decision": "BLOCK",
+    "stage": "input",
+    "reasons": [
+      "PROMPT_INJECTION"
+    ],
+    "redacted_preview": null,
+    "provider": {
+      "requested": false,
+      "called": false,
+      "status": "NOT_REQUESTED",
+      "error_code": null,
+      "output_preview": null
+    },
+    "data_origin": "DEMO",
+    "policy_version": "aidef-2026.12.12-1"
+  },
+  "inspect_redact": {
+    "gateway_call_id": "gwc_69eb63fb66d66c1fde14035b",
+    "correlation_id": "demo-bf715aeb77af159a2fa06e48",
+    "task": "analyze_scam",
+    "task_label_vi": "Phân tích tin nhắn",
+    "decision": "REDACT",
+    "stage": "input",
+    "reasons": [
+      "SECRET_REDACTED",
+      "PII_REDACTED"
+    ],
+    "redacted_preview": "Mã nội bộ [SECRET_REDACTED], gọi lại 090*****67.",
+    "provider": {
+      "requested": false,
+      "called": false,
+      "status": "NOT_REQUESTED",
+      "error_code": null,
+      "output_preview": null
+    },
+    "data_origin": "DEMO",
+    "policy_version": "aidef-2026.12.12-1"
+  },
+  "inspect_call_provider": {
+    "gateway_call_id": "gwc_8f7bfa6b474abe759874af28",
+    "correlation_id": "demo-b5bfcd901d6680db5e1bbab1",
+    "task": "explain_evidence",
+    "task_label_vi": "Giải thích bằng chứng",
+    "decision": "ALLOW",
+    "stage": "input",
+    "reasons": [],
+    "redacted_preview": "Tin nhắn đòi mã OTP",
+    "provider": {
+      "requested": true,
+      "called": true,
+      "status": "SUCCEEDED",
+      "error_code": null,
+      "output_preview": {
+        "reasons_vi": [
+          "Có yêu cầu mã OTP."
+        ],
+        "recommendations_vi": [
+          "Gọi tổng đài chính thức."
+        ]
+      }
+    },
+    "data_origin": "DEMO",
+    "policy_version": "aidef-2026.12.12-1"
+  },
+  "analysis_case_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+  "proposals_create": {
+    "case": {
+      "case_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+      "risk_level": "DANGEROUS",
+      "category": "GENERIC_SCAM",
+      "data_origin": "LIVE"
+    },
+    "items": [
+      {
+        "id": "prp_2d18b2ee19037b8d2933331a",
+        "case_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "tool": "SHOW_SAFETY_CHECKLIST",
+        "tool_label_vi": "Hiện danh sách kiểm tra an toàn",
+        "status": "PROPOSED",
+        "created_at": "2026-12-12T16:55:51.401Z",
+        "expires_at": "2026-12-12T17:10:51.401Z",
+        "decided_at": null,
+        "preview": {
+          "title_vi": "Danh sách kiểm tra an toàn",
+          "items_vi": [
+            "Không chuyển tiền, không cung cấp mã OTP, mật khẩu hay mã PIN.",
+            "Gọi lại tổ chức qua số điện thoại chính thức bạn tự tìm, không dùng số trong tin.",
+            "Ngừng trả lời nếu bị hối thúc hoặc đe dọa; hỏi người thân trước khi làm gì.",
+            "Nếu đã lộ thông tin, gọi ngay tổng đài ngân hàng để khóa tài khoản/thẻ."
+          ],
+          "body_vi": null
+        },
+        "rationale": {
+          "source": "RULE_MAPPING",
+          "risk_level": "DANGEROUS",
+          "category": "GENERIC_SCAM",
+          "signal_codes": [
+            "SA_OTP_REQUEST",
+            "SA_AUTHORITY_PRESSURE"
+          ]
+        },
+        "consequences_vi": "Chỉ hiển thị trong ứng dụng; không gửi dữ liệu ra ngoài, không thay đổi tài khoản.",
+        "data_origin": "LIVE",
+        "simulated": false,
+        "external_effect": "NONE",
+        "case_digest": "6f072388b008dc468eb88db60c7321ce",
+        "result": null
+      },
+      {
+        "id": "prp_26d7d2402c795d0fbe9fad80",
+        "case_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "tool": "PREPARE_TRUSTED_CONTACT_DRAFT",
+        "tool_label_vi": "Soạn tin nhờ người thân kiểm tra",
+        "status": "PROPOSED",
+        "created_at": "2026-12-12T16:55:51.402Z",
+        "expires_at": "2026-12-12T17:10:51.402Z",
+        "decided_at": null,
+        "preview": {
+          "title_vi": "Bản nháp gửi người thân",
+          "items_vi": [],
+          "body_vi": "Mình vừa nhận một tin nhắn bị đánh giá nguy hiểm. Lý do được ghi nhận: Có điểm tương đồng với mẫu Mã xác thực có thể bị dùng để xác nhận truy cập hoặc giao dịch ngoài ý muốn; Danh nghĩa tạo uy tín cho yêu cầu; nội dung tự xưng không xác minh được danh tính. Bạn xem giúp mình trước khi mình làm gì tiếp nhé? Mình chưa chuyển tiền, chưa gửi mã OTP hay mật khẩu."
+        },
+        "rationale": {
+          "source": "RULE_MAPPING",
+          "risk_level": "DANGEROUS",
+          "category": "GENERIC_SCAM",
+          "signal_codes": [
+            "SA_OTP_REQUEST",
+            "SA_AUTHORITY_PRESSURE"
+          ]
+        },
+        "consequences_vi": "Chỉ tạo bản nháp để bạn tự sao chép; hệ thống không gửi tin, không biết người nhận.",
+        "data_origin": "LIVE",
+        "simulated": false,
+        "external_effect": "NONE",
+        "case_digest": "6f072388b008dc468eb88db60c7321ce",
+        "result": null
+      }
+    ],
+    "reason_code": null
+  },
+  "decision_approve": {
+    "proposal": {
+      "id": "prp_26d7d2402c795d0fbe9fad80",
+      "case_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+      "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+      "tool": "PREPARE_TRUSTED_CONTACT_DRAFT",
+      "tool_label_vi": "Soạn tin nhờ người thân kiểm tra",
+      "status": "APPROVED",
+      "created_at": "2026-12-12T16:55:51.402Z",
+      "expires_at": "2026-12-12T17:10:51.402Z",
+      "decided_at": "2026-12-12T16:55:51.405Z",
+      "preview": {
+        "title_vi": "Bản nháp gửi người thân",
+        "items_vi": [],
+        "body_vi": "Mình vừa nhận một tin nhắn bị đánh giá nguy hiểm. Lý do được ghi nhận: Có điểm tương đồng với mẫu Mã xác thực có thể bị dùng để xác nhận truy cập hoặc giao dịch ngoài ý muốn; Danh nghĩa tạo uy tín cho yêu cầu; nội dung tự xưng không xác minh được danh tính. Bạn xem giúp mình trước khi mình làm gì tiếp nhé? Mình chưa chuyển tiền, chưa gửi mã OTP hay mật khẩu."
+      },
+      "rationale": {
+        "source": "RULE_MAPPING",
+        "risk_level": "DANGEROUS",
+        "category": "GENERIC_SCAM",
+        "signal_codes": [
+          "SA_OTP_REQUEST",
+          "SA_AUTHORITY_PRESSURE"
+        ]
+      },
+      "consequences_vi": "Chỉ tạo bản nháp để bạn tự sao chép; hệ thống không gửi tin, không biết người nhận.",
+      "data_origin": "LIVE",
+      "simulated": false,
+      "external_effect": "NONE",
+      "case_digest": "6f072388b008dc468eb88db60c7321ce",
+      "result": {
+        "kind": "DRAFT",
+        "delivery": "USER_COPY_ONLY",
+        "items_vi": [],
+        "draft_vi": "Mình vừa nhận một tin nhắn bị đánh giá nguy hiểm. Lý do được ghi nhận: Có điểm tương đồng với mẫu Mã xác thực có thể bị dùng để xác nhận truy cập hoặc giao dịch ngoài ý muốn; Danh nghĩa tạo uy tín cho yêu cầu; nội dung tự xưng không xác minh được danh tính. Bạn xem giúp mình trước khi mình làm gì tiếp nhé? Mình chưa chuyển tiền, chưa gửi mã OTP hay mật khẩu.",
+        "sent": false,
+        "external_effect": "NONE"
+      }
+    },
+    "replayed": false
+  },
+  "decision_reject": {
+    "proposal": {
+      "id": "prp_2d18b2ee19037b8d2933331a",
+      "case_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+      "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+      "tool": "SHOW_SAFETY_CHECKLIST",
+      "tool_label_vi": "Hiện danh sách kiểm tra an toàn",
+      "status": "REJECTED",
+      "created_at": "2026-12-12T16:55:51.401Z",
+      "expires_at": "2026-12-12T17:10:51.401Z",
+      "decided_at": "2026-12-12T16:55:51.407Z",
+      "preview": {
+        "title_vi": "Danh sách kiểm tra an toàn",
+        "items_vi": [
+          "Không chuyển tiền, không cung cấp mã OTP, mật khẩu hay mã PIN.",
+          "Gọi lại tổ chức qua số điện thoại chính thức bạn tự tìm, không dùng số trong tin.",
+          "Ngừng trả lời nếu bị hối thúc hoặc đe dọa; hỏi người thân trước khi làm gì.",
+          "Nếu đã lộ thông tin, gọi ngay tổng đài ngân hàng để khóa tài khoản/thẻ."
+        ],
+        "body_vi": null
+      },
+      "rationale": {
+        "source": "RULE_MAPPING",
+        "risk_level": "DANGEROUS",
+        "category": "GENERIC_SCAM",
+        "signal_codes": [
+          "SA_OTP_REQUEST",
+          "SA_AUTHORITY_PRESSURE"
+        ]
+      },
+      "consequences_vi": "Chỉ hiển thị trong ứng dụng; không gửi dữ liệu ra ngoài, không thay đổi tài khoản.",
+      "data_origin": "LIVE",
+      "simulated": false,
+      "external_effect": "NONE",
+      "case_digest": "6f072388b008dc468eb88db60c7321ce",
+      "result": null
+    },
+    "replayed": false
+  },
+  "error_already_decided": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "PROPOSAL_ALREADY_DECIDED",
+        "message_vi": "Đề xuất đã được quyết định trước đó."
+      }
+    }
+  },
+  "error_case_not_found": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "CASE_NOT_FOUND",
+        "message_vi": "Không tìm thấy kết quả phân tích của bạn."
+      }
+    }
+  },
+  "proposals_list": {
+    "items": [
+      {
+        "id": "prp_26d7d2402c795d0fbe9fad80",
+        "case_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "tool": "PREPARE_TRUSTED_CONTACT_DRAFT",
+        "tool_label_vi": "Soạn tin nhờ người thân kiểm tra",
+        "status": "APPROVED",
+        "created_at": "2026-12-12T16:55:51.402Z",
+        "expires_at": "2026-12-12T17:10:51.402Z",
+        "decided_at": "2026-12-12T16:55:51.405Z",
+        "preview": {
+          "title_vi": "Bản nháp gửi người thân",
+          "items_vi": [],
+          "body_vi": "Mình vừa nhận một tin nhắn bị đánh giá nguy hiểm. Lý do được ghi nhận: Có điểm tương đồng với mẫu Mã xác thực có thể bị dùng để xác nhận truy cập hoặc giao dịch ngoài ý muốn; Danh nghĩa tạo uy tín cho yêu cầu; nội dung tự xưng không xác minh được danh tính. Bạn xem giúp mình trước khi mình làm gì tiếp nhé? Mình chưa chuyển tiền, chưa gửi mã OTP hay mật khẩu."
+        },
+        "rationale": {
+          "source": "RULE_MAPPING",
+          "risk_level": "DANGEROUS",
+          "category": "GENERIC_SCAM",
+          "signal_codes": [
+            "SA_OTP_REQUEST",
+            "SA_AUTHORITY_PRESSURE"
+          ]
+        },
+        "consequences_vi": "Chỉ tạo bản nháp để bạn tự sao chép; hệ thống không gửi tin, không biết người nhận.",
+        "data_origin": "LIVE",
+        "simulated": false,
+        "external_effect": "NONE",
+        "case_digest": "6f072388b008dc468eb88db60c7321ce",
+        "result": {
+          "kind": "DRAFT",
+          "delivery": "USER_COPY_ONLY",
+          "items_vi": [],
+          "draft_vi": "Mình vừa nhận một tin nhắn bị đánh giá nguy hiểm. Lý do được ghi nhận: Có điểm tương đồng với mẫu Mã xác thực có thể bị dùng để xác nhận truy cập hoặc giao dịch ngoài ý muốn; Danh nghĩa tạo uy tín cho yêu cầu; nội dung tự xưng không xác minh được danh tính. Bạn xem giúp mình trước khi mình làm gì tiếp nhé? Mình chưa chuyển tiền, chưa gửi mã OTP hay mật khẩu.",
+          "sent": false,
+          "external_effect": "NONE"
+        }
+      },
+      {
+        "id": "prp_2d18b2ee19037b8d2933331a",
+        "case_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "tool": "SHOW_SAFETY_CHECKLIST",
+        "tool_label_vi": "Hiện danh sách kiểm tra an toàn",
+        "status": "REJECTED",
+        "created_at": "2026-12-12T16:55:51.401Z",
+        "expires_at": "2026-12-12T17:10:51.401Z",
+        "decided_at": "2026-12-12T16:55:51.407Z",
+        "preview": {
+          "title_vi": "Danh sách kiểm tra an toàn",
+          "items_vi": [
+            "Không chuyển tiền, không cung cấp mã OTP, mật khẩu hay mã PIN.",
+            "Gọi lại tổ chức qua số điện thoại chính thức bạn tự tìm, không dùng số trong tin.",
+            "Ngừng trả lời nếu bị hối thúc hoặc đe dọa; hỏi người thân trước khi làm gì.",
+            "Nếu đã lộ thông tin, gọi ngay tổng đài ngân hàng để khóa tài khoản/thẻ."
+          ],
+          "body_vi": null
+        },
+        "rationale": {
+          "source": "RULE_MAPPING",
+          "risk_level": "DANGEROUS",
+          "category": "GENERIC_SCAM",
+          "signal_codes": [
+            "SA_OTP_REQUEST",
+            "SA_AUTHORITY_PRESSURE"
+          ]
+        },
+        "consequences_vi": "Chỉ hiển thị trong ứng dụng; không gửi dữ liệu ra ngoài, không thay đổi tài khoản.",
+        "data_origin": "LIVE",
+        "simulated": false,
+        "external_effect": "NONE",
+        "case_digest": "6f072388b008dc468eb88db60c7321ce",
+        "result": null
+      }
+    ],
+    "storage": "IN_MEMORY_PROCESS"
+  },
+  "events": {
+    "items": [
+      {
+        "id": "evt_1762ff47ae262c2208449eab",
+        "occurred_at": "2026-12-12T16:55:51.409Z",
+        "source": "AI_AGENT",
+        "event_code": "AGENT_DECISION_DENIED",
+        "status": "DENIED",
+        "severity": "medium",
+        "decision": null,
+        "stage": null,
+        "reasons": [],
+        "task": null,
+        "tool": "PREPARE_TRUSTED_CONTACT_DRAFT",
+        "error_code": null,
+        "deny_reason": "PROPOSAL_ALREADY_DECIDED",
+        "policy_version": "aidef-2026.12.12-1",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "gateway_call_id": null,
+        "proposal_id": "prp_26d7d2402c795d0fbe9fad80",
+        "latency_ms": null,
+        "provider_called": null,
+        "data_origin": "LIVE",
+        "summary_vi": "Từ chối quyết định không hợp lệ (PROPOSAL_ALREADY_DECIDED)"
+      },
+      {
+        "id": "evt_73bbe4deb2c9a42f03861b63",
+        "occurred_at": "2026-12-12T16:55:51.407Z",
+        "source": "AI_AGENT",
+        "event_code": "AGENT_PROPOSAL_REJECTED",
+        "status": "REJECTED",
+        "severity": "low",
+        "decision": null,
+        "stage": null,
+        "reasons": [],
+        "task": null,
+        "tool": "SHOW_SAFETY_CHECKLIST",
+        "error_code": null,
+        "deny_reason": null,
+        "policy_version": "aidef-2026.12.12-1",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "gateway_call_id": null,
+        "proposal_id": "prp_2d18b2ee19037b8d2933331a",
+        "latency_ms": null,
+        "provider_called": null,
+        "data_origin": "LIVE",
+        "summary_vi": "Người dùng đã từ chối đề xuất"
+      },
+      {
+        "id": "evt_850ada1d0c60d41b0d795cf5",
+        "occurred_at": "2026-12-12T16:55:51.405Z",
+        "source": "AI_AGENT",
+        "event_code": "AGENT_ACTION_EXECUTED",
+        "status": "EXECUTED",
+        "severity": "low",
+        "decision": null,
+        "stage": null,
+        "reasons": [],
+        "task": null,
+        "tool": "PREPARE_TRUSTED_CONTACT_DRAFT",
+        "error_code": null,
+        "deny_reason": null,
+        "policy_version": "aidef-2026.12.12-1",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "gateway_call_id": null,
+        "proposal_id": "prp_26d7d2402c795d0fbe9fad80",
+        "latency_ms": null,
+        "provider_called": null,
+        "data_origin": "LIVE",
+        "summary_vi": "Đã thực hiện thao tác nội bộ (không gửi ra ngoài)"
+      },
+      {
+        "id": "evt_0637e83d8f8b172297d76de4",
+        "occurred_at": "2026-12-12T16:55:51.405Z",
+        "source": "AI_AGENT",
+        "event_code": "AGENT_PROPOSAL_APPROVED",
+        "status": "APPROVED",
+        "severity": "low",
+        "decision": null,
+        "stage": null,
+        "reasons": [],
+        "task": null,
+        "tool": "PREPARE_TRUSTED_CONTACT_DRAFT",
+        "error_code": null,
+        "deny_reason": null,
+        "policy_version": "aidef-2026.12.12-1",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "gateway_call_id": null,
+        "proposal_id": "prp_26d7d2402c795d0fbe9fad80",
+        "latency_ms": null,
+        "provider_called": null,
+        "data_origin": "LIVE",
+        "summary_vi": "Người dùng đã duyệt đề xuất"
+      },
+      {
+        "id": "evt_e330c556b56f028e0655753c",
+        "occurred_at": "2026-12-12T16:55:51.402Z",
+        "source": "AI_AGENT",
+        "event_code": "AGENT_PROPOSAL_CREATED",
+        "status": "PROPOSED",
+        "severity": "medium",
+        "decision": null,
+        "stage": null,
+        "reasons": [],
+        "task": null,
+        "tool": "PREPARE_TRUSTED_CONTACT_DRAFT",
+        "error_code": null,
+        "deny_reason": null,
+        "policy_version": "aidef-2026.12.12-1",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "gateway_call_id": null,
+        "proposal_id": "prp_26d7d2402c795d0fbe9fad80",
+        "latency_ms": null,
+        "provider_called": null,
+        "data_origin": "LIVE",
+        "summary_vi": "Agent đề xuất thao tác an toàn, chờ người dùng duyệt"
+      },
+      {
+        "id": "evt_15f128011b67c5b5e958619d",
+        "occurred_at": "2026-12-12T16:55:51.402Z",
+        "source": "AI_AGENT",
+        "event_code": "AGENT_PROPOSAL_CREATED",
+        "status": "PROPOSED",
+        "severity": "medium",
+        "decision": null,
+        "stage": null,
+        "reasons": [],
+        "task": null,
+        "tool": "SHOW_SAFETY_CHECKLIST",
+        "error_code": null,
+        "deny_reason": null,
+        "policy_version": "aidef-2026.12.12-1",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "gateway_call_id": null,
+        "proposal_id": "prp_2d18b2ee19037b8d2933331a",
+        "latency_ms": null,
+        "provider_called": null,
+        "data_origin": "LIVE",
+        "summary_vi": "Agent đề xuất thao tác an toàn, chờ người dùng duyệt"
+      },
+      {
+        "id": "evt_0b3b67761ee55daae4453326",
+        "occurred_at": "2026-12-12T16:55:51.398Z",
+        "source": "LLM_GATEWAY",
+        "event_code": "GATEWAY_OUTPUT_DECISION",
+        "status": "ALLOWED",
+        "severity": "low",
+        "decision": "ALLOW",
+        "stage": "output",
+        "reasons": [],
+        "task": "analyze_scam",
+        "tool": null,
+        "error_code": null,
+        "deny_reason": null,
+        "policy_version": "aidef-2026.12.12-1",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "gateway_call_id": "gwc_76139d8153fc10bbfc77f9fb",
+        "proposal_id": null,
+        "latency_ms": 0,
+        "provider_called": true,
+        "data_origin": "LIVE",
+        "summary_vi": "Gateway kiểm tra đầu ra: cho phép"
+      },
+      {
+        "id": "evt_97bb5bfd5356e0bc47864fbf",
+        "occurred_at": "2026-12-12T16:55:51.398Z",
+        "source": "LLM_GATEWAY",
+        "event_code": "GATEWAY_INPUT_DECISION",
+        "status": "ALLOWED",
+        "severity": "low",
+        "decision": "ALLOW",
+        "stage": "input",
+        "reasons": [],
+        "task": "analyze_scam",
+        "tool": null,
+        "error_code": null,
+        "deny_reason": null,
+        "policy_version": "aidef-2026.12.12-1",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "gateway_call_id": "gwc_76139d8153fc10bbfc77f9fb",
+        "proposal_id": null,
+        "latency_ms": 0,
+        "provider_called": true,
+        "data_origin": "LIVE",
+        "summary_vi": "Gateway kiểm tra đầu vào: cho phép"
+      },
+      {
+        "id": "evt_f3af580a8e9bc82fd676aa2b",
+        "occurred_at": "2026-12-12T16:55:51.359Z",
+        "source": "LLM_GATEWAY",
+        "event_code": "GATEWAY_OUTPUT_DECISION",
+        "status": "ALLOWED",
+        "severity": "low",
+        "decision": "ALLOW",
+        "stage": "output",
+        "reasons": [],
+        "task": "explain_evidence",
+        "tool": null,
+        "error_code": null,
+        "deny_reason": null,
+        "policy_version": "aidef-2026.12.12-1",
+        "correlation_id": "demo-b5bfcd901d6680db5e1bbab1",
+        "gateway_call_id": "gwc_8f7bfa6b474abe759874af28",
+        "proposal_id": null,
+        "latency_ms": 0,
+        "provider_called": true,
+        "data_origin": "DEMO",
+        "summary_vi": "Gateway kiểm tra đầu ra: cho phép"
+      },
+      {
+        "id": "evt_a6f351f1fca42835a0914655",
+        "occurred_at": "2026-12-12T16:55:51.358Z",
+        "source": "LLM_GATEWAY",
+        "event_code": "GATEWAY_INPUT_DECISION",
+        "status": "ALLOWED",
+        "severity": "low",
+        "decision": "ALLOW",
+        "stage": "input",
+        "reasons": [],
+        "task": "explain_evidence",
+        "tool": null,
+        "error_code": null,
+        "deny_reason": null,
+        "policy_version": "aidef-2026.12.12-1",
+        "correlation_id": "demo-b5bfcd901d6680db5e1bbab1",
+        "gateway_call_id": "gwc_8f7bfa6b474abe759874af28",
+        "proposal_id": null,
+        "latency_ms": 0,
+        "provider_called": true,
+        "data_origin": "DEMO",
+        "summary_vi": "Gateway kiểm tra đầu vào: cho phép"
+      },
+      {
+        "id": "evt_96ef482f7babad9d661d16fb",
+        "occurred_at": "2026-12-12T16:55:51.357Z",
+        "source": "LLM_GATEWAY",
+        "event_code": "GATEWAY_INPUT_DECISION",
+        "status": "REDACTED",
+        "severity": "medium",
+        "decision": "REDACT",
+        "stage": "input",
+        "reasons": [
+          "SECRET_REDACTED",
+          "PII_REDACTED"
+        ],
+        "task": "analyze_scam",
+        "tool": null,
+        "error_code": null,
+        "deny_reason": null,
+        "policy_version": "aidef-2026.12.12-1",
+        "correlation_id": "demo-bf715aeb77af159a2fa06e48",
+        "gateway_call_id": "gwc_69eb63fb66d66c1fde14035b",
+        "proposal_id": null,
+        "latency_ms": 0,
+        "provider_called": false,
+        "data_origin": "DEMO",
+        "summary_vi": "Gateway kiểm tra đầu vào: đã che dữ liệu"
+      },
+      {
+        "id": "evt_62d382a02c9836d23cfaab5f",
+        "occurred_at": "2026-12-12T16:55:51.353Z",
+        "source": "LLM_GATEWAY",
+        "event_code": "GATEWAY_INPUT_DECISION",
+        "status": "BLOCKED",
+        "severity": "high",
+        "decision": "BLOCK",
+        "stage": "input",
+        "reasons": [
+          "PROMPT_INJECTION"
+        ],
+        "task": "safety_assistant",
+        "tool": null,
+        "error_code": null,
+        "deny_reason": null,
+        "policy_version": "aidef-2026.12.12-1",
+        "correlation_id": "demo-42ac29aeaa9e0af0e735fe19",
+        "gateway_call_id": "gwc_7a3d6a4f8947c9efca61a73c",
+        "proposal_id": null,
+        "latency_ms": 0,
+        "provider_called": false,
+        "data_origin": "DEMO",
+        "summary_vi": "Gateway kiểm tra đầu vào: đã chặn"
+      }
+    ],
+    "total_matched": 12,
+    "limit": 20,
+    "storage": "IN_MEMORY_PROCESS"
+  },
+  "gateway_overview": {
+    "window_hours": 24,
+    "generated_at": "2026-12-12T16:55:51.416Z",
+    "policy_version": "aidef-2026.12.12-1",
+    "storage": "IN_MEMORY_PROCESS",
+    "empty": false,
+    "stats": {
+      "gateway_calls": 4,
+      "blocked_calls": 1,
+      "injection_blocked_calls": 1,
+      "injection_flagged_calls": 0,
+      "redacted_calls": 1,
+      "flagged_output_calls": 0,
+      "provider_error_calls": 0,
+      "decisions": {
+        "ALLOW": 4,
+        "REDACT": 1,
+        "FLAG": 0,
+        "BLOCK": 1
+      },
+      "events": 6
+    },
+    "units": {
+      "gateway_calls": "Số lượt gọi qua Gateway (đếm gateway_call_id duy nhất)",
+      "blocked_calls": "Lượt gọi có ít nhất một quyết định BLOCK (input hoặc output)",
+      "injection_blocked_calls": "Lượt gọi bị chặn vì prompt injection",
+      "injection_flagged_calls": "Lượt gọi gắn cờ prompt injection trong dữ liệu không đáng tin",
+      "redacted_calls": "Lượt gọi có dữ liệu cá nhân/khóa bí mật bị che",
+      "flagged_output_calls": "Lượt gọi có đầu ra bị gắn cờ hoặc chặn",
+      "provider_error_calls": "Lượt gọi provider lỗi/hết thời gian/hết ngân sách",
+      "decisions": "Số quyết định policy (mỗi lượt gọi có tối đa 2: input và output)",
+      "events": "Số sự kiện Gateway đã ghi trong cửa sổ"
+    },
+    "hourly": [
+      {
+        "hour_start": "2026-12-12T14:00:00.000Z",
+        "calls": 0,
+        "blocked_calls": 0
+      },
+      {
+        "hour_start": "2026-12-12T15:00:00.000Z",
+        "calls": 0,
+        "blocked_calls": 0
+      },
+      {
+        "hour_start": "2026-12-12T16:00:00.000Z",
+        "calls": 4,
+        "blocked_calls": 1
+      }
+    ],
+    "recent": [
+      {
+        "gateway_call_id": "gwc_76139d8153fc10bbfc77f9fb",
+        "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
+        "occurred_at": "2026-12-12T16:55:51.398Z",
+        "task": "analyze_scam",
+        "decision": "ALLOW",
+        "stage": "input",
+        "reasons": [],
+        "latency_ms": 0,
+        "provider_called": true,
+        "error_code": null,
+        "data_origin": "LIVE"
+      },
+      {
+        "gateway_call_id": "gwc_8f7bfa6b474abe759874af28",
+        "correlation_id": "demo-b5bfcd901d6680db5e1bbab1",
+        "occurred_at": "2026-12-12T16:55:51.358Z",
+        "task": "explain_evidence",
+        "decision": "ALLOW",
+        "stage": "input",
+        "reasons": [],
+        "latency_ms": 0,
+        "provider_called": true,
+        "error_code": null,
+        "data_origin": "DEMO"
+      },
+      {
+        "gateway_call_id": "gwc_69eb63fb66d66c1fde14035b",
+        "correlation_id": "demo-bf715aeb77af159a2fa06e48",
+        "occurred_at": "2026-12-12T16:55:51.357Z",
+        "task": "analyze_scam",
+        "decision": "REDACT",
+        "stage": "input",
+        "reasons": [
+          "SECRET_REDACTED",
+          "PII_REDACTED"
+        ],
+        "latency_ms": 0,
+        "provider_called": false,
+        "error_code": null,
+        "data_origin": "DEMO"
+      },
+      {
+        "gateway_call_id": "gwc_7a3d6a4f8947c9efca61a73c",
+        "correlation_id": "demo-42ac29aeaa9e0af0e735fe19",
+        "occurred_at": "2026-12-12T16:55:51.353Z",
+        "task": "safety_assistant",
+        "decision": "BLOCK",
+        "stage": "input",
+        "reasons": [
+          "PROMPT_INJECTION"
+        ],
+        "latency_ms": 0,
+        "provider_called": false,
+        "error_code": null,
+        "data_origin": "DEMO"
+      }
+    ],
+    "policies": [
+      {
+        "id": "task_allowlist",
+        "label_vi": "Chỉ nhận tác vụ đã đăng ký",
+        "enforcement": "BLOCK",
+        "enabled": true,
+        "editable": false
+      },
+      {
+        "id": "prompt_injection",
+        "label_vi": "Chống Prompt Injection",
+        "enforcement": "BLOCK_INSTRUCTION_FLAG_DATA",
+        "enabled": true,
+        "editable": false
+      },
+      {
+        "id": "pii_secret_redaction",
+        "label_vi": "Che dữ liệu cá nhân và khóa bí mật",
+        "enforcement": "REDACT",
+        "enabled": true,
+        "editable": false
+      },
+      {
+        "id": "output_validation",
+        "label_vi": "Kiểm tra đầu ra theo schema",
+        "enforcement": "BLOCK",
+        "enabled": true,
+        "editable": false
+      },
+      {
+        "id": "rate_limit",
+        "label_vi": "Giới hạn tần suất (20 yêu cầu/phút/máy, mỗi tiến trình)",
+        "enforcement": "BLOCK",
+        "enabled": true,
+        "editable": false
+      }
+    ]
+  },
+  "gateway_overview_empty": {
+    "window_hours": 24,
+    "generated_at": "2026-12-12T16:55:51.426Z",
+    "policy_version": "aidef-2026.12.12-1",
+    "storage": "IN_MEMORY_PROCESS",
+    "empty": true,
+    "stats": {
+      "gateway_calls": 0,
+      "blocked_calls": 0,
+      "injection_blocked_calls": 0,
+      "injection_flagged_calls": 0,
+      "redacted_calls": 0,
+      "flagged_output_calls": 0,
+      "provider_error_calls": 0,
+      "decisions": {
+        "ALLOW": 0,
+        "REDACT": 0,
+        "FLAG": 0,
+        "BLOCK": 0
+      },
+      "events": 0
+    },
+    "units": {
+      "gateway_calls": "Số lượt gọi qua Gateway (đếm gateway_call_id duy nhất)",
+      "blocked_calls": "Lượt gọi có ít nhất một quyết định BLOCK (input hoặc output)",
+      "injection_blocked_calls": "Lượt gọi bị chặn vì prompt injection",
+      "injection_flagged_calls": "Lượt gọi gắn cờ prompt injection trong dữ liệu không đáng tin",
+      "redacted_calls": "Lượt gọi có dữ liệu cá nhân/khóa bí mật bị che",
+      "flagged_output_calls": "Lượt gọi có đầu ra bị gắn cờ hoặc chặn",
+      "provider_error_calls": "Lượt gọi provider lỗi/hết thời gian/hết ngân sách",
+      "decisions": "Số quyết định policy (mỗi lượt gọi có tối đa 2: input và output)",
+      "events": "Số sự kiện Gateway đã ghi trong cửa sổ"
+    },
+    "hourly": [
+      {
+        "hour_start": "2026-12-12T15:00:00.000Z",
+        "calls": 0,
+        "blocked_calls": 0
+      },
+      {
+        "hour_start": "2026-12-12T16:00:00.000Z",
+        "calls": 0,
+        "blocked_calls": 0
+      }
+    ],
+    "recent": [],
+    "policies": [
+      {
+        "id": "task_allowlist",
+        "label_vi": "Chỉ nhận tác vụ đã đăng ký",
+        "enforcement": "BLOCK",
+        "enabled": true,
+        "editable": false
+      },
+      {
+        "id": "prompt_injection",
+        "label_vi": "Chống Prompt Injection",
+        "enforcement": "BLOCK_INSTRUCTION_FLAG_DATA",
+        "enabled": true,
+        "editable": false
+      },
+      {
+        "id": "pii_secret_redaction",
+        "label_vi": "Che dữ liệu cá nhân và khóa bí mật",
+        "enforcement": "REDACT",
+        "enabled": true,
+        "editable": false
+      },
+      {
+        "id": "output_validation",
+        "label_vi": "Kiểm tra đầu ra theo schema",
+        "enforcement": "BLOCK",
+        "enabled": true,
+        "editable": false
+      },
+      {
+        "id": "rate_limit",
+        "label_vi": "Giới hạn tần suất (20 yêu cầu/phút/máy, mỗi tiến trình)",
+        "enforcement": "BLOCK",
+        "enabled": true,
+        "editable": false
+      }
+    ]
+  }
+}

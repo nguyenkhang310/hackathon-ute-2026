@@ -495,3 +495,22 @@ OCR hoặc tổng chữ kèm ảnh vượt 100 URL: giữ tối đa 100 candidat
 ### Kết quả URL không phát hiện nguy cơ
 
 Phishing chỉ trả `SAFE`, `ANALYZED`, `REAL` khi tất cả URL trong phạm vi đã qua validation/rules, local ML hợp lệ âm tính và TI `NO_MATCH`, extraction đủ, không có signal. Web/extension ghi **Chưa phát hiện rủi ro**, không chứng nhận website chính chủ. Một bước thiếu, URL nhạy cảm bị bỏ tra cứu, quá 10 URL, model/TI lỗi hoặc persistence lỗi thì không giữ SAFE; báo UNKNOWN/PARTIAL nếu chưa có bằng chứng đáng ngờ. ML positive/rule đáng ngờ/TI MATCH và hard floor của module khác giữ nguyên. Gemini chỉ giải thích, không cấp SAFE.
+
+## AI Defense — Nhánh 1 (TK, bổ sung 12/12/2026)
+
+Contract đầy đủ, ví dụ thật và giới hạn: `backend/app/modules/ai_defense/README.md` +
+`fixtures/contract_examples.json`; client TS `frontend/web/src/lib/aiDefenseClient.ts`.
+Prefix `/api/v1/ai-defense`, cùng error envelope.
+
+| Route | Mục đích |
+| --- | --- |
+| `GET /gateway/overview` | Thống kê Gateway 24 giờ theo event thật, policy chỉ đọc |
+| `POST /gateway/inspect` | Demo nội bộ của cùng policy (mặc định không gọi AI) |
+| `GET /events` | Security Logs có lọc, scope theo chủ thể |
+| `POST /proposals`, `GET /proposals[/{id}]` | Đề xuất thao tác an toàn từ kết quả phân tích (`case_id`) hoặc fixture |
+| `POST /proposals/{id}/decision` | `APPROVE`/`REJECT`; 409 khi hết hạn/đã quyết định |
+
+Thay đổi tương thích ngược với `/analyze`: mọi lệnh gọi AI trong lượt phân tích đi qua
+`GatewayProvider` (cùng task allowlist, `AnalysisBudget`, deadline, mã lỗi); response
+`AnalysisResponse` không đổi; `case_id` là `correlation_id` của event. Chưa có auth: chủ thể mặc
+định là `local-demo` (backend chỉ phục vụ localhost) — blocker trước khi public.

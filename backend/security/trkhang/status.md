@@ -9,6 +9,7 @@ Chỉ **Trung Khang/agent của người này** cập nhật file. Task/acceptan
 | TK-J03 | DOING | Bộ nghiệm thu `fixtures/acceptance_v1.json`: 30 text + 6 ảnh synthetic, nhãn chờ Long duyệt. Chạy rule-only: 25/30 text đạt, 0 báo nhầm, 5 bỏ sót gửi Long (mục "TK-J03") |
 | TK-J04 (Long bàn giao toàn bộ Job Scam cho TK 12/12) | REVIEW | Thẻ chấm điểm Job Scam: chỉ số rủi ro theo tiêu chí 0–100 (không phải xác suất), phân tích lương VND/giờ, căn cứ pháp luật. Trường mới `job_details` (additive, `risk_score` vẫn null). Đợt 12/12 tối: Gemini đọc tin và duyệt tín hiệu từ khóa, tra MST qua VietQR, lương theo nghề từ VietJobs, keyword làm dự phòng; `docs/api.md` đã cập nhật. Chờ NK vẽ thẻ (mục "TK-J04") |
 | TK-01 | REVIEW | `files.py` + `privacy.py` (+ `RedactingFilter` cho log) xong; hardening bằng fuzz đã tìm và sửa 5 lỗi (mục Hardening). Chờ Long gọi trong L-02/L-04 |
+| TK-AID (Nhánh 1 AI Defense, NK giao 12/12) | REVIEW | LLM Gateway + AI Agent approval + Security Logs chạy thật trong backend local; 108 test module, toàn backend 2036 pass/4 skip, web 82 pass + build. Chờ Long review wiring `main.py`/`analysis.py`, NK nối UI (mục "TK-AID") |
 | TK-02 | **DỪNG** (2026-12-12) | Trung Khang quyết định bỏ Voice Scam khỏi sản phẩm (lý do và việc dọn ở mục "TK-02 đã dừng"). Đợt 1 đã xóa; đợt 2 chờ Nghĩa/Long gỡ tham chiếu |
 | TK-V-TAMARILLO (team giao 12/12 tối, benchmark VSASV) | BLOCKED (dữ liệu) | Adapter `Tamarillo/voice-deepfake-guard-base` @ `72b2f4b` tại `backend/app/modules/voice_scam/benchmarking/tamarillo/`: encoder XLS-R đóng băng, train head trên cache đặc trưng. Smoke H100 tổng hợp đạt (parity 6e-8, encoder không đổi, save/reload khớp) và self-test train/resume đạt; chi tiết ở README thư mục đó. Smoke thật/pilot 8k chờ Nghĩa gửi protocol `VERIFIED` + SHA. Full 50k chỉ chạy khi TK duyệt |
 | TK-03 | PARTIAL | Có test cho SEC-01, 02, 06 (che log), 08, 10 (quét secret) ở mức helper. Test SEC-03/04 cũ gắn với Voice đã xóa; corpus `prompt_injection_cases.json` giữ lại cho module khác/LLM Gateway. SEC-05, 07, 09 và tích hợp API chờ L-02/L-04 |
@@ -232,3 +233,33 @@ Thêm mới:
 1. **"Sao không làm phát hiện giọng deepfake?"** Detector giọng giả hiện nay giảm mạnh độ chính xác khi gặp công cụ nhái giọng mới, audio nén qua Zalo/điện thoại và báo nhầm giọng thật. Đề cũng ghi các mục nhánh 2 là "hướng tham khảo" và nhấn mạnh "cảnh báo đáng tin cậy", nên nhóm không đưa ra kết luận "giọng thật/giả" thiếu căn cứ.
 2. **"Làm sao biết code che dữ liệu không lộ?"** Fuzz 30.000 chuỗi + test hồi quy; fuzz đã tìm ra 3 lỗi lộ STK/CCCD thật và đã sửa. Vẫn không khẳng định che được mọi định dạng.
 3. **"Upload file ảnh thật ra là webshell thì sao?"** Bị từ chối vì bytes không khớp định dạng (415). File nằm trong thư mục riêng với tên ngẫu nhiên, không chạy và bị xóa ngay (đã có test).
+
+
+## TK-AID — Nhánh 1 AI Defense (12/12/2026, theo prompt Nguyên Khang)
+
+**Đã làm (chạy thật, local):** module `backend/app/modules/ai_defense/` (policy, gateway, agents,
+events, runtime, demo, README contract, fixture ví dụ lấy từ response thật), router mới
+`backend/app/api/ai_defense.py`, client TS mới `frontend/web/src/lib/aiDefenseClient.ts` (+test).
+
+**Wiring vào file của Long (tối thiểu, cần Long review):** `app/main.py` (include router, tạo
+`AIDefenseRuntime`, POST `/api/v1/ai-defense/*` vào rate limit + body 32 KB); `app/api/analysis.py`
+(`_context` bọc provider bằng Gateway; `_finish` lưu snapshot đã mask sau khi validate response).
+
+**Sửa lỗi có sẵn tìm được nhờ test Gateway:** `job_scam/semantic.py` `_POLICY` có
+`analysis_complete=false.Nếu` và `facts.company_name/job_title` bị phép chiếu provider coi là URL →
+Gemini nhận `[URL_OMITTED]` thay cho 2 câu chỉ dẫn. Đã sửa chữ, không đổi logic.
+
+**Bằng chứng:**
+- `PYTHONUTF8=1 uv run pytest app/modules/ai_defense` → 108 passed (policy 39, gateway 24, agents 24, HTTP 21).
+- Toàn backend `PYTHONUTF8=1 uv run pytest` → 2036 passed, 4 skipped (baseline đầu đợt: 1925/4; +108 module mới, +3 test Voice do session khác commit trong lúc làm).
+- `ruff check` sạch; `mypy` strict không có lỗi mới (74 lỗi còn lại là Voice có sẵn).
+- Web: `npx vitest run` 82 passed; `npm run build` OK.
+- Server thật `uvicorn` + `python -m app.modules.ai_defense.demo --base-url …`: đủ 6 bước; preflight
+  CORS từ `localhost:5173` 200, origin lạ 403.
+- Chứng minh giá trị: không có Gateway, `prepare_text_content` để lọt canary và chuỗi dạng
+  `AIza…` tới provider; có Gateway thì bị che trước provider và không có trong log.
+
+**Chạy mock/không thật:** test dùng provider giả lập offline; chưa gọi Gemini thật trong đợt này.
+**Blocked/giới hạn:** chưa có auth (chủ thể `local-demo`, chỉ localhost); lưu trữ in-memory
+một tiến trình; pattern injection có thể bỏ sót/gắn cờ nhầm; policy chỉ đọc.
+**Bàn giao NK:** nối Gateway/Agents/Logs theo mục "Gợi ý nối UI" trong README module.

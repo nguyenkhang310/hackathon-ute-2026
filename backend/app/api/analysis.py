@@ -81,10 +81,12 @@ def _json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 def _context(request: Request) -> AnalysisContext:
     provider = request.app.state.provider
+    ai_defense = getattr(request.app.state, "ai_defense", None)
     return AnalysisContext(
         mask_text=mask_text,
         extract_entities=extract_entities,
-        provider=provider,
+        # AI Defense gateway (TK): same budget/tasks; policy events per AI call.
+        provider=ai_defense.guard(provider, request) if ai_defense is not None else provider,
         analysis_mode=getattr(provider, "analysis_mode", "REAL" if provider else "RULES_ONLY"),
         external_ai_allowed=request.app.state.external_ai_allowed,
         reviewed_hard_rules=frozenset(
@@ -382,6 +384,9 @@ async def _finish(
         result[field] = list(dict.fromkeys(public_text(v, context) for v in result[field]))
     await _persist(request, prepared, result)
     validated = AnalysisResponse.model_validate(result)
+    ai_defense = getattr(getattr(getattr(request, "app", None), "state", None), "ai_defense", None)
+    if ai_defense is not None:  # Immutable masked snapshot for agent proposals (TK).
+        ai_defense.observe(request, validated.model_dump())
     return validated.model_dump(
         exclude={"phishing_details"} if validated.phishing_details is None else set()
     )

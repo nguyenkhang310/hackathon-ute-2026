@@ -120,8 +120,8 @@ _POLICY = (
     "Xem lại từng mục rule_findings_to_review: từ khóa có thể bắt nhầm lương, hợp đồng, "
     "nhiệm vụ công việc hay phúc lợi. "
     "Chỉ trả schema yêu cầu; bằng chứng phải nguyên văn trong dữ liệu. "
-    "Không trả risk/score/hard/source. Không đủ dữ liệu thì analysis_complete=false."
-    "Nếu trích xuất facts.company_name/job_title, chỉ sao chép nguyên văn "
+    "Không trả risk/score/hard/source. Không đủ dữ liệu thì analysis_complete=false. "
+    "Nếu trích xuất company_name hoặc job_title trong facts, chỉ sao chép nguyên văn "
     "một đoạn liên tục có trong dữ liệu; không biết thì null."
 )
 # The shared provider rejects content over 10,000 characters; keep a margin.
