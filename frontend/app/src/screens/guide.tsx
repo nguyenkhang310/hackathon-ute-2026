@@ -23,7 +23,7 @@ export default function Guide() {
     </View>
     {!query.trim() && <Row title="Đã lỡ chuyển tiền?" icon="alert" onPress={() => router.push({ pathname: '/article', params: { id: 'transfer' } })} />}
     <View style={{ gap: 12 }}><Section title={query.trim() ? `Kết quả tìm kiếm (${articles.length})` : 'Dấu hiệu thường gặp'} />
-      {articles.length ? <Panel style={{ padding: 0, gap: 0, overflow: 'hidden' }}>{articles.map((article, index) => <Row key={article.id} title={article.title} subtitle={article.detail}
+      {articles.length ? <Panel style={{ paddingVertical: 0, paddingHorizontal: 16, gap: 0, overflow: 'hidden' }}>{articles.map((article, index) => <Row key={article.id} title={article.title} subtitle={article.detail}
         icon={article.icon} last={index === articles.length - 1} onPress={() => router.push({ pathname: '/article', params: { id: article.id } })} />)}</Panel>
         : <Empty icon="search" title="Chưa tìm thấy chủ đề" detail="Thử từ khóa khác như OTP, liên kết hoặc việc làm." />}
     </View>

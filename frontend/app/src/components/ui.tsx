@@ -76,8 +76,10 @@ export function Section({ title, action, onPress }: { title: string; action?: st
   </View>;
 }
 export function Panel({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
-  const { colors } = useApp();
-  return <View style={[{ backgroundColor: colors.surface, gap: 16 }, style]}>{children}</View>;
+  const { colors, isDark } = useApp();
+  // Inset card on the canvas, same shape as the web cards (white, soft rim, 20pt continuous corners).
+  return <View style={[{ backgroundColor: isDark ? '#1C1D22' : colors.surface, gap: 16, padding: 16, borderRadius: 20, borderCurve: 'continuous',
+    borderWidth: isDark ? 0 : 1, borderColor: '#EDEEF0' }, style]}>{children}</View>;
 }
 export function Group({ children }: PropsWithChildren) {
   const { colors } = useApp();

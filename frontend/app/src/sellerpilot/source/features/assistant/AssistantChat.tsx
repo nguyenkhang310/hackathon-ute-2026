@@ -40,10 +40,10 @@ const INPUT_LINE_HEIGHT = 23;
 const INPUT_VERTICAL_PADDING = 21;
 const STORAGE_BASE = 'sellerpilot:conversation:' + (inExtension() ? location.origin + ':' + new URLSearchParams(location.search).get('scope') : API_URL);
 const PROMPTS = [
-  { icon: 'trend', title: 'Kiểm tra tin nhắn', message: 'Tôi nhận được tin nhắn yêu cầu cung cấp mã OTP. Tôi nên làm gì?' },
-  { icon: 'inventory', title: 'Nhận diện tuyển dụng', message: 'Tin tuyển dụng yêu cầu chuyển phí trước khi nhận việc có dấu hiệu gì?' },
-  { icon: 'search', title: 'Kiểm tra liên kết', message: 'Làm sao nhận biết một đường dẫn giả mạo ngân hàng?' },
-  { icon: 'plan', title: 'Đã lỡ chuyển tiền?', message: 'Tôi vừa chuyển tiền cho người nghi lừa đảo. Tôi nên xử lý thế nào?' },
+  { icon: 'message', title: 'Kiểm tra tin nhắn', message: 'Tôi nhận được tin nhắn yêu cầu cung cấp mã OTP. Tôi nên làm gì?' },
+  { icon: 'job', title: 'Nhận diện tuyển dụng', message: 'Tin tuyển dụng yêu cầu chuyển phí trước khi nhận việc có dấu hiệu gì?' },
+  { icon: 'link', title: 'Kiểm tra liên kết', message: 'Làm sao nhận biết một đường dẫn giả mạo ngân hàng?' },
+  { icon: 'alert', title: 'Đã lỡ chuyển tiền?', message: 'Tôi vừa chuyển tiền cho người nghi lừa đảo. Tôi nên xử lý thế nào?' },
 ] as const;
 const readableError = (e: unknown) => e instanceof ApiError
   ? e.code === 'active_product_draft' ? 'Máy chủ đang dùng luồng nhận ảnh cũ. Cần khởi động lại backend để nhận ảnh bổ sung; ảnh và lời nhắn của bạn vẫn được giữ.' : e.message

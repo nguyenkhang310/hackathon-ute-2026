@@ -11,6 +11,7 @@ import { ActionQueue } from './ActionQueue';
 import { PerformanceOverview } from './PerformanceOverview';
 import { PeriodPicker } from './PeriodPicker';
 import { matchesPeriod } from './dates';
+import { DefenseSummary } from '@/components/defense-summary';
 
 export { money, count } from './formatters';
 export type ManagementRoute = { kind: 'products' | 'orders' | 'inventory' | 'tasks' | 'settings'; status?: string };
@@ -26,8 +27,8 @@ export function DashboardScreen({ data, loading, refreshing, error, days, select
   const { ui, IOS, BRAND, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const ready = matchesPeriod(data, days, selectedDate);
-  const ink = IOS.label, muted = isDark ? '#A8ADB7' : '#737B88';
-  const line = isDark ? '#30343E' : '#E8EBEF', card = isDark ? '#1C1D22' : '#FFFFFF';
+  const ink = IOS.label, muted = isDark ? '#A8ADB7' : IOS.secondary;
+  const line = isDark ? '#30343E' : IOS.separator, card = isDark ? '#1C1D22' : '#FFFFFF';
   const accent = isDark ? '#C2D6EE' : BRAND.navy;
   const block = { backgroundColor: card, borderColor: line };
   const date = (value: string) => value.slice(8, 10) + '/' + value.slice(5, 7);
@@ -45,11 +46,13 @@ export function DashboardScreen({ data, loading, refreshing, error, days, select
       </Pressable>
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel="Thông tin phiên làm việc" onPress={() => onOpen({ kind: 'settings' })} style={[s.shop, block]}>
-      <View style={[s.shopMark, { backgroundColor: isDark ? '#293341' : '#F1F4F8' }]}><Ionicons name="storefront-outline" size={20} color={accent} /></View>
+      <View style={[s.shopMark, { backgroundColor: isDark ? '#293341' : BRAND.orangeSoft }]}><Ionicons name="shield-checkmark-outline" size={20} color={accent} /></View>
       <View style={ui.grow}><Text numberOfLines={1} style={[s.shopName, { color: ink }]}>{data?.shop.name || 'Astra.ShipCODE'}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 }}><View style={[ui.dot, { width: 5, height: 5 }, (!data || Boolean(error)) && { backgroundColor: muted }]} /><Text style={[s.meta, { color: muted }]}>{error ? 'Chưa đồng bộ' : data ? 'ShipCODE SENTINAL · Trong phiên' : 'Đang kết nối'}</Text></View></View>
       <Ionicons name="chevron-forward" size={15} color={muted} />
     </Pressable>
+    <View style={[s.section, { marginTop: 22 }]}><Text style={[s.heading, { color: ink }]}>AI Defense</Text></View>
+    <DefenseSummary ink={ink} muted={muted} line={line} accent={isDark ? '#FFB27D' : BRAND.orangeInk} block={block} />
     {error && !data ? <View style={ui.errorCard}><Text style={ui.error}>{error}</Text><Pressable accessibilityRole="button" onPress={onRefresh} style={ui.secondaryButton}><Text style={ui.secondaryText}>Thử kết nối lại</Text></Pressable></View> : null}
     <View style={[s.section, { marginTop: 24 }]}><Text style={[s.heading, { color: ink }]}>Hoạt động kiểm tra</Text><Text style={[s.meta, { color: muted, flexShrink: 0 }]}>{range}</Text></View>
     <PeriodPicker days={days} date={selectedDate} onDays={onDays} onDate={onDate} reduceMotion={reduceMotion} />
@@ -74,7 +77,7 @@ export function DashboardScreen({ data, loading, refreshing, error, days, select
         <Ionicons name="analytics-outline" size={20} color={BRAND.orangeInk} /><Text style={[s.meta, { color: BRAND.orangeInk, fontWeight: '600', flex: 1 }]}>Hỏi trợ lý SENTINAL</Text><Ionicons name="arrow-forward" size={17} color={BRAND.orangeInk} />
       </Pressable>
       <Text style={[s.meta, { color: muted, textAlign: 'center', marginTop: 17 }]}>{error ? 'Chưa đồng bộ số liệu mới' : 'Cập nhật ' + new Date(data.updated_at).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' })}</Text>
-    </> : <View style={[s.revenue, block, { minHeight: 260, justifyContent: 'center', alignItems: 'center', gap: 12 }]}>{loading ? <ActivityIndicator color={accent} /> : <Ionicons name="storefront-outline" size={30} color={muted} />}<Text style={[s.meta, { color: muted }]}>{loading ? 'Đang lấy số liệu từ shop…' : 'Kết nối shop để xem số liệu'}</Text></View>}
+    </> : <View style={[s.revenue, block, { minHeight: 260, justifyContent: 'center', alignItems: 'center', gap: 12 }]}>{loading ? <ActivityIndicator color={accent} /> : <Ionicons name="analytics-outline" size={30} color={muted} />}<Text style={[s.meta, { color: muted }]}>{loading ? 'Đang tải số liệu…' : 'Chưa có số liệu'}</Text></View>}
   </ScrollView>;
 }
 

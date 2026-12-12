@@ -10,3 +10,4 @@ Chạy với backend `:8000` (rules-only, khởi động mới) và Vite `:5173`
 | `../../../app/modules/ai_defense/ai_defense_ui.e2e.mjs <dir>` | Luồng AI Defense 27 kiểm tra. |
 
 Dữ liệu dùng trong test là tổng hợp; không gọi Gemini.
+| `app-mobile.e2e.mjs <dir>` | App Expo (web, khung iPhone 393×852): AI Defense trên Tổng quan, phân tích thật → thẻ gợi ý → duyệt trên app → web thấy `APPROVED/EXECUTED` cùng mã liên kết, Gateway chặn/che, các tab không tràn. Cần `npx expo start --web --port 8081` (không đặt `CI=1`, nếu không Metro không theo dõi file). |

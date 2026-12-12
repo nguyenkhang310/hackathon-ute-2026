@@ -34,6 +34,9 @@ function Navigator() {
       <Stack.Screen name="more" options={{ headerShown: false }} />
       <Stack.Screen name="check" options={{ headerShown: false }} />
       <Stack.Screen name="article" options={{ title: 'Cẩm nang' }} />
+      <Stack.Screen name="defense/gateway" options={{ title: 'LLM Gateway', headerLargeTitle: true }} />
+      <Stack.Screen name="defense/agents" options={{ title: 'Phê duyệt', headerLargeTitle: true }} />
+      <Stack.Screen name="defense/logs" options={{ title: 'Nhật ký bảo mật', headerLargeTitle: true }} />
     </Stack>
     {!!notice && <Pressable accessibilityRole="alert" onPress={() => setNotice('')} accessibilityLabel={`${notice}. Chạm để đóng.`}
       style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 100, maxWidth: 500, alignSelf: 'center',

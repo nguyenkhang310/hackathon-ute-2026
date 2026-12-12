@@ -7,6 +7,7 @@ import { MODULE_LABEL, RISK_LABEL, shareText, type Analysis } from '@/lib/analys
 import knowledge from '@/lib/scam-knowledge.json';
 import { useApp } from '@/state/app-state';
 import { checkRoute } from '@/lib/routes';
+import { AgentSuggestion } from '@/components/agent-suggestion';
 
 const STATUS_LABEL = { SUCCEEDED: 'Đã kiểm tra', PARTIAL: 'Chưa hoàn tất', FAILED: 'Chưa kiểm tra được', NOT_SUPPORTED: 'Chưa hỗ trợ' };
 type Rule = (typeof knowledge.rules)[keyof typeof knowledge.rules];
@@ -83,6 +84,7 @@ export default function Result() {
         <Label size={16} selectable style={{ flex: 1 }}>{action}</Label>
       </View>)}</Panel>
     </View>}
+    <AgentSuggestion caseId={result.case_id} risk={risk} mode={result.analysis_mode} />
     {result.job_details && <Panel><Section title="Đánh giá tuyển dụng" />
       <Label size={26} weight="600">{result.job_details.risk_index === null ? 'Chưa đủ nội dung để chấm' : `${result.job_details.band === 'LOW' ? 'Rủi ro thấp' : result.job_details.band_vi} · ${result.job_details.risk_index}/100`}</Label>
       <Note text={result.job_details.index_note_vi} /><Label size={16}>{result.job_details.headline_vi}</Label>
@@ -100,7 +102,7 @@ export default function Result() {
     {signals.length > 0 && <View style={{ gap: 16 }}><Section title="Dấu hiệu" />
       {signals.map((signal, index) => {
         const reference = ruleFor(signal.code);
-        return <Panel key={`${signal.code}-${index}`} style={{ gap: 13, paddingBottom: 16, borderBottomWidth: 0.5, borderBottomColor: colors.line }}>
+        return <Panel key={`${signal.code}-${index}`} style={{ gap: 13 }}>
           <Label size={17} weight="600">{reference?.title_vi ?? signal.message_vi}</Label>
           <View style={{ backgroundColor: colors.raised, borderRadius: 10, padding: 15 }}><Label size={17} selectable>“{signal.evidence}”</Label></View>
           {reference ? <><Label size={15} selectable muted>{reference.why_vi}</Label><Disclosure title="Cách đối chiếu">

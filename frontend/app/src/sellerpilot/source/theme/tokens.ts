@@ -1,30 +1,32 @@
+// Same palette as the web app (frontend/web/src/index.css @theme), so both
+// clients read as one product: ShipCODE navy + logo orange on a soft canvas.
 export const BRAND = {
-  navy: '#0B1F3F',
-  navyDeep: '#071633',
+  navy: '#01072E',
+  navyDeep: '#000418',
   gold: '#FFB800',
   goldSoft: '#FFF7DC',
-  orange: '#E46D22',
-  orangeInk: '#A8450D',
-  orangeSoft: '#FFF0E5',
-  red: '#E1251B',
+  orange: '#F77A0B',
+  orangeInk: '#B4530A',
+  orangeSoft: '#FFF2E7',
+  red: '#B42318',
 };
 
 export const LIGHT_IOS = {
-  bg: '#F6F6F8',
+  bg: '#F8F9FA',
   card: '#FFFFFF',
-  label: '#1C1C1E',
-  secondary: '#6F727A',
-  tertiary: '#AEAEB2',
-  separator: '#E5E5EA',
-  fill: '#E9E9EE',
-  green: '#34C759',
-  greenSoft: '#E7F9EC',
-  orange: '#FF9500',
-  orangeSoft: '#FFF3E2',
-  blue: '#007AFF',
-  blueSoft: '#E8F1FF',
-  red: '#FF3B30',
-  redSoft: '#FFECEA',
+  label: '#1F1F1F',
+  secondary: '#5F6368',
+  tertiary: '#9AA0A6',
+  separator: '#E3E3E3',
+  fill: '#F1F3F4',
+  green: '#1E8E3E',
+  greenSoft: '#E6F4EA',
+  orange: '#F77A0B',
+  orangeSoft: '#FFF3EA',
+  blue: '#039AE0',
+  blueSoft: '#EBF5FD',
+  red: '#B42318',
+  redSoft: '#FDECEB',
 };
 
 export const DARK_IOS: typeof LIGHT_IOS = {
