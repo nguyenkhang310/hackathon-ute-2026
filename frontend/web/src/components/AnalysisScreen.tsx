@@ -330,8 +330,8 @@ export default function AnalysisScreen({
             <I.WifiSlash className="size-5" />
           </span>
           <div className="flex-1">
-            <p className="text-[17px] font-medium text-navy">{failure}</p>
-            <p className="text-[14px] text-muted">Nội dung vẫn được giữ nguyên.</p>
+            <p className="text-[18px] font-medium text-navy">{failure}</p>
+            <p className="text-[15px] text-muted">Nội dung vẫn được giữ nguyên.</p>
           </div>
           <button type="button" onClick={submit} className="btn btn-glass h-10 px-5">
             <I.ArrowCounterclockwise className="size-4" />

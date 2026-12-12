@@ -16,9 +16,13 @@ type RiskFilter = 'all' | RiskLevel
 
 function TypeSelect({ value, onChange }: { value: 'all' | ScreenId; onChange: (v: 'all' | ScreenId) => void }) {
   return (
-    <label className="relative">
+    <label className="relative block sm:shrink-0">
       <span className="sr-only">Loại kiểm tra</span>
-      <select value={value} onChange={(e) => onChange(e.target.value as 'all' | ScreenId)} className="btn btn-glass h-10 appearance-none pr-9 pl-4">
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value as 'all' | ScreenId)}
+        className="btn btn-glass h-11 w-full appearance-none sm:w-auto pr-9 pl-4"
+      >
         <option value="all">Mọi loại</option>
         {SCREENS.map((s) => (
           <option key={s.id} value={s.id}>
@@ -46,9 +50,7 @@ export default function History({ params }: { params?: NavParams }) {
     const f = fold(query.trim())
     const rows = history.filter(
       (e) =>
-        (risk === 'all' || e.response.risk_level === risk) &&
-        (type === 'all' || e.screen === type) &&
-        (!f || fold(e.title).includes(f)),
+        (risk === 'all' || e.response.risk_level === risk) && (type === 'all' || e.screen === type) && (!f || fold(e.title).includes(f)),
     )
     const map = new Map<number, typeof rows>()
     rows.forEach((e) => {
@@ -61,13 +63,19 @@ export default function History({ params }: { params?: NavParams }) {
   const filtered = query || risk !== 'all' || type !== 'all'
 
   return (
-    <div className="max-w-[960px]">
+    <div className="w-full min-w-0">
       <div className="mb-6 flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <SearchField value={query} onChange={setQuery} label="Tìm trong lịch sử" placeholder="Tìm nội dung, tên miền…" className="min-w-[220px] flex-1 sm:max-w-[360px]" />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            label="Tìm trong lịch sử"
+            placeholder="Tìm nội dung, tên miền…"
+            className="min-w-0 flex-none sm:flex-1"
+          />
           <TypeSelect value={type} onChange={setType} />
         </div>
-        <div className="no-scrollbar -mx-1 overflow-x-auto px-1 py-1">
+        <div className="py-1">
           <Segmented<RiskFilter>
             label="Lọc theo mức nguy cơ"
             value={risk}
@@ -121,16 +129,18 @@ export default function History({ params }: { params?: NavParams }) {
                     <button
                       type="button"
                       onClick={() => openHistory(e.id)}
-                      className="flex w-full items-center gap-3.5 rounded-[20px] px-3 py-3 text-left transition-colors hover:bg-hover"
+                      className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-2 rounded-[16px] px-3 py-4 text-left transition-colors hover:bg-hover sm:flex"
                     >
                       <Glyph kind={e.screen} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-medium text-ink">{e.title}</span>
-                        <span className="block text-[13px] text-muted">
+                        <span className="block break-words text-[16px] font-medium text-ink">{e.title}</span>
+                        <span className="block text-[14px] text-muted">
                           {screenById(e.screen).nav} · {clock(e.createdAt)}
                         </span>
                       </span>
-                      <RiskChip level={e.response.risk_level} />
+                      <span className="col-start-2 sm:ml-auto">
+                        <RiskChip level={e.response.risk_level} />
+                      </span>
                       <I.ChevronRight className="hidden size-3 text-[#b3b9c6] sm:block" />
                     </button>
                   </li>

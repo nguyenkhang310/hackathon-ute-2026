@@ -22,12 +22,19 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
   const rootRef = useRef<HTMLDivElement>(null)
   const [tip, setTip] = useState<{ label: string; x: number; y: number } | null>(null)
 
-  const badges: Partial<Record<PageId, number>> = { history: history.length, agents: approvals.length }
+  const badges: Partial<Record<PageId, number>> = {
+    history: history.length,
+    agents: approvals.length,
+  }
 
   const showTip = (el: HTMLElement, label: string) => {
     if (!isCollapsed || !rootRef.current) return
     const r = el.getBoundingClientRect()
-    setTip({ label, x: rootRef.current.getBoundingClientRect().right + 8, y: r.top + r.height / 2 })
+    setTip({
+      label,
+      x: rootRef.current.getBoundingClientRect().right + 8,
+      y: r.top + r.height / 2,
+    })
   }
 
   const item = (p: PageDef) => {
@@ -45,7 +52,7 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
         onMouseLeave={() => setTip(null)}
         onFocus={(e) => showTip(e.currentTarget, p.label)}
         onBlur={() => setTip(null)}
-        className={`flex h-10 w-full items-center gap-3 rounded-full pr-3 pl-[14px] text-left text-[14.5px] transition-colors ${
+        className={`flex h-12 w-full items-center gap-3 rounded-full pr-3 pl-[14px] text-left text-[16px] transition-colors ${
           sel ? 'is-selected font-medium text-ink' : 'text-subtle hover:bg-hover hover:text-ink'
         }`}
       >
@@ -58,7 +65,7 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
         <span className="nav-label min-w-0 flex-1 truncate whitespace-nowrap">{p.label}</span>
         {!!badge && (
           <span
-            className={`nav-label text-[12px] tabular-nums ${
+            className={`nav-label text-[14px] tabular-nums ${
               p.id === 'agents' ? 'grid h-5 min-w-5 place-items-center rounded-full bg-flag px-1.5 font-medium text-white' : 'text-muted'
             }`}
           >
@@ -117,7 +124,7 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
                 <div className="relative mt-5 mb-1 h-6" aria-hidden={isCollapsed}>
                   <p className="nav-label eyebrow absolute inset-0 flex items-center gap-2 px-[14px] whitespace-nowrap">
                     {g.label}
-                    {g.tag && <span className="rounded bg-active px-1.5 text-[10px] font-medium tracking-normal">{g.tag}</span>}
+                    {g.tag && <span className="rounded bg-active px-1.5 text-[12px] font-medium tracking-normal">{g.tag}</span>}
                   </p>
                   <span className="nav-rule absolute top-1/2 left-1/2 h-px w-6 -translate-x-1/2 bg-line" />
                 </div>
@@ -130,16 +137,16 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
       </nav>
 
       <div className="flex h-14 shrink-0 items-center gap-2.5 border-t border-line pr-3 pl-[18px]">
-        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-navy text-[10.5px] font-medium text-white">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-navy text-[12px] font-medium text-white">
           {initials(profile.name)}
         </span>
-        <span className="nav-label min-w-0 truncate text-[13.5px] text-subtle">{profile.email}</span>
+        <span className="nav-label min-w-0 truncate text-[15px] text-subtle">{profile.email}</span>
       </div>
 
       {tip && (
         <div
           role="tooltip"
-          className="pointer-events-none fixed z-50 -translate-y-1/2 rounded-md bg-[#3c4043] px-2 py-1 text-[12px] whitespace-nowrap text-white"
+          className="pointer-events-none fixed z-50 -translate-y-1/2 rounded-md bg-[#3c4043] px-2 py-1 text-[14px] whitespace-nowrap text-white"
           style={{ left: tip.x, top: tip.y }}
         >
           {tip.label}

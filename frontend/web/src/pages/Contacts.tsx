@@ -23,10 +23,14 @@ export default function Contacts() {
   const { toast } = useApp()
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<Contact | null>(null)
-  const [form, setForm] = useState<{ name: string; relation: Relation; phone: string }>({ name: '', relation: 'Cha mẹ', phone: '' })
+  const [form, setForm] = useState<{ name: string; relation: Relation; phone: string }>({
+    name: '',
+    relation: 'Cha mẹ',
+    phone: '',
+  })
   const valid = form.name.trim() && form.phone.replace(/\D/g, '').length >= 9
 
-  const field = 'well block h-12 w-full rounded-[16px] px-4 text-[16px] text-ink placeholder:text-[#9aa2b4]'
+  const field = 'well block h-12 w-full rounded-[16px] px-4 text-[17px] text-ink placeholder:text-[#9aa2b4]'
 
   return (
     <div className="grid gap-5 lg:grid-cols-12">
@@ -48,15 +52,15 @@ export default function Contacts() {
           <ul className="divide-y divide-line">
             {contacts.map((c) => (
               <li key={c.id} className="flex items-center gap-3.5 px-2 py-3.5">
-                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-active text-[15px] font-medium text-subtle">
+                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-active text-[16px] font-medium text-subtle">
                   {initials(c.name)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2 text-[16px] font-medium text-ink">
+                  <p className="flex flex-wrap items-center gap-2 text-[17px] font-medium text-ink">
                     {c.name}
                     {c.status === 'pending' && <span className="chip text-warn-ink">Chờ xác nhận</span>}
                   </p>
-                  <p className="text-[13px] text-muted">
+                  <p className="text-[14px] text-muted">
                     {c.relation} · <span className="font-mono">{c.phone}</span>
                   </p>
                 </div>
@@ -65,17 +69,13 @@ export default function Contacts() {
                     Gửi lại
                   </button>
                 ) : (
-                  <Switch
-                    checked={c.alerts}
-                    onChange={(alerts) => updateContact(c.id, { alerts })}
-                    label={`Gửi cảnh báo cho ${c.name}`}
-                  />
+                  <Switch checked={c.alerts} onChange={(alerts) => updateContact(c.id, { alerts })} label={`Gửi cảnh báo cho ${c.name}`} />
                 )}
                 <button
                   type="button"
                   onClick={() => setRemoving(c)}
                   aria-label={`Xóa ${c.name}`}
-                  className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-danger-bg hover:text-danger-ink"
+                  className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-danger-bg hover:text-danger-ink"
                 >
                   <I.TrashFill className="size-4" />
                 </button>
@@ -96,12 +96,12 @@ export default function Contacts() {
             ] as const
           ).map(([k, label]) => (
             <li key={k} className="flex min-h-14 items-center justify-between gap-4 border-b border-line px-4 py-2 last:border-0">
-              <span className="text-[15px] font-medium text-ink">{label}</span>
+              <span className="text-[16px] font-medium text-ink">{label}</span>
               <Switch checked={share[k]} onChange={(v) => setShare({ [k]: v })} label={label} />
             </li>
           ))}
         </ul>
-        <p className="mt-3 flex items-center gap-2 px-1 text-[13px] text-muted">
+        <p className="mt-3 flex items-center gap-2 px-1 text-[14px] text-muted">
           <I.LockFill className="size-3.5" />
           Chỉ người đã đồng ý mới nhận được cảnh báo.
         </p>
@@ -120,7 +120,11 @@ export default function Contacts() {
               type="button"
               disabled={!valid}
               onClick={() => {
-                addContact({ name: form.name.trim(), relation: form.relation, phone: maskPhone(form.phone) })
+                addContact({
+                  name: form.name.trim(),
+                  relation: form.relation,
+                  phone: maskPhone(form.phone),
+                })
                 toast('Đã gửi lời mời')
                 setForm({ name: '', relation: 'Cha mẹ', phone: '' })
                 setAdding(false)
@@ -134,11 +138,11 @@ export default function Contacts() {
       >
         <div className="space-y-4">
           <label className="block">
-            <span className="mb-1.5 block px-1 text-[13px] font-medium text-muted">Họ tên</span>
+            <span className="mb-1.5 block px-1 text-[14px] font-medium text-muted">Họ tên</span>
             <input className={field} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" />
           </label>
           <div>
-            <span className="mb-1.5 block px-1 text-[13px] font-medium text-muted">Mối quan hệ</span>
+            <span className="mb-1.5 block px-1 text-[14px] font-medium text-muted">Mối quan hệ</span>
             <div className="no-scrollbar -mx-1 overflow-x-auto px-1">
               <Segmented<Relation>
                 label="Mối quan hệ"
@@ -150,7 +154,7 @@ export default function Contacts() {
             </div>
           </div>
           <label className="block">
-            <span className="mb-1.5 block px-1 text-[13px] font-medium text-muted">Số điện thoại</span>
+            <span className="mb-1.5 block px-1 text-[14px] font-medium text-muted">Số điện thoại</span>
             <input
               className={`${field} font-mono`}
               type="tel"
@@ -188,7 +192,7 @@ export default function Contacts() {
           </>
         }
       >
-        <p className="text-[15px] text-ink">{removing?.name} sẽ không nhận cảnh báo nữa.</p>
+        <p className="text-[16px] text-ink">{removing?.name} sẽ không nhận cảnh báo nữa.</p>
       </Sheet>
     </div>
   )

@@ -95,8 +95,8 @@ export default function AnalysisForm(p: Props) {
       <span className="mb-2 grid size-12 place-items-center rounded-full bg-hover text-subtle">
         <Icon className="size-6" />
       </span>
-      <span className="text-[15px] font-medium text-ink">{title}</span>
-      <span className="text-[13px] text-muted">{caption}</span>
+      <span className="text-[16px] font-medium text-ink">{title}</span>
+      <span className="text-[14px] text-muted">{caption}</span>
     </button>
   );
 
@@ -129,7 +129,7 @@ export default function AnalysisForm(p: Props) {
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) p.onSubmit();
           }}
-          className="block min-h-[280px] w-full resize-y rounded-[16px] bg-transparent px-3 py-3 text-[17px] sm:min-h-[clamp(320px,calc(100dvh-300px),620px)] sm:text-[18px] leading-relaxed text-ink outline-none placeholder:text-[#80868b]"
+          className="block min-h-[280px] w-full resize-y rounded-[16px] bg-transparent px-3 py-3 text-[18px] sm:min-h-[clamp(320px,calc(100dvh-300px),620px)] sm:text-[19px] leading-relaxed text-ink outline-none placeholder:text-[#80868b]"
         />
         {draft.file && (
           <div className="mx-2 mb-1 rounded-[14px] bg-canvas p-2.5">{filePreview("image")}</div>
@@ -163,7 +163,7 @@ export default function AnalysisForm(p: Props) {
                 p.onSubmit();
               }
             }}
-            className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-ink placeholder:text-[#80868b]"
+            className="h-full min-w-0 flex-1 bg-transparent text-[17px] text-ink placeholder:text-[#80868b]"
           />
         </div>
       ) : draft.file ? (
@@ -199,11 +199,11 @@ export default function AnalysisForm(p: Props) {
               ]}
             />
           ) : config.kind === "textImage" ? (
-            <label htmlFor={ids.field} className="text-[15px] font-medium text-subtle">
+            <label htmlFor={ids.field} className="text-[16px] font-medium text-subtle">
               {config.fieldLabel}
             </label>
           ) : (
-            <p className="text-[15px] font-medium text-subtle">{config.fieldLabel}</p>
+            <p className="text-[16px] font-medium text-subtle">{config.fieldLabel}</p>
           )}
           <SamplePopover
             samples={p.samples}
@@ -218,7 +218,7 @@ export default function AnalysisForm(p: Props) {
           <p
             id={ids.error}
             role="alert"
-            className="mt-3 flex items-center gap-2 rounded-2xl bg-danger-bg px-4 py-3 text-[14px] font-medium text-danger-ink"
+            className="mt-3 flex items-center gap-2 rounded-2xl bg-danger-bg px-4 py-3 text-[15px] font-medium text-danger-ink"
           >
             <I.ExclamationmarkTriangleFill className="size-4 shrink-0" />
             {p.fieldError}
@@ -238,7 +238,7 @@ export default function AnalysisForm(p: Props) {
                   <I.Paperclip className="size-4" />
                   {draft.file ? "Đổi ảnh" : "Thêm ảnh"}
                 </button>
-                <span className="text-[12.5px] text-muted">PNG, JPG · tối đa 10 MB</span>
+                <span className="text-[14px] text-muted">PNG, JPG · tối đa 10 MB</span>
               </>
             )}
             {config.kind !== "textImage" && draft.file && (
@@ -271,7 +271,7 @@ export default function AnalysisForm(p: Props) {
               type="button"
               onClick={p.onSubmit}
               disabled={!p.canSubmit || busy}
-              className="btn btn-primary h-11 flex-[2] text-[15px] sm:min-w-[144px] sm:flex-none"
+              className="btn btn-primary h-11 flex-[2] text-[16px] sm:min-w-[144px] sm:flex-none"
             >
               {busy ? (
                 <>
@@ -289,7 +289,7 @@ export default function AnalysisForm(p: Props) {
         </div>
 
         {config.kind === "textImage" && (
-          <p className="px-2 pt-2 text-[12.5px] text-muted">
+          <p className="px-2 pt-2 text-[14px] text-muted">
             Khi kiểm tra, nội dung và ảnh được gửi đến Google Gemini. Hãy che thông tin riêng tư
             trước.
           </p>
@@ -308,7 +308,7 @@ export default function AnalysisForm(p: Props) {
 
         {dragging && (
           <div className="pointer-events-none absolute inset-1 grid place-items-center rounded-[18px] border border-dashed border-navy/40 bg-white/95">
-            <p className="text-[16px] font-medium text-navy">
+            <p className="text-[17px] font-medium text-navy">
               {media ? "Thả tệp vào đây" : "Thả ảnh vào đây"}
             </p>
           </div>

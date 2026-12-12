@@ -18,7 +18,7 @@ interface Props<T extends string> {
 
 /** Single-select filter chips. */
 export default function Segmented<T extends string>({ value, onChange, options, label, disabled, size = 'md', className = '' }: Props<T>) {
-  const h = size === 'sm' ? 'h-8 px-3 text-[13px]' : 'h-9 px-3.5 text-[14px]'
+  const h = size === 'sm' ? 'min-h-11 px-3.5 py-2 text-[15px]' : 'min-h-11 px-4 py-2 text-[16px]'
   return (
     <div role="group" aria-label={label} className={`seg ${className}`}>
       {options.map((o) => {
@@ -35,7 +35,11 @@ export default function Segmented<T extends string>({ value, onChange, options, 
               on ? 'is-selected border border-transparent text-ink' : 'border border-[#c4c7c5] text-subtle hover:bg-hover'
             }`}
           >
-            {on && !Icon && <span className="msym text-orange" style={{ fontSize: 16 }}>check</span>}
+            {on && !Icon && (
+              <span className="msym text-orange" style={{ fontSize: 16 }}>
+                check
+              </span>
+            )}
             {Icon && <Icon className="size-4" />}
             {o.label}
           </button>

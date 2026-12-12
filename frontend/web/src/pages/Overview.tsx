@@ -122,15 +122,15 @@ export default function Overview() {
               data-metric={s.label}
               className="relative min-w-0 px-4 py-[19px] transition-colors hover:bg-[#fafbfc] sm:px-5"
             >
-              <p className="truncate text-[12px] leading-5 text-[#91969e]" title={s.label}>
+              <p className="truncate text-[14px] leading-5 text-muted" title={s.label}>
                 {s.label}
               </p>
               <div className="mt-1 flex min-h-7 flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="text-[23px] leading-none font-semibold tracking-[-0.045em] text-[#252932] tabular-nums">
+                <span className="text-[30px] leading-none font-semibold tracking-[-0.045em] text-[#252932] tabular-nums">
                   {s.value}
                 </span>
                 <span
-                  className="text-[11px] leading-none font-medium tabular-nums"
+                  className="text-[13px] leading-none font-medium tabular-nums"
                   style={{ color: s.delta?.color ?? s.color }}
                   title={
                     s.delta
@@ -167,7 +167,7 @@ export default function Overview() {
                   aria-label="Khoảng thời gian biểu đồ"
                   value={period}
                   onChange={(e) => setPeriod(Number(e.target.value))}
-                  className="min-h-9 appearance-none rounded-[10px] border border-[#ebedf0] bg-white py-1.5 pr-8 pl-3 text-[12px] font-medium text-ink shadow-sm outline-offset-2"
+                  className="min-h-11 appearance-none rounded-[10px] border border-[#ebedf0] bg-white py-1.5 pr-8 pl-3 text-[14px] font-medium text-ink shadow-sm outline-offset-2"
                 >
                   <option value={7}>7 ngày</option>
                   <option value={14}>14 ngày</option>
@@ -194,18 +194,18 @@ export default function Overview() {
         </section>
 
         {/* Breakdown */}
-        <section className="card p-6 lg:col-span-4">
+        <section className="card flex flex-col p-6 lg:col-span-4">
           <CardHeader title="Theo mức nguy cơ" />
-          <ul className="space-y-4">
+          <ul className="flex flex-1 flex-col justify-evenly gap-6">
             {RISK_ORDER.map((r) => (
               <li key={r}>
-                <div className="flex items-baseline justify-between text-[13.5px]">
+                <div className="flex items-baseline justify-between text-[15px]">
                   <span className="text-ink">{RISK[r].short}</span>
                   <span className="text-muted tabular-nums">
                     <span className="text-ink">{week.totals[r]}</span> · {pct(week.totals[r])}%
                   </span>
                 </div>
-                <div className="mt-2 h-1 overflow-hidden rounded-full bg-hover">
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-hover">
                   <div
                     className="h-full rounded-full bg-amber"
                     style={{ width: `${pct(week.totals[r])}%` }}
@@ -225,7 +225,7 @@ export default function Overview() {
                 <button
                   type="button"
                   onClick={() => navigate("history")}
-                  className="btn btn-plain min-h-8"
+                  className="btn btn-plain min-h-11"
                 >
                   Xem tất cả
                 </button>
@@ -237,8 +237,8 @@ export default function Overview() {
               <li key={e.id}>
                 <button type="button" onClick={() => openHistory(e.id)} className={`${row} px-6`}>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14.5px] text-ink">{e.title}</span>
-                    <span className="block text-[12.5px] text-muted">
+                    <span className="block truncate text-[16px] text-ink">{e.title}</span>
+                    <span className="block text-[14px] text-muted">
                       {screenById(e.screen).nav} · {timeAgo(e.createdAt)}
                     </span>
                   </span>
@@ -258,8 +258,8 @@ export default function Overview() {
               {SCREENS.map((s) => (
                 <li key={s.id}>
                   <button type="button" onClick={() => navigate(s.id)} className={row}>
-                    <span className="min-w-0 flex-1 truncate text-[14.5px] text-ink">{s.nav}</span>
-                    <span className="text-[13px] text-muted tabular-nums">{perScreen(s.id)}</span>
+                    <span className="min-w-0 flex-1 truncate text-[16px] text-ink">{s.nav}</span>
+                    <span className="text-[14px] text-muted tabular-nums">{perScreen(s.id)}</span>
                     <I.ChevronRight className="size-5 text-[#b0b3b8]" />
                   </button>
                 </li>
@@ -271,19 +271,19 @@ export default function Overview() {
             <ul className="divide-y divide-line">
               <li>
                 <button type="button" onClick={() => navigate("agents")} className={row}>
-                  <span className="min-w-0 flex-1 truncate text-[14.5px] text-ink">
+                  <span className="min-w-0 flex-1 truncate text-[16px] text-ink">
                     Chờ phê duyệt
                   </span>
-                  <span className="text-[13px] text-muted tabular-nums">{approvals.length}</span>
+                  <span className="text-[14px] text-muted tabular-nums">{approvals.length}</span>
                   <I.ChevronRight className="size-5 text-[#b0b3b8]" />
                 </button>
               </li>
               <li>
                 <button type="button" onClick={() => navigate("contacts")} className={row}>
-                  <span className="min-w-0 flex-1 truncate text-[14.5px] text-ink">
+                  <span className="min-w-0 flex-1 truncate text-[16px] text-ink">
                     Người thân nhận cảnh báo
                   </span>
-                  <span className="text-[13px] text-muted tabular-nums">
+                  <span className="text-[14px] text-muted tabular-nums">
                     {share.highRisk ? sharingWith : "Tắt"}
                   </span>
                   <I.ChevronRight className="size-5 text-[#b0b3b8]" />

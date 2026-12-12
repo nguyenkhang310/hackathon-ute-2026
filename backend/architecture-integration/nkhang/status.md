@@ -34,3 +34,12 @@ Người dùng đã cho phép bổ sung HTTP API và vision tối thiểu vào f
 Long tiếp nhận `app/main.py`, `schemas/http.py`, `services/analysis.py` cho routing/global fusion/persistence; đợt này chỉ chạy Scam Assistant. Nghĩa tiếp tục provider/Phishing/data; provider text và vision đang chung client pool, budget tối đa 3 attempts/case. TK tiếp tục review privacy/upload; ảnh trong pixel vẫn có thể chứa PII dù metadata đã bỏ.
 
 Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệt đối. Global fusion ba module, QR, auth/history server, Telegram, DB và production chưa được nghiệm thu. Cách chạy, trade-off và ba câu phản biện: [INTEGRATION.md](../../app/modules/scam_assistant/INTEGRATION.md).
+
+## NK-04 — Rà layout và cỡ chữ theo phản hồi
+
+- Bỏ max-width 1440px của shell và cap 960/880/760px ở History/Guide/Settings. Mọi tab dùng hết vùng cạnh sidebar; Guide/Settings chia cột trên desktop, về một cột trên mobile. CSS min-width bảo vệ grid, bảng chỉ cuộn trong card.
+- Chữ chính 16–18px, chữ phụ 14–15px, số KPI 30px; tăng nhãn/tooltip/trục biểu đồ, giữ Arial và nguyên font/gradient/logo SENTINAL. Nút/icon/input/toggle có vùng bấm tối thiểu 44px, sidebar 48px. Không đổi transport/contract/backend.
+- Lịch sử trên mobile: search/select đủ cao và rộng; filter wrap nhìn thấy hết, tiêu đề tin dài xuống dòng, nhãn risk ở hàng riêng. ScamGraph giữ chữ/nút đủ lớn và cuộn trong khung thay vì thu nhỏ toàn SVG; mở sẵn vào tâm sơ đồ. Trade-off: bảng/sơ đồ rộng cần cuộn trên điện thoại.
+- Chrome headless: 14 tab × 7 chiều rộng (360/390/768/1024/1280/1440/1920), 98 trường hợp không page error/tràn ngang/root bị bó chiều rộng; rà vùng bấm ở 14 tab không có control đang hiển thị nhỏ hơn 44px. Đã xem screenshot desktop/mobile, phát hiện và sửa search bị flex ép thấp.
+- npm run build (gồm TypeScript) và npm test: PASS, 20 test. Browser regression biểu đồ (legend/tooltip/keyboard/period), lỗi mạng/cancel và 14 trang: PASS. Không chạy lại backend vì chỉ sửa presentation; điện thoại vật lý chưa thử.
+- Phản biện: Vì sao đặt body 16px chưa đủ? Utility text-[Npx] ghi đè nên phải sửa từng tầng chữ. Vì sao không ẩn overflow toàn trang? Làm vậy che lỗi; dùng min-width:0 và vùng cuộn đúng chỗ. Fill nghĩa gì? Dùng hết chiều rộng nội dung, không kéo giãn chữ hay tự thêm dữ liệu để lấp chiều cao.

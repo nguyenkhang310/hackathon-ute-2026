@@ -3,7 +3,7 @@ import type { Datum, Series } from "./BarChart";
 import { useWidth } from "./useWidth";
 
 const HEIGHT = 300;
-const PAD = { top: 24, right: 34, bottom: 38, left: 8 };
+const PAD = { top: 24, right: 42, bottom: 42, left: 8 };
 
 /** Smooth connectors stay between their endpoints; no invented intermediate data. */
 function linePath(points: { x: number; y: number }[]) {
@@ -69,7 +69,7 @@ export default function TrendChart({
                   : [...current, s.key],
               )
             }
-            className="flex min-h-8 items-center gap-2 text-[12.5px] text-subtle transition-opacity aria-[pressed=false]:opacity-35"
+            className="flex min-h-11 items-center gap-2 text-[14px] text-subtle transition-opacity aria-[pressed=false]:opacity-35"
           >
             <span className="size-2 shrink-0 rounded-full" style={{ background: s.color }} />
             {s.label}
@@ -129,8 +129,8 @@ export default function TrendChart({
                   x={width - PAD.right + 12}
                   y={y(tick)}
                   dy="0.35em"
-                  fontSize="11"
-                  fill="#8a929b"
+                  fontSize="13"
+                  fill="#6f7782"
                 >
                   {tick}
                 </text>
@@ -217,8 +217,8 @@ export default function TrendChart({
                     x={x(i)}
                     y={HEIGHT - 14}
                     textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"}
-                    fontSize="11"
-                    fill="#8a929b"
+                    fontSize="13"
+                    fill="#6f7782"
                   >
                     {d.label}
                   </text>
@@ -229,23 +229,23 @@ export default function TrendChart({
         {selected !== null && width > 0 && (
           <div
             role="tooltip"
-            className="pointer-events-none absolute z-10 w-[210px] rounded-xl border border-white bg-white/95 p-3.5 shadow-[0_6px_28px_rgb(16_24_40/0.13)] backdrop-blur-sm"
+            className="pointer-events-none absolute z-10 w-[240px] rounded-xl border border-white bg-white/95 p-3.5 shadow-[0_6px_28px_rgb(16_24_40/0.13)] backdrop-blur-sm"
             style={{
               left: Math.max(
                 0,
                 Math.min(
-                  width - 214,
-                  x(selected) > width / 2 ? x(selected) - 224 : x(selected) + 16,
+                  width - 244,
+                  x(selected) > width / 2 ? x(selected) - 254 : x(selected) + 16,
                 ),
               ),
               top: 20,
             }}
           >
-            <p className="mb-3 text-[12px] font-medium text-ink">
+            <p className="mb-3 text-[14px] font-medium text-ink">
               {data[selected].title ?? data[selected].label}
             </p>
             {visible.map((s) => (
-              <div key={s.key} className="mt-2 flex items-center gap-2 text-[12px] text-subtle">
+              <div key={s.key} className="mt-2 flex items-center gap-2 text-[14px] text-subtle">
                 <span className="size-1.5 rounded-full" style={{ background: s.color }} />
                 <span className="flex-1">{s.label}</span>
                 <span className="font-medium tabular-nums" style={{ color: s.color }}>
@@ -260,7 +260,7 @@ export default function TrendChart({
         Rê chuột hoặc chạm để xem từng ngày. Dùng phím mũi tên, Home và End để chọn ngày; Escape để
         đóng.
       </p>
-      <div className="flex items-center justify-between gap-3 border-t border-[#e5e8eb] pt-3 text-[11px] text-muted">
+      <div className="flex items-center justify-between gap-3 border-t border-[#e5e8eb] pt-3 text-[13px] text-muted">
         <span>Trong phiên này · có dữ liệu mẫu</span>
         <span>Lượt / ngày</span>
       </div>

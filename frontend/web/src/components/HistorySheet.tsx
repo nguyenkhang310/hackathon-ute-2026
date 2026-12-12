@@ -37,9 +37,7 @@ export default function HistorySheet({ entry, onClose }: { entry: HistoryEntry |
     >
       {entry && screen && (
         <>
-          <p className="mb-4 rounded-[18px] bg-white px-4 py-3 text-[15px] break-words text-ink border border-line">
-            {entry.title}
-          </p>
+          <p className="mb-4 rounded-[18px] bg-white px-4 py-3 text-[16px] break-words text-ink border border-line">{entry.title}</p>
           <ResultCard embedded response={entry.response} screen={screen} file={null} onCopy={copy} onViewImage={viewImage} />
         </>
       )}

@@ -106,8 +106,8 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           <Icon className={`size-[22px] ${tone.iconColor}`} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-muted">Kết quả{r.analysis_mode === 'MOCK' ? ' · Ví dụ có sẵn' : ''}</p>
-          <h2 id={headingId} className={`text-[19px] leading-snug font-medium sm:text-[20px] ${tone.title}`}>
+          <p className="text-[14px] font-medium text-muted">Kết quả{r.analysis_mode === 'MOCK' ? ' · Ví dụ có sẵn' : ''}</p>
+          <h2 id={headingId} className={`text-[20px] leading-snug font-medium sm:text-[22px] ${tone.title}`}>
             {tone.label}
           </h2>
         </div>
@@ -119,13 +119,13 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
 
       <div className="px-2 pb-2 sm:px-3">
         {r.status === 'PARTIAL' && (
-          <p className="mt-3 flex items-center gap-2.5 rounded-2xl bg-warn-bg px-4 py-3 text-[14px] font-medium text-warn-ink">
+          <p className="mt-3 flex items-center gap-2.5 rounded-2xl bg-warn-bg px-4 py-3 text-[15px] font-medium text-warn-ink">
             <I.ExclamationmarkTriangleFill className="size-4 shrink-0 text-amber" />
             Một phần nội dung chưa được kiểm tra.
           </p>
         )}
         {unanalyzed && (
-          <p className="mt-3 flex items-center gap-2.5 rounded-2xl bg-info-bg px-4 py-3 text-[14px] font-medium text-navy">
+          <p className="mt-3 flex items-center gap-2.5 rounded-2xl bg-info-bg px-4 py-3 text-[15px] font-medium text-navy">
             <I.InfoCircleFill className="size-4 shrink-0 text-sky" />
             Chưa kết nối dịch vụ phân tích.
           </p>
@@ -135,7 +135,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           <Section title={warn ? 'Điểm đáng ngờ' : 'Nhận xét'}>
             <ul className="overflow-hidden rounded-[14px] border border-line bg-white">
               {reasons.map((x) => (
-                <li key={x} className="flex items-start gap-3 border-b border-line px-4 py-3 text-[16px] text-ink last:border-0">
+                <li key={x} className="flex items-start gap-3 border-b border-line px-4 py-3 text-[17px] text-ink last:border-0">
                   {warn ? (
                     <I.ExclamationmarkTriangleFill className={`mt-1 size-4 shrink-0 ${tone.iconColor}`} />
                   ) : (
@@ -169,15 +169,15 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
                       </span>
                     )}
                     <div className="min-w-0">
-                      <p className="text-[15px] text-ink">{ev.caption}</p>
-                      {file && <p className="truncate text-[13px] text-muted">{file.file.name}</p>}
+                      <p className="text-[16px] text-ink">{ev.caption}</p>
+                      {file && <p className="truncate text-[14px] text-muted">{file.file.name}</p>}
                     </div>
                   </div>
                 ) : (
                   <blockquote
                     key={i}
                     className={`rounded-[14px] bg-white px-4 py-3.5 leading-relaxed break-words text-ink border border-line ${
-                      ev.kind === 'url' ? 'font-mono text-[14.5px]' : 'text-[16px]'
+                      ev.kind === 'url' ? 'font-mono text-[16px]' : 'text-[17px]'
                     }`}
                   >
                     <Highlighted text={ev.text} terms={ev.highlight} />
@@ -191,8 +191,8 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         {screen.id === 'link' && r.entities.urls.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] bg-white px-4 py-3 border border-line">
             <I.Globe className="size-4 text-sky" />
-            <span className="text-[14px] font-medium text-muted">Tên miền</span>
-            <span className="font-mono text-[14.5px] break-all text-ink">{r.entities.urls.join(', ')}</span>
+            <span className="text-[15px] font-medium text-muted">Tên miền</span>
+            <span className="font-mono text-[16px] break-all text-ink">{r.entities.urls.join(', ')}</span>
           </div>
         )}
 
@@ -200,11 +200,8 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           <Section title="Nên làm gì">
             <ol className={`grid gap-2 ${recs.length === 3 ? 'md:grid-cols-3' : recs.length === 2 ? 'md:grid-cols-2' : ''}`}>
               {recs.map((x, i) => (
-                <li
-                  key={x}
-                  className="flex items-start gap-3 rounded-[14px] border border-line bg-white px-4 py-3.5 text-[15px] text-ink"
-                >
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-hover text-[12px] font-medium text-subtle">
+                <li key={x} className="flex items-start gap-3 rounded-[14px] border border-line bg-white px-4 py-3.5 text-[16px] text-ink">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-hover text-[14px] font-medium text-subtle">
                     {i + 1}
                   </span>
                   <span>{x}</span>
@@ -217,15 +214,15 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         <div className="mt-5 overflow-hidden rounded-[14px] border border-line bg-white">
           {r.transcript_masked_vi && (
             <details className="border-b border-line">
-              <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-[15px] font-medium text-ink">
+              <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-[16px] font-medium text-ink">
                 Nội dung ghi âm
                 <I.ChevronDown className="chev size-3 text-muted transition-transform duration-300" />
               </summary>
-              <p className="px-4 pb-4 text-[15px] leading-relaxed text-ink">{r.transcript_masked_vi}</p>
+              <p className="px-4 pb-4 text-[16px] leading-relaxed text-ink">{r.transcript_masked_vi}</p>
             </details>
           )}
           <details>
-            <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-[15px] font-medium text-ink">
+            <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-[16px] font-medium text-ink">
               Xem chi tiết
               <I.ChevronDown className="chev size-3 text-muted transition-transform duration-300" />
             </summary>
@@ -235,7 +232,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
                 {statuses.length ? (
                   <ul className="space-y-1.5">
                     {statuses.map((m) => (
-                      <li key={m.module} className="flex items-center gap-2 text-[14px] text-ink">
+                      <li key={m.module} className="flex items-center gap-2 text-[15px] text-ink">
                         {m.status === 'OK' ? (
                           <I.CheckmarkCircleFill className="size-4 shrink-0 text-sky" />
                         ) : (
@@ -247,14 +244,14 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[14px] text-muted">Chưa có phần nào được phân tích.</p>
+                  <p className="text-[15px] text-muted">Chưa có phần nào được phân tích.</p>
                 )}
               </div>
               <div>
                 <h4 className="eyebrow mb-2">Giới hạn</h4>
                 <ul className="space-y-1.5">
                   {r.limitations_vi.map((l) => (
-                    <li key={l} className="text-[14px] text-ink">
+                    <li key={l} className="text-[15px] text-ink">
                       {l}
                     </li>
                   ))}
@@ -265,7 +262,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         </div>
 
         <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <p className="text-[13.5px] text-muted">{note}</p>
+          <p className="text-[15px] text-muted">{note}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={copy} className="btn btn-glass sm:hidden">
               <I.DocOnDoc className="size-4" />

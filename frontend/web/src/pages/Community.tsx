@@ -10,7 +10,6 @@ import type { NavParams, Report, ReportType } from '../lib/models'
 import { REPORT_TYPES } from '../lib/reportTypes'
 import { useStore } from '../lib/store'
 
-
 const STATUS: Record<Report['status'], { label: string; cls: string }> = {
   trending: { label: 'Đang lan rộng', cls: 'text-danger-ink' },
   new: { label: 'Mới', cls: 'text-safe-ink' },
@@ -33,10 +32,7 @@ export default function Community({ params }: { params?: NavParams }) {
   const list = useMemo(() => {
     const f = fold(query.trim())
     const rows = reports.filter(
-      (r) =>
-        (type === 'all' || r.type === type) &&
-        (sort !== 'mine' || r.mine) &&
-        (!f || fold(`${r.title} ${r.entity ?? ''}`).includes(f)),
+      (r) => (type === 'all' || r.type === type) && (sort !== 'mine' || r.mine) && (!f || fold(`${r.title} ${r.entity ?? ''}`).includes(f)),
     )
     return [...rows].sort((a, b) => (sort === 'top' ? b.count - a.count : b.createdAt - a.createdAt))
   }, [reports, sort, type, query])
@@ -71,7 +67,13 @@ export default function Community({ params }: { params?: NavParams }) {
           </select>
           <I.ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 size-3 -translate-y-1/2 text-muted" />
         </label>
-        <SearchField value={query} onChange={setQuery} label="Tìm cảnh báo" placeholder="Tìm cảnh báo…" className="min-w-[200px] flex-1 sm:max-w-[280px]" />
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          label="Tìm cảnh báo"
+          placeholder="Tìm cảnh báo…"
+          className="min-w-0 basis-full sm:basis-auto sm:flex-1"
+        />
         <button type="button" onClick={() => openReport()} className="btn btn-primary ml-auto h-10 px-5">
           <I.Plus className="size-3.5" />
           Gửi báo cáo
@@ -91,20 +93,20 @@ export default function Community({ params }: { params?: NavParams }) {
                 <div className="flex items-start gap-3.5">
                   <Glyph kind={r.type} />
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-[16px] leading-snug font-medium text-ink">{r.title}</h3>
-                    <p className="mt-0.5 text-[13px] text-muted">
+                    <h3 className="text-[17px] leading-snug font-medium text-ink">{r.title}</h3>
+                    <p className="mt-0.5 text-[14px] text-muted">
                       {t.label} · {timeAgo(r.createdAt)}
                     </p>
                   </div>
                   <span className={`chip shrink-0 ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
                 </div>
                 {r.entity && (
-                  <div className="flex h-9 items-center gap-2 rounded-[10px] bg-canvas px-3 font-mono text-[13.5px] text-ink">
+                  <div className="flex h-9 items-center gap-2 rounded-[10px] bg-canvas px-3 font-mono text-[15px] text-ink">
                     <span className="truncate">{r.entity}</span>
                   </div>
                 )}
                 <div className="mt-auto flex items-center justify-between gap-3">
-                  <span className="text-[13px] text-muted">
+                  <span className="text-[14px] text-muted">
                     <b className="font-medium text-ink tabular-nums">{num(r.count)}</b> báo cáo
                   </span>
                   <div className="flex gap-2">
@@ -112,7 +114,7 @@ export default function Community({ params }: { params?: NavParams }) {
                       <button
                         type="button"
                         onClick={() => navigate('graph', { graphFocus: r.graphId })}
-                        className="btn btn-glass h-9 min-h-9 px-3 text-[13px]"
+                        className="btn btn-glass h-9 min-h-11 px-3 text-[14px]"
                       >
                         <I.CircleGridHexFill className="size-3.5" />
                         ScamGraph
@@ -123,7 +125,7 @@ export default function Community({ params }: { params?: NavParams }) {
                       aria-pressed={r.helpfulByMe}
                       aria-label={`Hữu ích, ${r.helpful}`}
                       onClick={() => toggleHelpful(r.id)}
-                      className="btn btn-glass h-9 min-h-9 px-3 text-[13px] tabular-nums"
+                      className="btn btn-glass h-9 min-h-11 px-3 text-[14px] tabular-nums"
                     >
                       {r.helpfulByMe ? <I.HandThumbsupFill className="size-3.5" /> : <I.HandThumbsup className="size-3.5" />}
                       {r.helpful}
