@@ -1,3 +1,5 @@
 .models/
 benchmark-local.json
+benchmark-data/
+benchmark-output/
 

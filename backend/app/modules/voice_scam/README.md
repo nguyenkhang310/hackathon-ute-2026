@@ -1,5 +1,10 @@
 # Voice — AASIST-L local thử nghiệm
 
+Đợt NK-V02: đã đọc VietPrism và bổ sung công cụ benchmark/provenance, kiểm rò rỉ dữ liệu,
+phân tích nhóm, kiểm stress codec và `acoustic_summary` trong runtime. Xem
+[cách chạy benchmark](BENCHMARK.md) và [ý tưởng áp dụng/giới hạn paper](RESEARCH_NOTES.md).
+Chưa có kết quả VSASV khi quyền/token và schema dữ liệu chưa được xác minh.
+
 Nguyên Khang mở lại theo yêu cầu người dùng 12/12/2026; không phục hồi code TK đã xóa.
 Mục tiêu NK-V01: chạy model có trọng số trên Mac Apple Silicon RAM 8 GB, nối cùng backend,
 tách âm thanh nghi tổng hợp khỏi nội dung lừa đảo. Native app do session khác làm.
@@ -46,6 +51,7 @@ budget tối đa 3 calls kể cả retry; bình thường ASR + semantic dùng 2
 | `vendor/aasist.py`, LICENSE, NOTICE | Kiến trúc upstream MIT giữ nguyên byte; không phải code detector tự viết |
 | `model_manifest.json`, `aasist_l.json`, `assets.py` | Commit/SHA-256/config và tải model chủ động |
 | `local.py` | CLI và CPU/MPS inference; bytes/decoder giới hạn, không network |
+| `summary.py`, `benchmarking/` | Score cả file theo thời lượng, protocol/metric/strata và tải snapshot có giới hạn |
 | `requirements-local.txt`, `requirements-macos.lock` | Optional model dependencies, không chạm lock chung |
 | `contracts.py`, `worker.py` | Output có kiểm enum/số hữu hạn/timestamp; process timeout/cancel, không truyền key vào worker |
 | `API.md` | Contract và hướng dẫn session app |
