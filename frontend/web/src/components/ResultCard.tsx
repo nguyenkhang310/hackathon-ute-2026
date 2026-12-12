@@ -4,7 +4,7 @@ import { MODULE_STATUS_LABEL, RISK, moduleLabel } from '../lib/labels'
 import type { ScreenConfig } from '../lib/screens'
 import type { AnalyzeResponse, Evidence } from '../lib/types'
 import { scamCatalog, scamExplanation } from '../lib/scamExplanation'
-import { CLEAR_JOB, clearJobObservation, jobHeadline } from '../lib/jobScore'
+import { CLEAR_JOB, clearJobFindings, clearJobObservation, jobHeadline } from '../lib/jobScore'
 import ScamExplanation from './ScamExplanation'
 import I from './icons'
 import PhishingDetails from './PhishingDetails'
@@ -75,7 +75,13 @@ function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
   if (r.status === 'PARTIAL' && !clearJob) lines.push('Lưu ý: Một phần nội dung chưa được kiểm tra.')
   if (r.receipt_assessment) lines.push('Chứng từ: chưa xác minh tiền vào hoặc tính xác thực của ảnh.')
   if (clearJob) {
-    lines.push('', CLEAR_JOB.observation, CLEAR_JOB.limit, '', `Bước tiếp theo: ${CLEAR_JOB.action}`)
+    const findings = clearJobFindings(r)
+    if (findings.present.length) lines.push('', 'Thông tin có trong tin:', ...findings.present.map(x => `• ${x}`))
+    if (findings.missing.length) lines.push('', 'Thông tin chưa thấy:', ...findings.missing.map(x => `• ${x}`))
+    if (findings.supporting.length) lines.push('', 'Điểm hỗ trợ đối chiếu:', ...findings.supporting.map(x => `• ${x.label}${x.evidence ? `: ${x.evidence}` : ''}`))
+    if (findings.notSeen.length) lines.push('', 'Dấu hiệu chưa thấy trong phần đã đọc:', ...findings.notSeen.map(x => `• ${x}`))
+    if (findings.wage) lines.push('', `Phân tích lương: ${findings.wage.explanation_vi}`)
+    lines.push('', CLEAR_JOB.limit, `Bước tiếp theo: ${CLEAR_JOB.action}`)
   } else {
     const reasons = visibleResultReasons(r, screen)
     if (reasons.length) lines.push('', warn ? 'Điểm đáng ngờ:' : 'Nhận xét:', ...reasons.map((x) => `• ${x}`))

@@ -309,12 +309,34 @@ def job_response(
             *[r for r in reasons if r != "Chưa đủ dữ liệu để kết luận."],
         ]
         risky = any(c.status == "HIT" and c.points > 0 for c in assessment.scorecard.criteria)
-        if not signals and card.risk_index == 0:
-            reasons = [
-                "Trong phần nội dung đã đọc, chưa thấy yêu cầu đóng phí, nạp tiền "
-                "hoặc cung cấp OTP.",
-                "Chưa xác minh bài đăng và người tuyển với nguồn chính thức.",
+        if not signals and card.risk_index == 0 and not risky:
+            present = [
+                field.label_vi.lower() for field in card.information_gap.fields if field.present
             ]
+            missing = [
+                field.label_vi.lower() for field in card.information_gap.fields if not field.present
+            ]
+            coverage = []
+            if present:
+                coverage.append("đã thấy " + ", ".join(present))
+            if missing:
+                coverage.append("chưa thấy " + ", ".join(missing))
+            checked = {criterion.code: criterion for criterion in card.criteria}
+            absent = [
+                label
+                for code, label in (
+                    ("FEE", "yêu cầu đóng phí/đặt cọc"),
+                    ("TOPUP", "nạp tiền để làm nhiệm vụ"),
+                    ("CREDENTIAL", "xin OTP/mật khẩu"),
+                    ("DOCUMENT_HOLD", "giữ giấy tờ gốc"),
+                    ("INCOME_PROMISE", "hứa thu nhập dễ dàng"),
+                )
+                if code in checked and checked[code].status == "CLEAR"
+            ]
+            reasons = ["Trong tin: " + "; ".join(coverage) + "."] if coverage else []
+            if absent:
+                reasons.append("Trong phần đã đọc, chưa thấy " + ", ".join(absent) + ".")
+            reasons.append("Chưa xác minh bài đăng và người tuyển với nguồn chính thức.")
             recommendations = [
                 "Nếu muốn ứng tuyển, tự vào trang tuyển dụng từ website chính thức "
                 "của công ty và tìm đúng vị trí."
