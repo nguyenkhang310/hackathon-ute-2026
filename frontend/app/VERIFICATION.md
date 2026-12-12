@@ -2,6 +2,21 @@
 
 Owner: Nguyên Khang. Phạm vi commit: `frontend/app/`. Source backend/web và thay đổi đồng đội được giữ nguyên. Yêu cầu giao app trong phiên này là quyền triển khai mới, thay cho mô tả giữ chỗ native trước đó.
 
+## Đợt chỉnh theo ảnh Apple Music — PASS trên Chrome
+
+- Chuyển sang bốn tab chức năng ở dock dưới: Tin nhắn, Liên kết, Tuyển dụng, Giọng nói; giữ URL cũ qua redirect và bản nháp riêng theo tab.
+- Nền trắng/đen, chữ hệ thống, large title, symbol đơn sắc và danh sách separator mảnh. Gỡ dashboard ô màu, banner, Ionicons, gradient và các content card có shadow; kết quả giữ màu đỏ riêng cho cảnh báo/lỗi có ý nghĩa.
+- Icon iOS gọi SF Symbols trực tiếp; Android/web là fallback của Expo Symbols. Đã đối chiếu type với SDK đang cài, không dùng hình raster giả SF Symbols.
+- Typecheck, lint, **23 unit test**: PASS. Expo Doctor **20/20**. Export iOS/Android/web: PASS; đây là kiểm tra bundle, không phải native runtime.
+- `APP_TEST_URL=http://127.0.0.1:8082 npm run test:ui`: **93 checks, 0 runtime errors**. Chín màn hình × sáu kích thước 320/360/390/430/768/1024 px; bốn tab dưới có đúng nhãn và chuyển được; không có bộ chọn chức năng lặp. Kiểm tra thêm validation, API lỗi/giữ draft/thử lại, kết quả PARTIAL/MOCK ở bốn kích thước, bằng chứng, theme và xóa phiên.
+- `APP_TEST_URL=http://127.0.0.1:8082 npm run test:states`: **13 checks, 0 runtime errors**. Giới hạn file/consent/QR/audio, hủy và HTTP 200 ERROR giữ draft; thêm bản nháp riêng theo tab và tương thích bốn deep link cũ. Chỉ theme/rung persist. Đã kiểm bốn module + cẩm nang tối và chữ web tăng 150%; CTA cuộn lên trên dock được.
+- Đã xem screenshot bốn module, cẩm nang, cài đặt, kết quả, nền tối và chữ lớn. Không có content card màu, icon nền màu, banner hoặc biểu đồ trang trí. Screenshot/report mới dùng tiền tố `apple-` và report `ui-report.json`, `states-report.json` trong thư mục ignored `artifacts/`.
+- Dev smoke ở cổng 8081: chín màn hình mở được, không page error; proxy health HTTP 200. Gửi URL synthetic `.invalid` qua giao diện mới, không interceptor: HTTP 200 / RULES_ONLY / PARTIAL / UNKNOWN / Phishing; mở được màn kết quả. Evidence: `artifacts/apple-dev-smoke-report.json` và `apple-live-link-result-390.png`. Ca này kiểm transport/render, không chứng minh chất lượng detector.
+- Native simulator/thiết bị vẫn NOT TESTED; máy không có Xcode/simctl. Không dùng screenshot web làm bằng chứng SF Symbols/Liquid Glass native đã chạy.
+- Rà mã cuối: fallback lỗi root không gọi component phụ thuộc AppProvider; deep link chỉ nhận bốn giá trị module hợp lệ, tham số khác/đa trị quay về Tin nhắn. Bài trạng thái kiểm cả tên thuộc prototype và query lặp; không chỉ thử đường dẫn đúng.
+
+## Evidence của đợt UI trước (lịch sử, không thay số liệu mới ở trên)
+
 ## Đã kiểm tra
 
 - Node 22.22.2. TypeScript strict và ESLint: PASS.

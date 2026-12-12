@@ -7,7 +7,13 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from app.modules.voice_scam.benchmarking.evaluate import build_report, pair_report, strata
+from app.modules.voice_scam.benchmarking.evaluate import (
+    build_report,
+    pair_report,
+    same_speaker_report,
+    strata,
+)
+from app.modules.voice_scam.benchmarking.import_vsasv import source_identity, split_for
 from app.modules.voice_scam.benchmarking.manifest import Entry, load_manifest, resolve_audio
 from app.modules.voice_scam.benchmarking.metrics import (
     calibrate,
@@ -94,6 +100,63 @@ def test_metrics_perfect_inverted_and_tied_scores(scores, auc, eer):
 def test_invalid_metric_inputs_rejected(labels, scores):
     with pytest.raises(ValueError):
         ranking_metrics(labels, scores)
+
+
+@pytest.mark.parametrize(
+    "kind,expected",
+    [("bonafide", "bonafide"), ("voice_conversion", "spoof"), ("adversarial_attack", "spoof")],
+)
+def test_verified_vsasv_schema_uses_utt_type_not_speaker_label(kind, expected):
+    speaker, label, attack = source_identity(
+        {"file": "id01024/example.wav", "label": "id01024", "utt_type": kind}
+    )
+    assert speaker == "id01024" and label == expected and attack == kind
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"file": "id01024/example.wav", "label": "spoof", "utt_type": "voice_conversion"},
+        {"file": "id01025/example.wav", "label": "id01024", "utt_type": "bonafide"},
+        {"file": "id01024/example.wav", "label": "id01024", "utt_type": "unverified-generator"},
+    ],
+)
+def test_vsasv_importer_refuses_guessed_classes_or_identity_mismatch(row):
+    with pytest.raises(ValueError):
+        source_identity(row)
+
+
+def test_speaker_split_is_stable_independent_of_utterance_and_attack():
+    assert split_for("id01024") == split_for("id01024")
+    assert {split_for(f"id{i:05d}") for i in range(100)} == {"calibration", "evaluation"}
+    # One speaker always receives one split before utterance/type/model score is consulted.
+    assert split_for("id01024") == "calibration"
+
+
+def test_same_speaker_diagnostic_does_not_match_ids_across_datasets():
+    rows = [
+        row("b1", "bonafide", -1, speaker_id="a"),
+        row("s1", "spoof", 1, speaker_id="a", dataset="other"),
+    ]
+    assert same_speaker_report(rows, 0)["metrics"] is None
+    rows.append(row("s2", "spoof", 2, speaker_id="a"))
+    result = same_speaker_report(rows, 0)
+    assert result["shared_speaker_count"] == 1
+    assert result["metrics"]["n"] == 2
+    assert "not verified" in result["note"]
+
+
+def test_attack_type_metrics_share_bonafide_pool_but_not_other_attacks():
+    rows = [
+        row("b1", "bonafide", -1),
+        row("s1", "spoof", 2, attack_type="voice_conversion"),
+        row("s2", "spoof", -2, attack_type="adversarial_attack"),
+    ]
+    groups = strata(rows, 0)["attack_type"]
+    assert groups["voice_conversion"]["bonafide"] == 1
+    assert groups["voice_conversion"]["miss_rate"] == 0
+    assert groups["adversarial_attack"]["bonafide"] == 1
+    assert groups["adversarial_attack"]["miss_rate"] == 1
 
 
 def test_calibration_controls_false_alarms_and_never_reads_evaluation():

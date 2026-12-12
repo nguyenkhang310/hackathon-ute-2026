@@ -60,10 +60,14 @@ Tool tải snapshot pin revision, giới hạn byte và receipt; không tự ch�
 
 ## Trạng thái thực tế
 
-Paper đã đọc; công cụ và thay đổi runtime có test. VSASV yêu cầu người dùng chấp nhận điều
-kiện trên Hugging Face; lúc kiểm tra máy chưa có HF_TOKEN, các request nguồn chưa xác thực
-trả 429. **Chưa tải/chấm VSASV, chưa có EER tiếng Việt của sản phẩm.** Cập nhật bằng chứng mới
-trong status NK sau khi quyền/token sẵn sàng; không đổi dòng này thành PASS chỉ từ fixture.
+Paper đã đọc; công cụ và thay đổi runtime có test. Lượt đầu thiếu HF_TOKEN/request nguồn
+trả 429. Sau khi người dùng cấu hình token, đã xác minh quyền tải HTTP 206, đọc schema
+nguồn và chấm 171 mẫu tiếng Việt/26 speaker IDs trong giới hạn đĩa 256 MiB. Chỉ `utt_type`
+là nhãn thật/giả, còn `label` là speaker. [Kết quả thật](VSASV_PILOT.md): raw bỏ sót 39/44
+spoof, báo nhầm 3/48 thật, EER 61.36%; checkpoint hiện chưa đạt. Đã kiểm chiều lớp upstream,
+không đảo dấu score theo nhãn test. Threshold không được đưa vào runtime; UNKNOWN giữ nguyên.
+Pilot không đại diện toàn corpus, không tái lập VietPrism và không chứng minh các ý tưởng paper
+làm tăng accuracy. Dữ liệu giữ 57.8 MB, peak dữ liệu tạm 195.2 MB, shard tạm đã xóa.
 
 ## Phản biện
 

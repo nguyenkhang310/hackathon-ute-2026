@@ -40,20 +40,30 @@ async function layout(label) {
   checks.push(label);
 }
 try {
-  const routes = [['/', 'home-screen'], ['/check', 'check-screen'], ['/guide', 'guide-screen'], ['/settings', 'settings-screen'],
-    ['/recent', 'recent-screen'], ['/article?id=otp', 'article-screen']];
+  const routes = [['/', 'message-screen'], ['/link', 'link-screen'], ['/job', 'job-screen'], ['/voice', 'voice-screen'],
+    ['/guide', 'guide-screen'], ['/more', 'more-screen'], ['/settings', 'settings-screen'], ['/recent', 'recent-screen'], ['/article?id=otp', 'article-screen']];
   for (const width of [320, 360, 390, 430, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [path, testID] of routes) {
       await visit(path, testID);
       await layout(`${testID}-${width}`);
-      if ([390, 768].includes(width)) await page.screenshot({ path: `${output}/${testID}-${width}.png` });
+      if ([390, 768].includes(width)) await page.screenshot({ path: `${output}/apple-${testID}-${width}.png` });
     }
-    await visit('/check', 'check-screen');
+    await visit('/', 'message-screen');
+    const dock = page.getByTestId('module-dock');
+    assert.equal(await dock.getByRole('tab').count(), 4);
+    assert.deepEqual(await dock.getByRole('tab').allTextContents().then(texts => texts.map(text => text.replace(/[^\p{L}\p{N} &]/gu, '').trim())),
+      ['Tin nhắn', 'Liên kết', 'Tuyển dụng', 'Giọng nói']);
+    assert.equal(await page.locator('[data-testid^="kind-"]').count(), 0);
+    checks.push(`four-bottom-tabs-only-${width}`);
     for (const kind of ['link', 'job', 'voice', 'message']) {
-      await page.getByTestId(`kind-${kind}`).click();
-      await layout(`check-${kind}-${width}`);
-      if (kind !== 'message' && width === 390) await page.screenshot({ path: `${output}/check-${kind}-390.png` });
+      await page.getByTestId(`tab-${kind}`).click();
+      await page.getByTestId(`${kind}-screen`).waitFor();
+      await page.waitForFunction(id => {
+        const screen = document.querySelector(`[data-testid="${id}"]`);
+        return screen && getComputedStyle(screen).interactivity !== 'inert';
+      }, `${kind}-screen`);
+      await layout(`tab-${kind}-${width}`);
     }
     console.log(`Layout ${width}px: PASS`);
   }
@@ -65,7 +75,7 @@ try {
   await page.getByText('Nhìn kỹ trước khi bấm', { exact: true }).waitFor();
   checks.push('guide-search-empty-and-vietnamese');
 
-  await visit('/check', 'check-screen');
+  await visit('/', 'message-screen');
   await page.getByTestId('submit-analysis').click();
   await page.getByText('Nhập nội dung hoặc chọn ảnh cần kiểm tra.', { exact: true }).waitFor();
   await page.getByTestId('analysis-input').fill('Nội dung tự soạn dành cho kiểm thử.');
@@ -82,7 +92,7 @@ try {
   await page.getByTestId('submit-analysis').click();
   await page.getByTestId('result-screen').waitFor();
   assert.equal(hits, 2);
-  await page.getByText('DỮ LIỆU GIẢ LẬP', { exact: true }).waitFor();
+  await page.getByText('Dữ liệu giả lập', { exact: true }).waitFor();
   await page.getByText('Một phần nội dung chưa được kiểm tra.', { exact: true }).waitFor();
   for (const width of [320, 390, 430, 768]) {
     await page.setViewportSize({ width, height: 900 });
@@ -96,14 +106,9 @@ try {
   await page.getByRole('button', { name: 'Phạm vi kiểm tra', exact: true }).click();
   await page.getByText('Dữ liệu tự soạn dành riêng cho kiểm thử giao diện.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Đóng kết quả', exact: true }).click();
-  await page.getByTestId('check-screen').waitFor();
-  await page.getByRole('tab', { name: 'Trang chủ', exact: true }).click();
-  await page.waitForFunction(() => {
-    const home = document.querySelector('[data-testid="home-screen"]');
-    return home && getComputedStyle(home).interactivity !== 'inert';
-  });
-  // The tab navigator retains inactive headers; Home is the first route/header.
-  await page.getByRole('button', { name: 'Mở cài đặt', exact: true }).first().click();
+  await page.getByTestId('message-screen').waitFor();
+  await page.getByTestId('message-screen').getByRole('button', { name: 'Thêm', exact: true }).click();
+  await page.getByTestId('more-screen').getByRole('button', { name: 'Cài đặt', exact: true }).click();
   await page.getByTestId('settings-screen').waitFor();
   const picker = page.getByRole('combobox', { name: 'Chế độ hiển thị' });
   await picker.selectOption('dark');
