@@ -1,75 +1,106 @@
-import { useMemo } from 'react'
-import I from '../components/icons'
-import BarChart from '../components/ui/BarChart'
-import CardHeader from '../components/ui/CardHeader'
-import RiskChip from '../components/ui/RiskChip'
-import { useApp } from '../lib/app'
-import { DAY, dayLabel, startOfDay, timeAgo, weekdayShort } from '../lib/format'
-import { RISK, RISK_ORDER } from '../lib/labels'
-import { SCREENS, screenById } from '../lib/screens'
-import { useStore } from '../lib/store'
-import type { RiskLevel } from '../lib/types'
+import { useMemo, useState } from "react";
+import I from "../components/icons";
+import TrendChart from "../components/ui/TrendChart";
+import CardHeader from "../components/ui/CardHeader";
+import RiskChip from "../components/ui/RiskChip";
+import { useApp } from "../lib/app";
+import { DAY, dayLabel, shortDate, startOfDay, timeAgo } from "../lib/format";
+import { RISK, RISK_ORDER } from "../lib/labels";
+import { SCREENS, screenById } from "../lib/screens";
+import { useStore } from "../lib/store";
+import type { RiskLevel } from "../lib/types";
 
 export default function Overview() {
-  const { history, share, approvals, contacts } = useStore()
-  const { navigate, openHistory } = useApp()
+  const { history, share, approvals, contacts } = useStore();
+  const { navigate, openHistory } = useApp();
+  const [period, setPeriod] = useState(7);
 
   const week = useMemo(() => {
-    const today = startOfDay(Date.now())
-    const days = Array.from({ length: 7 }, (_, i) => ({ start: today - (6 - i) * DAY, total: 0, danger: 0 }))
-    const totals: Record<RiskLevel, number> = { DANGEROUS: 0, SUSPICIOUS: 0, SAFE: 0, UNKNOWN: 0 }
-    let all = 0
+    const today = startOfDay(Date.now());
+    const days = Array.from({ length: period }, (_, i) => ({
+      start: today - (period - 1 - i) * DAY,
+      total: 0,
+      alerts: 0,
+      clear: 0,
+    }));
+    const totals: Record<RiskLevel, number> = { DANGEROUS: 0, SUSPICIOUS: 0, SAFE: 0, UNKNOWN: 0 };
+    let all = 0;
     for (const e of history) {
-      const d = days.find((x) => e.createdAt >= x.start && e.createdAt < x.start + DAY)
-      if (!d) continue
-      d.total += 1
-      if (e.response.risk_level === 'DANGEROUS') d.danger += 1
-      totals[e.response.risk_level] += 1
-      all += 1
+      const d = days.find((x) => e.createdAt >= x.start && e.createdAt < x.start + DAY);
+      if (!d) continue;
+      d.total += 1;
+      if (["DANGEROUS", "SUSPICIOUS"].includes(e.response.risk_level)) d.alerts += 1;
+      if (e.response.risk_level === "SAFE") d.clear += 1;
+      totals[e.response.risk_level] += 1;
+      all += 1;
     }
-    return { days, totals, all }
-  }, [history])
+    return { days, totals, all };
+  }, [history, period]);
 
   const stats = [
-    { label: 'Lượt kiểm tra', value: week.all },
+    { label: "Lượt kiểm tra", value: week.all },
     { label: RISK.DANGEROUS.short, value: week.totals.DANGEROUS },
     { label: RISK.SUSPICIOUS.short, value: week.totals.SUSPICIOUS },
     { label: RISK.SAFE.short, value: week.totals.SAFE },
-  ]
-  const perScreen = (id: string) => history.filter((e) => e.screen === id && e.createdAt >= week.days[0].start).length
-  const pct = (n: number) => (week.all ? Math.round((n / week.all) * 100) : 0)
-  const sharingWith = contacts.filter((c) => c.status === 'accepted' && c.alerts).length
+  ];
+  const perScreen = (id: string) =>
+    history.filter((e) => e.screen === id && e.createdAt >= week.days[0].start).length;
+  const pct = (n: number) => (week.all ? Math.round((n / week.all) * 100) : 0);
+  const sharingWith = contacts.filter((c) => c.status === "accepted" && c.alerts).length;
 
-  const row = 'flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-canvas'
+  const row =
+    "flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-canvas";
 
   return (
     <div className="space-y-5">
       {/* Stats strip */}
-      <section aria-label="7 ngày qua" className="card grid grid-cols-2 lg:grid-cols-4">
+      <section aria-label={`${period} ngày qua`} className="card grid grid-cols-2 lg:grid-cols-4">
         {stats.map((s, i) => (
           <div
             key={s.label}
-            className={`px-6 py-5 ${i % 2 === 1 ? 'border-l border-line' : ''} ${i >= 2 ? 'border-t border-line lg:border-t-0 lg:border-l' : ''}`}
+            className={`px-6 py-5 ${i % 2 === 1 ? "border-l border-line" : ""} ${i >= 2 ? "border-t border-line lg:border-t-0 lg:border-l" : ""}`}
           >
             <p className="text-[13px] text-muted">{s.label}</p>
-            <p className="mt-1.5 text-[28px] leading-none font-normal tracking-[-0.02em] text-ink tabular-nums">{s.value}</p>
+            <p className="mt-1.5 text-[28px] leading-none font-normal tracking-[-0.02em] text-ink tabular-nums">
+              {s.value}
+            </p>
           </div>
         ))}
       </section>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Chart */}
-        <section className="card flex flex-col p-6 lg:col-span-8">
-          <CardHeader title="Lượt kiểm tra" action={<span className="text-[13px] text-muted">7 ngày qua</span>} />
-          <BarChart
-            mono
-            emphasizeLast
-            ariaLabel={`Lượt kiểm tra 7 ngày qua: ${week.all}`}
-            series={[{ key: 'total', label: 'Lượt kiểm tra', color: '#FBAD01' }]}
+        <section className="rounded-[22px] border border-[#e9ebee] bg-[#f8f9fb] p-4 shadow-[inset_0_1px_0_white,0_2px_8px_rgb(16_24_40/0.02)] sm:p-6 lg:col-span-8">
+          <CardHeader
+            title="Xu hướng kiểm tra"
+            action={
+              <div className="relative">
+                <select
+                  aria-label="Khoảng thời gian biểu đồ"
+                  value={period}
+                  onChange={(e) => setPeriod(Number(e.target.value))}
+                  className="min-h-9 appearance-none rounded-[10px] border border-[#ebedf0] bg-white py-1.5 pr-8 pl-3 text-[12px] font-medium text-ink shadow-sm outline-offset-2"
+                >
+                  <option value={7}>7 ngày</option>
+                  <option value={14}>14 ngày</option>
+                  <option value={30}>30 ngày</option>
+                </select>
+                <I.ChevronDown className="pointer-events-none absolute top-2.5 right-2 size-3.5 text-muted" />
+              </div>
+            }
+          />
+          <TrendChart
+            key={period}
+            ariaLabel={`Xu hướng kiểm tra ${period} ngày qua: ${week.all} lượt, gồm dữ liệu mẫu trong phiên`}
+            series={[
+              { key: "total", label: "Tổng kiểm tra", color: "#238aca" },
+              { key: "alerts", label: "Có cảnh báo", color: "#ee991d" },
+              { key: "clear", label: "Chưa thấy dấu hiệu", color: "#9ba3ad" },
+            ]}
             data={week.days.map((d, i) => ({
-              label: i === 6 ? 'Hôm nay' : weekdayShort(d.start),
+              label: i === period - 1 ? "Hôm nay" : shortDate(d.start),
               title: dayLabel(d.start),
-              values: { total: d.total },
+              values: { total: d.total, alerts: d.alerts, clear: d.clear },
             }))}
           />
         </section>
@@ -87,7 +118,10 @@ export default function Overview() {
                   </span>
                 </div>
                 <div className="mt-2 h-1 overflow-hidden rounded-full bg-hover">
-                  <div className="h-full rounded-full bg-amber" style={{ width: `${pct(week.totals[r])}%` }} />
+                  <div
+                    className="h-full rounded-full bg-amber"
+                    style={{ width: `${pct(week.totals[r])}%` }}
+                  />
                 </div>
               </li>
             ))}
@@ -100,7 +134,11 @@ export default function Overview() {
             <CardHeader
               title="Gần đây"
               action={
-                <button type="button" onClick={() => navigate('history')} className="btn btn-plain min-h-8">
+                <button
+                  type="button"
+                  onClick={() => navigate("history")}
+                  className="btn btn-plain min-h-8"
+                >
                   Xem tất cả
                 </button>
               }
@@ -144,16 +182,22 @@ export default function Overview() {
           <section className="card overflow-hidden">
             <ul className="divide-y divide-line">
               <li>
-                <button type="button" onClick={() => navigate('agents')} className={row}>
-                  <span className="min-w-0 flex-1 truncate text-[14.5px] text-ink">Chờ phê duyệt</span>
+                <button type="button" onClick={() => navigate("agents")} className={row}>
+                  <span className="min-w-0 flex-1 truncate text-[14.5px] text-ink">
+                    Chờ phê duyệt
+                  </span>
                   <span className="text-[13px] text-muted tabular-nums">{approvals.length}</span>
                   <I.ChevronRight className="size-5 text-[#b0b3b8]" />
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => navigate('contacts')} className={row}>
-                  <span className="min-w-0 flex-1 truncate text-[14.5px] text-ink">Người thân nhận cảnh báo</span>
-                  <span className="text-[13px] text-muted tabular-nums">{share.highRisk ? sharingWith : 'Tắt'}</span>
+                <button type="button" onClick={() => navigate("contacts")} className={row}>
+                  <span className="min-w-0 flex-1 truncate text-[14.5px] text-ink">
+                    Người thân nhận cảnh báo
+                  </span>
+                  <span className="text-[13px] text-muted tabular-nums">
+                    {share.highRisk ? sharingWith : "Tắt"}
+                  </span>
                   <I.ChevronRight className="size-5 text-[#b0b3b8]" />
                 </button>
               </li>
@@ -162,5 +206,5 @@ export default function Overview() {
         </div>
       </div>
     </div>
-  )
+  );
 }
