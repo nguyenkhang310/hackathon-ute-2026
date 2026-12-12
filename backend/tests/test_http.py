@@ -143,7 +143,8 @@ def test_invalid_input_never_echoes_payload(payload):
     assert OTP not in response.text and "/etc/passwd" not in response.text
 
 
-@pytest.mark.parametrize("kind", ["job", "url", "video"])
+# "job" is now routed to Job Scam (tests/test_http_job.py).
+@pytest.mark.parametrize("kind", ["url", "video"])
 def test_unbound_modules_are_explicitly_unsupported(kind):
     with TestClient(create_app()) as client:
         response = client.post(

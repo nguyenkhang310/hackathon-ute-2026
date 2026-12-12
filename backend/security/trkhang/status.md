@@ -92,6 +92,14 @@ Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay
   1. `ai.py` `_generate`: lỗi 429 được thử lại ngay lập tức (đã đo: 2 lần gọi). Với free tier hết hạn mức ngày (20 request/ngày/model), lần thử lại chắc chắn thất bại và tốn thêm một suất trong 3 lần gọi của case. Đề xuất: không retry 429 `RESOURCE_EXHAUSTED`, chỉ retry 5xx.
   2. Ảnh gửi OCR chưa che PII nhìn thấy được (đã có opt-in `--allow-external-ai`); giữ đúng câu chữ này khi trình bày.
 
+## Nối Job Scam vào API web (theo yêu cầu người dùng, 2026-12-12)
+
+- **Lý do:** tab Tuyển dụng trên web báo "Backend chưa hỗ trợ" vì `app/main.py` trả 415 cho `input_type=job`. Người dùng chọn nối thẳng trên main dù `main.py`/`analysis.py` là file NK và Long dặn ghép ở đợt riêng; đã báo NK + Long.
+- **Thay đổi tối thiểu:** `main.py` mở cổng cho `job` (hint rỗng hoặc `job_scam`) và ảnh có hint `job_scam`; `analysis.py` thêm `analyze_job_text`/`job_response` gọi `JobScamModule().assess` của Long và map `JobReport` sang `AnalysisResponse`. Không đổi luồng Scam Assistant. Không đọc nguồn chính thức trực tiếp (chỉ danh mục). Có link thì ghi giới hạn "chưa kết nối Phishing" và không bao giờ SAFE.
+- **Test:** file mới `tests/test_http_job.py` (7 test); `tests/test_http.py` của NK chỉ bỏ `job` khỏi danh sách "chưa hỗ trợ". Toàn backend (UTF-8 mode): **1262 passed, 1 failed** — lỗi còn lại là `vision.py` dùng `os.O_NOFOLLOW` không có trên Windows (code NK, có từ trước).
+- **Chạy server thật (uvicorn, không gọi AI):** tin nạp tiền nhiệm vụ → SUSPICIOUS `JOB_TASK_TOPUP`; mạo danh Vietcombank qua Gmail → SUSPICIOUS `JOB_CONTACT_DOMAIN_MISMATCH`; tin BIDV đúng kênh và tin thường → UNKNOWN/NEED_REVIEW, không báo nhầm.
+- **Chưa kiểm:** ảnh ở tab Tuyển dụng trên Windows (vướng lỗi `O_NOFOLLOW` của NK); chế độ Gemini thật qua API.
+
 ## Cách chạy test (dùng `uv` và lock của Long)
 
 Từ `backend/`:

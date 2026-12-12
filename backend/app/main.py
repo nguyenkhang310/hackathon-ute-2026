@@ -186,14 +186,20 @@ def create_app(*, provider: Any = None, from_env: bool = False) -> FastAPI:
                         raise HTTPException(422)
                 else:
                     raise HTTPException(415)
-                if data.input_type not in {"text", "image"} or data.module_hint not in {
-                    None,
-                    "scam_assistant",
-                }:
+                # Job Scam route added by TK (12/12, user request): job text, or an image
+                # explicitly sent from the Job tab. Other modules stay unbound.
+                job_route = (
+                    data.input_type == "job" and data.module_hint in {None, "job_scam"}
+                ) or (data.input_type == "image" and data.module_hint == "job_scam")
+                if not job_route and (
+                    data.input_type not in {"text", "image"}
+                    or data.module_hint not in {None, "scam_assistant"}
+                ):
                     return error_response(
                         415,
                         "UNSUPPORTED_MODALITY",
-                        "Hiện hỗ trợ tin nhắn và ảnh PNG/JPEG; module khác chưa được nối.",
+                        "Hiện hỗ trợ tin nhắn, tin tuyển dụng và ảnh PNG/JPEG; "
+                        "module khác chưa được nối.",
                     )
                 context = AnalysisContext(
                     mask_text=mask_text,

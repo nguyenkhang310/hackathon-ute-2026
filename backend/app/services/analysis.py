@@ -6,6 +6,8 @@ without changing HTTP callers. No persistence, URL fetch, Job/Voice execution.
 
 from typing import Literal, cast
 
+from app.modules.job_scam.domain import JobReport, JobSubmission
+from app.modules.job_scam.service import JobScamModule
 from app.modules.scam_assistant.contracts import ModuleResult as AssistantResult
 from app.modules.scam_assistant.guidance import build_guidance
 from app.modules.scam_assistant.integration import analyze_shared, module_context
@@ -58,11 +60,94 @@ def response_for(result: ModuleResult, context: AnalysisContext) -> AnalysisResp
     )
 
 
+def job_response(report: JobReport, context: AnalysisContext) -> AnalysisResponse:
+    """Map Long's standalone JobReport onto the shared HTTP contract (Job Scam only, no fusion).
+
+    Added by TK on 12/12 at the user's request so the web Job tab can run; Long/NK own the
+    final orchestration. Live official-source fetching stays off here (catalog checks only).
+    """
+    result = report.module_result
+    missing_route = bool(result.entities.urls)
+    complete = result.coverage_complete and not missing_route
+    risk = report.risk_level
+    if risk == "SAFE" and not (complete and result.analysis_mode == "REAL" and not result.signals):
+        risk = "UNKNOWN"  # Same floor as Scam Assistant: never SAFE on partial coverage.
+    limits = list(result.limitations_vi)
+    if missing_route:
+        limits.append(
+            "Có liên kết nhưng chưa kết nối module Phishing; chưa kiểm tra độ tin cậy của liên kết."
+        )
+    limits.append(
+        "Đối chiếu doanh nghiệp chỉ dùng danh mục nguồn có sẵn, chưa đọc trang trực tiếp."
+    )
+    return AnalysisResponse(
+        case_id=context.request_id,
+        status="ANALYZED" if complete else "PARTIAL" if result.signals else "NEED_REVIEW",
+        category="JOB_SCAM" if result.signals else "UNKNOWN",
+        risk_level=risk,
+        analysis_mode=result.analysis_mode,
+        signals=result.signals,
+        reasons_vi=report.reasons_vi,
+        recommendations_vi=report.recommendations_vi,
+        entities=result.entities,
+        modules_run=["job_scam"],
+        module_statuses=[
+            ModuleExecution(
+                module=result.module, status=result.status, error_code=result.error_code
+            )
+        ],
+        limitations_vi=list(dict.fromkeys(limits))[:20],
+    )
+
+
+async def analyze_job_text(
+    text: str, context: AnalysisContext, prepared: PreparedInput | None = None
+) -> AnalysisResponse:
+    report = await JobScamModule().assess(
+        JobSubmission(text=text), context=context, prepared=prepared
+    )
+    return job_response(report, context)
+
+
 async def analyze_request(
     data: AnalysisRequest,
     context: AnalysisContext,
     upload: UploadLike | None = None,
 ) -> AnalysisResponse:
+    if data.input_type == "job" and data.text:
+        return await analyze_job_text(data.text, context)
+    if data.input_type == "image" and upload is not None and data.module_hint == "job_scam":
+        async with validated_media(upload, "image", context, FileLimits()) as file:
+            extracted = await extract_image_text(file, module_context(context))
+        text = extracted["text"]
+        if data.text and data.text.strip():
+            text = (
+                "NỘI DUNG NGƯỜI DÙNG NHẬP KÈM ẢNH:\n"
+                + data.text.strip()
+                + "\nCHỮ ĐỌC TỪ ẢNH:\n"
+                + (text or "[Chưa đọc được]")
+            )
+        if not text or not text.strip():
+            text = "[Chưa đọc được chữ trong ảnh]"
+        text = text[:10_000]
+        prepared = PreparedInput(
+            input_type="image",
+            text=text,
+            extraction_source="ocr",
+            extraction_complete=bool(extracted["complete"]) and len(text) < 10_000,
+            source=data.source,
+        )
+        response = await analyze_job_text(text, context, prepared)
+        response.limitations_vi = list(
+            dict.fromkeys(
+                [
+                    *response.limitations_vi,
+                    *extracted["limitations_vi"],
+                    "Ảnh có thể bị đọc sai; đối chiếu bằng chứng với ảnh gốc.",
+                ]
+            )
+        )[:20]
+        return response
     if data.input_type == "image" and upload is not None:
         async with validated_media(upload, "image", context, FileLimits()) as file:
             extracted = await extract_image_text(file, module_context(context))
