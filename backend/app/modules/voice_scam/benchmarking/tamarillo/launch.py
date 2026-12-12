@@ -1,7 +1,10 @@
 """Spawn the controller of the *deployed* tk-tamarillo app; the call runs without this client.
 
-    $env:VSASV_PROTOCOL_DIR = '...'; modal deploy backend/app/modules/voice_scam/benchmarking/tamarillo/modal_app.py
-    python backend/app/modules/voice_scam/benchmarking/tamarillo/launch.py <manifest-sha> <run-id> [spent-usd]
+    $env:VSASV_PROTOCOL_DIR = '...'
+    modal deploy <tamarillo>/modal_app.py
+    python <tamarillo>/launch.py <manifest-sha> <run-id> [spent-usd]
+
+where <tamarillo> is backend/app/modules/voice_scam/benchmarking/tamarillo.
 
 Prints the FunctionCall ID. Status: ``python launch.py --status <call-id>``; cancel with
 ``python launch.py --cancel <call-id>`` (stops the controller; running stage calls end at
