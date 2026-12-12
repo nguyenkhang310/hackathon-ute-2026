@@ -31,6 +31,13 @@ def main() -> int:
         modal.FunctionCall.from_id(sys.argv[2]).cancel()
         print("cancelled")
         return 0
+    if sys.argv[1:2] == ["--full"]:  # --full <manifest-sha> <run-id> <pilot-run-id> <spent-usd>
+        manifest_sha, run_id, pilot_run_id, spent = sys.argv[2:6]
+        function = modal.Function.from_name("tk-tamarillo", "controller_full")
+        deadline = datetime.fromisoformat(DEADLINE).timestamp()
+        call = function.spawn(run_id, manifest_sha, pilot_run_id, float(spent), deadline)
+        print(call.object_id)
+        return 0
     manifest_sha, run_id = sys.argv[1], sys.argv[2]
     spent = float(sys.argv[3]) if len(sys.argv) > 3 else 0.0
     controller = modal.Function.from_name("tk-tamarillo", "controller")
