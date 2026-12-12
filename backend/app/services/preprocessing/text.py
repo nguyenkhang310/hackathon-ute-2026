@@ -93,6 +93,18 @@ def extract_entities(text: str) -> ExtractedEntities:
     Caller must retain URL candidates only in RAM, validate them in the detector,
     and expose sanitized origins, never this object's raw URL list.
     """
+    entities, complete = extract_entities_bounded(text)
+    if not complete:
+        raise ValueError("Nội dung vượt giới hạn số URL có thể phân tích.")
+    return entities
+
+
+def extract_entities_bounded(text: str) -> tuple[ExtractedEntities, bool]:
+    """Retain at most MAX_URLS for media; callers must report incomplete coverage.
+
+    This does not relax the text length/type boundary or the strict public helper.
+    Raw URL candidates remain internal and need validation/redaction before output.
+    """
     if not isinstance(text, str) or len(text) > MAX_TEXT_CHARS:
         raise ValueError("Nội dung phải là chuỗi tối đa 10000 ký tự.")
     # Schemeless public domains receive an internal HTTPS default, not a claim
@@ -104,10 +116,14 @@ def extract_entities(text: str) -> ExtractedEntities:
             if (candidate := _link_candidate(match.group().rstrip(_TRAILING))) is not None
         )
     )
-    if len(urls) > MAX_URLS:
-        raise ValueError("Nội dung vượt giới hạn số URL có thể phân tích.")
+    complete = len(urls) <= MAX_URLS
     phones = list(dict.fromkeys(_masked_digits(match.group()) for match in _PHONE.finditer(text)))
     accounts = list(
         dict.fromkeys(_masked_digits(match.group(1)) for match in _ACCOUNT.finditer(text))
     )
-    return _PrivateExtractedEntities(urls=urls, phones_masked=phones, bank_accounts_masked=accounts)
+    return (
+        _PrivateExtractedEntities(
+            urls=urls[:MAX_URLS], phones_masked=phones, bank_accounts_masked=accounts
+        ),
+        complete,
+    )

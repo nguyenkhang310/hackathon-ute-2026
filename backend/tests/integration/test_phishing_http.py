@@ -507,6 +507,61 @@ def test_partial_benign_ocr_cannot_become_safe_after_successful_semantic_analysi
     assert paths and all(not path.exists() for path in paths)
 
 
+@pytest.mark.parametrize("url_count", [33, 100, 101])
+def test_many_ocr_urls_keep_http_result_and_late_hard_rule(app, monkeypatch, url_count):
+    """Real multipart/parsers/modules, fake OCR/ML/TI; never calls an external service."""
+    paths = []
+
+    async def unreadable(*args):
+        return ExtractionResult(
+            complete=False, analysis_mode="RULES_ONLY", error_code="QR_UNREADABLE"
+        )
+
+    class Provider:
+        async def extract_image_text(self, file, context):
+            paths.append(file.path)
+            context.budget.reserve_call()
+            return {
+                "text": "Vietcombank đăng nhập " + " ".join(
+                    f"https://site{i}.example.com/?token=OCR_PRIVATE_TOKEN"
+                    for i in range(url_count)
+                ) + " Gửi mã OTP cho tôi để xác minh.",
+                "complete": True,
+                "analysis_mode": "REAL",
+                "limitations_vi": [],
+                "error_code": None,
+            }
+
+        async def analyze_structured(self, task, content, schema, context):
+            context.budget.reserve_call()
+            return {"assessment": "no_clear_signals", "signals": [], "limitations": []}
+
+    monkeypatch.setattr(analysis, "decode_qr", unreadable)
+    app.state.provider = Provider()
+    app.state.external_ai_allowed = True
+    app.state.allow_external_media = True
+    response = call(
+        app,
+        data={"input_type": "image", "text": "https://caption.example.net/"},
+        files={"file": ("many-links.png", _tiny_png(), "image/png")},
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "PARTIAL"
+    assert result["risk_level"] == "DANGEROUS"
+    assert result["category"] == "MULTI"
+    assert set(result["modules_run"]) == {"scam_assistant", "phishing"}
+    otp = next(s for s in result["signals"] if s["code"] == "SA_OTP_REQUEST")
+    assert otp["hard"] and otp["source"] == "rule"
+    assert len(result["entities"]["urls"]) <= 10
+    assert "OCR_PRIVATE_TOKEN" not in response.text
+    assert "caption.example.net" not in json.dumps(result["visual_assessment"])
+    if url_count > 100:
+        assert not result["visual_assessment"]["extraction_complete"]
+        assert any("quá nhiều URL" in limit for limit in result["limitations_vi"])
+    assert paths and all(not path.exists() for path in paths)
+
+
 @pytest.mark.parametrize("kind", ["image", "qr"])
 @pytest.mark.parametrize("decoded", [False, True])
 def test_typed_otp_and_url_keep_assistant_hard_floor_when_ocr_is_off(

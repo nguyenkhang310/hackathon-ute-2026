@@ -1,5 +1,47 @@
 # ShipCODE SENTINAL — Status Trung Nghĩa
 
+## Kiểm lại findings Gatekeeper — OCR nhiều URL và category
+
+Baseline đã push/xác minh remote là `7325e94`, không còn working tree 19 file của
+đợt investigations. Contract graph/redirect/visual đã có từ commit này; Ruff trên
+10 file đợt đó đạt ngay trước khi sửa. Báo cáo Gatekeeper được đối chiếu với source
+hiện tại: ngưỡng extractor đang là **100 URL**, không phải 32. Findings lỗi xử lý
+quá ngưỡng và category được sửa, không tự đổi kết luận Gatekeeper thành PASS.
+
+- `preprocessing/text.py`: thêm helper nội bộ `extract_entities_bounded`, trả tối đa
+  100 candidate và cờ đủ URL. Hàm strict `extract_entities` vẫn từ chối quá ngưỡng;
+  giữ giới hạn kiểu/10.000 ký tự và privacy như cũ.
+- `api/analysis.py`: OCR/QR chuẩn bị input và `_analyze` chịu được quá ngưỡng;
+  không cắt bỏ chữ chỉ để giảm URL. `_finish` dùng URL riêng từ OCR, giữ signal của
+  module khác, trả PARTIAL nếu thiếu URL, không SAFE giả/không hạ DANGEROUS. Caption
+  không được dùng thay cho evidence ảnh. Chỉ một module Phishing thì category PHISHING,
+  nhiều hơn một module mới MULTI. JSON text/URL quá ngưỡng vẫn 422.
+- Bổ sung vào test_investigations.py và tests/integration/test_phishing_http.py;
+  không thêm file/dependency/schema/secret. docs/api cập nhật helper và nhánh lỗi.
+
+**Bằng chứng mới (12/12/2026):**
+
+| Kiểm tra | Kết quả quan sát |
+| --- | --- |
+| Test hồi quy mới trên analysis.py baseline, chỉ nạp trong process thử | 5 failed /6 passed: 101 URL gây ValueError, một module bị MULTI, upload 100/101 URL kèm caption trả 422; không sửa file baseline. |
+| Focused: investigations, redirects, test_phishing_http, test_phishing_visual_contract | **118 passed**, 5,21s, exit0. Gồm OCR 33/100/101 URL, hard OTP ở cuối nội dung, provenance caption, không lộ token và cleanup file tạm. |
+| Backend scoped và PostgreSQL | `.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider -q app/modules/phishing app/modules/job_scam app/modules/scam_assistant app/services/ai_provider/test_provider.py app/database app/bots tests` với PHISHING_TEST_DATABASE_URL nạp kín từ .env, keys xóa khỏi process, AI_PROVIDER=mock, ALLOW_EXTERNAL_MEDIA=false: **1.805 passed +198 subtests, 83,27s, exit0**; gồm 9 PostgreSQL thật, không Voice suite. |
+| Ruff / mypy | Ruff **12 file đạt**; mypy `--follow-imports=silent --no-incremental` **9 runtime files đạt**, exit0. test_redirects.py đã đạt từ baseline, không sửa lại. |
+| Phạm vi kiểm | Fake OCR/ML/TI trong regression, không gọi Gemini/Safe Browsing thật lần này. Không sửa frontend nên giữ bằng chứng 71 web tests/build ở checkpoint trước, không ghi là chạy lại. Một warning deprecation Starlette/httpx có sẵn. |
+
+Backend local đã restart nạp bản sửa; `/api/v1/health` trả HTTP200. Bot và web giữ nguyên.
+
+Trade-off: giới hạn URL để response có kiểm soát; không tuyên bố đã kiểm hết URL.
+Phishing vẫn phân tích tối đa 10 URL/case; phần chữ vẫn được xét trong 10.000 ký tự,
+nên OTP ở cuối không mất chỉ vì danh sách URL dài. Câu hỏi phản biện: PARTIAL có nghĩa
+an toàn không? Không; giữ cảnh báo có bằng chứng và báo phần chưa kiểm. Vì sao không
+dùng prepared.urls cho ảnh? Danh sách đó có thể gồm caption, không chứng minh URL hiện
+trên ảnh. Vì sao không dùng MULTI luôn? Category phải phản ánh đúng số module đã chạy.
+
+SHA commit/push bản sửa cần đối chiếu handoff cuối. Dataset untracked NK giữ nguyên.
+
+---
+
 ## Checkpoint hiện hành — mở rộng Phishing và merge Job mới
 
 Ngày 12/12/2026, baseline `cceb173`, implementation `cd85d37`, merge `c34b8a1`
@@ -54,8 +96,8 @@ Docker bridge chỉ isolation process/filesystem kèm validation, chưa firewall
 - Ảnh có logo ngân hàng đã xác nhận thật chưa? Chưa: chỉ chữ OCR, logo_authenticity luôn UNVERIFIED.
 - Worker lỗi có làm detector ngừng không? Không: điều tra opt-in tách riêng, ML/rules vẫn local; UI báo trạng thái lỗi.
 
-**Git:** implementation và merge đã commit local; trạng thái push cần đối chiếu SHA trong
-handoff cuối. Dữ liệu untracked `backend/architecture-integration/nkhang/data/` giữ nguyên.
+**Git:** implementation và merge đã push tới `7325e94`; remote main đã được đối chiếu
+trùng HEAD ở mốc đó. Dữ liệu untracked `backend/architecture-integration/nkhang/data/` giữ nguyên.
 
 ---
 
