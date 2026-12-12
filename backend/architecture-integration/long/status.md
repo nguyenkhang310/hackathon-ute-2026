@@ -1,5 +1,12 @@
 # ShipCODE SENTINAL — Status của Long
 
+## 13/12/2026 — trả lời Job không có tín hiệu cảnh báo
+
+- User duyệt sửa và push cách diễn đạt Job 0/100. Code commit `c112659` trên `main`, nền đã nhận commit AI Defense `fd81fb6`. `services/analysis.py` trả hai nhận xét ngắn, một bước đối chiếu; web hiển thị “Chưa thấy dấu hiệu lừa đảo” cho nội dung đã đọc, nêu rõ chưa xác minh bài đăng/người tuyển, đưa chỉ số 0/100 vào chi tiết. Khi URL có cảnh báo, giao diện ưu tiên tín hiệu đó; bộ hiển thị URL không gắn nhãn “Đáng ngờ” khi không có dấu hiệu kỹ thuật.
+- Không đổi risk_level/scorecard/API contract hoặc nguồn đối chiếu; 0/100 vẫn là chỉ số tiêu chí, không phải xác suất hay xác nhận tin thật. Source frontend do Nguyên Khang sở hữu; phạm vi sửa các file hiển thị Job/URL được user giao trong đợt này, cần NK nhận bàn giao sau push.
+- `uv run --frozen --all-extras pytest -q app/modules/job_scam/tests/test_scorecard.py tests/test_http_job.py`: **111 passed**, 1 Starlette warning. `ruff check` và `ruff format --check` hai file backend sửa: PASS. Sau khi nhận `fd81fb6`, `npm test`: **88 passed** và `npm run build`: PASS (cảnh báo chunk JS >500 kB). Chưa kiểm thao tác browser/device; không xác nhận accuracy trên tin thật.
+- `oxfmt --check` trên 6 file frontend sửa báo style khác default; file `jobScore.ts` nguyên bản trước sửa cũng báo tương tự, nên chưa format cả file gây diff lớn. Trạng thái remote được xác nhận trong bàn giao sau push.
+
 ## Mới nhất — 12/12/2026: review TK-J04 trên main `069010d`
 
 - Đã fast-forward `main` từ `580f4f3` tới `069010d` (TK scorecard và các commit Voice của NK), không sửa file writer TK/NK. `AnalysisResponse.job_details` đã có trong `schemas/http.py`; Long chốt mô tả field/nested shape tại `docs/api.md` theo dữ liệu `Scorecard` thực tế. `risk_score` giữ `null`; chỉ số tiêu chí không tự đổi `risk_level`.

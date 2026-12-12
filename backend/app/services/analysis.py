@@ -309,7 +309,17 @@ def job_response(
             *[r for r in reasons if r != "Chưa đủ dữ liệu để kết luận."],
         ]
         risky = any(c.status == "HIT" and c.points > 0 for c in assessment.scorecard.criteria)
-        if signals:
+        if not signals and card.risk_index == 0:
+            reasons = [
+                "Trong phần nội dung đã đọc, chưa thấy yêu cầu đóng phí, nạp tiền "
+                "hoặc cung cấp OTP.",
+                "Chưa xác minh bài đăng và người tuyển với nguồn chính thức.",
+            ]
+            recommendations = [
+                "Nếu muốn ứng tuyển, tự vào trang tuyển dụng từ website chính thức "
+                "của công ty và tìm đúng vị trí."
+            ]
+        elif signals:
             recommendations = assessment.recommendations_vi
         else:
             # No warning: one advice for the missing information, then the safety basics.

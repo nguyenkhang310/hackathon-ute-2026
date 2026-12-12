@@ -157,6 +157,90 @@ describe("Phishing presentation", () => {
     expect(validateMedia(new File(["test"], "test.mp4", { type: "video/mp4" }))).toContain("WAV hoặc MP3");
   });
 });
+
+describe("Job result without warning signals", () => {
+  it("shows one observation and verification step, with the index in details", () => {
+    const response = parseApiResponse({
+      ...result(), status: "PARTIAL", category: "UNKNOWN", risk_level: "UNKNOWN",
+      analysis_mode: "RULES_ONLY", signals: [], modules_run: ["job_scam"],
+      module_statuses: [{ module: "job_scam", status: "PARTIAL", error_code: null }],
+      reasons_vi: ["Chỉ số rủi ro 0/100 – Thấp"],
+      recommendations_vi: ["Không đóng bất kỳ khoản phí nào.", "Hỏi tên công ty."],
+      job_details: {
+        risk_index: 0, band: "LOW", band_vi: "Thấp",
+        index_note_vi: "Không phải xác suất lừa đảo.", headline_vi: "Chỉ số rủi ro 0/100",
+        read_method: "CONTENT", criteria: [],
+        information_gap: { missing_percent: 20, fields: [
+          { label_vi: "Tên nhà tuyển dụng", present: true },
+          { label_vi: "Mô tả công việc", present: true },
+          { label_vi: "Địa điểm", present: true },
+          { label_vi: "Lương", present: true },
+          { label_vi: "Cách ứng tuyển", present: false },
+        ] },
+      },
+    });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("job"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Chưa thấy dấu hiệu lừa đảo");
+    expect(html).toContain("Chưa xác minh bài đăng và người tuyển");
+    expect(html).toContain("trang tuyển dụng từ website chính thức");
+    expect(html).toContain("<summary");
+    expect(html).toContain("0/100");
+    expect(html).not.toContain("Rủi ro thấp");
+    expect(html).not.toContain("Một phần nội dung chưa được kiểm tra.");
+    expect(html).not.toContain("Không đóng bất kỳ khoản phí nào.");
+  });
+
+  it("keeps a warning from the link detector ahead of a zero Job index", () => {
+    const signal = { ...result().signals[0], module: "phishing", code: "URL_WARNING",
+      hard: false, message_vi: "Liên kết cần kiểm tra", evidence: "Tên miền bất thường",
+      contributors: [{ module: "phishing", source: "rule" }] };
+    const response = parseApiResponse({
+      ...result(), status: "PARTIAL", category: "MULTI", risk_level: "SUSPICIOUS",
+      signals: [signal], modules_run: ["job_scam", "phishing"],
+      reasons_vi: ["Trong phần nội dung đã đọc, chưa thấy yêu cầu đóng phí, nạp tiền hoặc cung cấp OTP.",
+        "Chưa xác minh bài đăng và người tuyển với nguồn chính thức.", "Liên kết cần kiểm tra"],
+      job_details: { risk_index: 0, band: "LOW", band_vi: "Thấp",
+        index_note_vi: "Không phải xác suất.", headline_vi: "Chỉ số 0/100",
+        read_method: "CONTENT", information_gap: { missing_percent: 0, fields: [
+          { label_vi: "Công ty", present: true }, { label_vi: "Mô tả", present: true },
+          { label_vi: "Địa điểm", present: true }, { label_vi: "Lương", present: true },
+          { label_vi: "Ứng tuyển", present: true },
+        ] },
+      },
+    });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("job"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Cần kiểm tra thêm");
+    expect(html).toContain("Liên kết cần kiểm tra");
+    expect(html).not.toContain("Rủi ro thấp");
+    expect(html).not.toContain("Chưa thấy dấu hiệu lừa đảo");
+    expect(html).not.toContain("Trong phần nội dung đã đọc, chưa thấy yêu cầu đóng phí");
+  });
+
+  it("does not claim a clean result for an unreadable posting", () => {
+    const response = parseApiResponse({
+      ...result(), status: "NEED_REVIEW", category: "UNKNOWN", risk_level: "UNKNOWN",
+      signals: [], modules_run: ["job_scam"],
+      reasons_vi: ["Chưa đọc được bài tuyển dụng."],
+      job_details: { risk_index: null, band: "INSUFFICIENT", band_vi: "Chưa đủ nội dung",
+        index_note_vi: "Không phải xác suất.", headline_vi: "Chưa chấm được",
+        read_method: "UNREADABLE", information_gap: { missing_percent: 100, fields: [
+          { label_vi: "Công ty", present: false }, { label_vi: "Mô tả", present: false },
+          { label_vi: "Địa điểm", present: false }, { label_vi: "Lương", present: false },
+          { label_vi: "Ứng tuyển", present: false },
+        ] },
+      },
+    });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("job"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Chưa đọc được bài");
+    expect(html).not.toContain("Chưa thấy dấu hiệu lừa đảo");
+  });
+});
 const request = {
   input_type: "text" as const,
   text: "Gửi mã OTP",
@@ -195,6 +279,21 @@ const urlFinding = () => ({
 });
 
 describe("URL visual evidence", () => {
+  it("does not label a URL suspicious when there are no technical observations", () => {
+    const finding = { ...urlFinding(), observations: [] };
+    const details = parseApiResponse({
+      ...result(), phishing_details: {
+        ...phishingDetails(), rules: { status: "ok", signal_count: 0 },
+        ml: { status: "unavailable", probability_phishing: null, threshold: null, predicted_phishing: null, model_id: null },
+        url_findings: [finding],
+      },
+    }).phishing_details!;
+    const html = renderToStaticMarkup(createElement(PhishingDetails, { details }));
+    expect(html).toContain("0 dấu hiệu kỹ thuật");
+    expect(html).toContain("Chưa thấy dấu hiệu kỹ thuật");
+    expect(html).not.toContain("Đáng ngờ");
+  });
+
   it("keeps annotated URL parts interactive, accessible and in server order", () => {
     const finding = { ...urlFinding(), parts: [
       { kind: "scheme", start: 0, end: 8 }, { kind: "domain", start: 8, end: urlFinding().display_url.length },
@@ -220,6 +319,7 @@ describe("URL visual evidence", () => {
     expect(html).toContain("Ví dụ minh họa");
     expect(html).toContain("Dạng Unicode");
     expect(html).toContain("аpple.com");
+    expect(html).toContain("2 dấu hiệu kỹ thuật");
     expect(html).not.toContain("href=");
     expect(parseApiResponse({ ...result(), phishing_details: { ...phishingDetails(), url_findings: [urlFinding()] } }).risk_level).toBe("DANGEROUS");
   });

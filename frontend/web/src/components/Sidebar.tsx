@@ -3,6 +3,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import logo from '../assets/shipcode-logo.png'
 import type { PageId } from '../lib/models'
 import { NAV_GROUPS, PAGES, type PageDef } from '../lib/pages'
+import { usePendingCount } from '../lib/aiDefenseStore'
 import { useStore } from '../lib/store'
 import I from './icons'
 import Wordmark from './Wordmark'
@@ -17,7 +18,8 @@ interface Props {
 }
 
 export default function Sidebar({ active, onSelect, variant = 'rail', collapsed = false, onToggle, onClose }: Props) {
-  const { approvals, history, profile } = useStore()
+  const { history, profile } = useStore()
+  const pendingProposals = usePendingCount(true)
   const isCollapsed = variant === 'rail' && collapsed
   const rootRef = useRef<HTMLDivElement>(null)
   const navRef = useRef<HTMLElement>(null)
@@ -95,7 +97,7 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
 
   const badges: Partial<Record<PageId, number>> = {
     history: history.length,
-    agents: approvals.length,
+    agents: pendingProposals,
   }
 
   const showTip = (el: HTMLElement, label: string) => {

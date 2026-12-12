@@ -7,11 +7,13 @@ import { useApp } from "../lib/app";
 import { DAY, dayLabel, shortDate, startOfDay, timeAgo } from "../lib/format";
 import { RISK, RISK_ORDER } from "../lib/labels";
 import { SCREENS, screenById } from "../lib/screens";
+import { usePendingCount } from "../lib/aiDefenseStore";
 import { useStore } from "../lib/store";
 import type { RiskLevel } from "../lib/types";
 
 export default function Overview() {
-  const { history, share, approvals, contacts } = useStore();
+  const { history, share, contacts } = useStore();
+  const pendingProposals = usePendingCount();
   const { navigate, openHistory } = useApp();
   const [period, setPeriod] = useState(7);
 
@@ -274,7 +276,7 @@ export default function Overview() {
                   <span className="min-w-0 flex-1 truncate text-[16px] text-ink">
                     Chờ phê duyệt
                   </span>
-                  <span className="text-[14px] text-muted tabular-nums">{approvals.length}</span>
+                  <span className="text-[14px] text-muted tabular-nums">{pendingProposals}</span>
                   <I.ChevronRight className="size-5 text-[#b0b3b8]" />
                 </button>
               </li>

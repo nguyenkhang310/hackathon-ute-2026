@@ -43,8 +43,9 @@ function Finding({ finding }: { finding: UrlFinding }) {
 }
 
 export default function UrlFindings({ findings }: { findings: UrlFinding[] }) {
+  const observationCount = findings.reduce((total, finding) => total + finding.observations.length, 0)
   return <div className="mb-4" aria-label="Dấu hiệu trực tiếp trên URL">
-    <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h3 className="text-[17px] font-medium text-navy">Nhìn kỹ liên kết</h3><p className="text-[14px] text-muted"><span className="text-danger-ink">Đáng ngờ</span> · <span className="text-warn-ink">Cần xem</span></p></div>
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h3 className="text-[17px] font-medium text-navy">Nhìn kỹ liên kết</h3><p className="text-[14px] text-muted">{observationCount} dấu hiệu kỹ thuật</p></div>
     <div className="space-y-3">{findings.map((finding, i) => <Finding key={`${finding.display_url}-${i}`} finding={finding} />)}</div>
   </div>
 }

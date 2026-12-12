@@ -263,3 +263,11 @@ Gemini nhận `[URL_OMITTED]` thay cho 2 câu chỉ dẫn. Đã sửa chữ, kh�
 **Blocked/giới hạn:** chưa có auth (chủ thể `local-demo`, chỉ localhost); lưu trữ in-memory
 một tiến trình; pattern injection có thể bỏ sót/gắn cờ nhầm; policy chỉ đọc.
 **Bàn giao NK:** nối Gateway/Agents/Logs theo mục "Gợi ý nối UI" trong README module.
+
+**Cập nhật 13/12 — nối UI (người dùng yêu cầu TK làm trực tiếp):** Gateway/Agents/Logs dùng API thật,
+thẻ gợi ý Agent dưới kết quả phân tích, badge sidebar thật. Kiểm chứng: `tsc` sạch, vitest 82/82,
+build OK; E2E Playwright trên backend thật (rules-only) + Vite: 27/27 (chặn/che/gắn cờ/cho phép,
+phân tích → đề xuất → duyệt/từ chối → log cùng mã liên kết, double-click chỉ 1 lần duyệt, mobile
+390px không tràn ngang, mất kết nối có trạng thái lỗi + Thử lại, không lỗi JS). Đã soát ảnh chụp.
+Playwright MCP cấu hình ở `.mcp.json` local (không commit), dùng được từ phiên Claude sau.
+NK cần biết: các file trang này đã được TK sửa trong đợt này.

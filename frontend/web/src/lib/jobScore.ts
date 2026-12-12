@@ -16,16 +16,32 @@ export interface JobHeadline {
   note: string;
 }
 
-/**
- * Job tab header from the criteria index (e.g. "Rủi ro thấp · 8/100") instead of the generic
- * "Chưa đủ dữ liệu". Never shows a weaker tone than the backend risk_level (D-06 stays
- * authoritative), and returns null when there is no index to show.
- */
+export const CLEAR_JOB = {
+  title: "Chưa thấy dấu hiệu lừa đảo",
+  observation: "Trong phần nội dung đã đọc, chưa thấy yêu cầu đóng phí, nạp tiền hoặc cung cấp OTP.",
+  limit: "Chưa xác minh bài đăng và người tuyển với nguồn chính thức.",
+  action: "Nếu muốn ứng tuyển, tự vào trang tuyển dụng từ website chính thức của công ty và tìm đúng vị trí.",
+} as const;
+
+/** A zero index describes the text we read; it does not verify the posting or sender. */
+export function clearJobObservation(r: AnalyzeResponse): boolean {
+  const d = r.job_details;
+  return !!d && d.risk_index === 0 && d.band === "LOW" &&
+    !!d.read_method && d.read_method !== "UNREADABLE" &&
+    r.modules_run.includes("job_scam") && r.signals.length === 0 &&
+    (r.risk_level === "UNKNOWN" || r.risk_level === "SAFE") &&
+    r.status !== "ERROR" && r.analysis_mode !== "MOCK";
+}
+
+/** The Job index describes Job criteria only; a stronger overall warning takes the headline. */
 export function jobHeadline(r: AnalyzeResponse): JobHeadline | null {
   const d = r.job_details;
   if (!d || d.risk_index === null || d.band === "INSUFFICIENT") return null;
-  let key = BAND_TONE[d.band];
-  if (ORDER[r.risk_level] > ORDER[key]) key = r.risk_level;
+  if (d.risk_index === 0) return null;
+  const key = BAND_TONE[d.band];
+  if (r.risk_level !== "UNKNOWN" && ORDER[r.risk_level] > ORDER[key]) {
+    return { tone: RISK[r.risk_level], label: RISK[r.risk_level].label, note: d.index_note_vi };
+  }
   const name = d.band === "LOW" ? "Rủi ro thấp" : d.band_vi;
   return { tone: RISK[key], label: `${name} · ${d.risk_index}/100`, note: d.index_note_vi };
 }

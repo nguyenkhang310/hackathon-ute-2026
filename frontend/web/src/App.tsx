@@ -125,7 +125,7 @@ function Shell() {
     contacts: <Contacts />,
     gateway: <Gateway />,
     agents: <Agents />,
-    logs: <Logs />,
+    logs: <Logs params={p('logs')} />,
     guide: <Guide />,
     settings: <Settings />,
   }
