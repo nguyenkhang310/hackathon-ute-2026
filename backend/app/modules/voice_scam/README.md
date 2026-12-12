@@ -22,6 +22,9 @@ Có thể đổi bằng cấu hình server `VOICE_ISHIKI_CHECKPOINT`, `VOICE_ISH
 và reload probe; sai hash thì từ chối. Không tải model hoặc thực thi mã tải về khi inference.
 Máy mới phải nhận đủ artifact đúng hash; chỉ pull source chưa đủ để chạy model.
 
+Đóng gói/chuyển máy, cài worker Windows và demo đầy đủ các kênh:
+[hướng dẫn demo chung](../../../../docs/DEMO_GUIDE.md).
+
 Worker dùng môi trường riêng `backend/app/modules/voice_scam/.venv` có Torch CPU, NumPy
 và `safetensors==0.8.0` (xem `requirements-local.txt`); không cài Torch vào backend venv.
 FFmpeg phải có trong PATH. Từ hai terminal PowerShell:
@@ -42,10 +45,10 @@ Mở `http://127.0.0.1:5173/#/voice`, kéo thả hoặc chọn WAV/MP3 (2–60 g
 10 MB), nghe lại rồi bấm **Kiểm tra giọng nói**. Màn hình có animation khi phân tích và
 nút Hủy; không hiển thị phần trăm tiến độ giả. Kết quả tách hai phần:
 
-- **Âm thanh:** dấu hiệu giọng tổng hợp theo Ishiki pilot, tên model và thời lượng đã xét.
-  Điểm thô/ngưỡng và giới hạn nằm trong **Chi tiết mô hình**, mặc định thu gọn.
-- **Nội dung lời nói:** transcript và cảnh báo nội dung nếu có. Ô **Phân tích thêm nội
-  dung lời nói** mặc định tắt; chỉ gửi audio sang Gemini khi người dùng tích và server
+- **Âm thanh:** dấu hiệu giả giọng theo Ishiki pilot, tên model và thời lượng đã xét.
+  Điểm thô/ngưỡng và giới hạn nằm trong **Chi tiết kết quả**, mặc định thu gọn.
+- **Nội dung lời nói:** transcript và cảnh báo nội dung nếu có. Ô **Gửi bản ghi tới
+  Gemini để phân tích nội dung** mặc định tắt; chỉ gửi audio khi người dùng tích và server
   cho phép. Chọn tệp khác hoặc xóa tệp sẽ bỏ consent của tệp trước.
 
 Trên máy Nghĩa đã tải 6 mẫu có nhãn vào `docs-nghia/voice-data/demo/`:
@@ -63,13 +66,13 @@ chưa đo lại chất lượng toàn cohort trên CPU. Pilot còn yếu với M
 
 Kết quả trả `SCORED_PILOT`, `authenticity=UNKNOWN`, `vietnamese_validated=false` và
 `pilot_detection`; không tự biến thành kết luận SAFE. Chi tiết contract xem [API.md](API.md).
-Sau khi merge thay đổi team: 163 test backend liên quan đạt, 1 skip symlink Windows
-(bằng chứng đợt backend trước). Đợt UI hiện tại: frontend **94 test / 5 file** và build
-TypeScript/Vite đạt; chưa chạy lại toàn backend vì không sửa backend runtime. Lệnh
-backend từ `backend/`:
+Đợt bàn giao portable ngày 13/12: **374 test backend Voice/shared HTTP đạt, 5 skip**
+(hai quyền symlink Windows, ba thiếu môi trường NumPy/training trong backend venv).
+Đây không phải bằng chứng các test skip đã đạt. Frontend checkpoint `825269d`:
+**96 test / 5 file** và build TypeScript/Vite đạt. Lệnh backend từ `backend/`:
 
 ```powershell
-.venv/Scripts/python.exe -B -m pytest app/modules/voice_scam/tests/test_ishiki_local.py app/modules/voice_scam/tests/test_assets.py app/modules/voice_scam/tests/test_worker.py app/modules/voice_scam/tests/test_boundary.py tests/test_http.py tests/test_http_job.py -q
+.venv/Scripts/python.exe -B -m pytest app/modules/voice_scam/tests tests/test_http.py tests/test_http_job.py -q
 ```
 
 Frontend từ `frontend/web/`: `npm test -- --run`, rồi `npm run build`.

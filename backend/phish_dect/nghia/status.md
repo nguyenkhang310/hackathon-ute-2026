@@ -547,3 +547,43 @@ người đó cung cấp/đồng ý; đợt này chưa tạo clone hoặc cài t
 - Skills đọc thủ công: `frontend-design`, `ui-ux-pro-max` (tra UX progressive disclosure),
   `repo-file-lifecycle`. Chỉ sửa file hiện có, không thêm dependency hoặc chạy lại training.
   Push đợt này vào remote **Long_fix**, không main; không stage audio/model/dữ liệu nkhang.
+
+### Bàn giao demo portable cho máy Trung Khang — 13/12/2026
+
+- Source mới: `backend/demo_bundle.py` (stdlib; build ZIP theo allowlist, manifest
+  SHA-256 từng file, kiểm hash deployment/audio, verify ZIP và file đã giải nén).
+  Không đọc `.env`, không gói profile/cache/DB, không copy venv hoặc node_modules.
+  `.env.example` phải để trống key/mật khẩu trước khi dùng làm mẫu đóng gói.
+- `docs/DEMO_GUIDE.md`: cài Windows, cấu hình riêng, đường dẫn artifact, kịch bản demo
+  các chức năng trong PRESENTATION_OUTLINE, extension Load unpacked, Telegram một
+  poller, PostgreSQL mới và prompt merge vào cấu trúc repo của Khang. README Voice
+  trỏ đến guide chung, cập nhật nhãn UI và số test đã chạy; không tạo guide trùng.
+- ZIP riêng ở `docs-nghia/demo-handoff/shipcode-demo-artifacts.zip`, khoảng 332 MB
+  (decimal), gồm 26 payload file + manifest. Hash cuối trong `.zip.sha256`, metadata
+  trong `bundle_manifest.json`. Backbone Compact + **head pilot đã học và threshold**,
+  model URL RF, 6 audio có provenance/CC-BY-NC-4.0, fixture tự tạo và benchmark.
+  Không có dataset huấn luyện 8k/50k, AASIST weights, secret hoặc DB người dùng.
+- Snapshot source Git riêng `shipcode-demo-source.zip` cho phép chạy trong thư mục
+  mới nếu merge chưa kịp; không chứa `.git`, dependency cài sẵn hay artifact private.
+  Dùng source từ commit đã bàn giao, không giải nén đè cấu trúc repo mới của Khang.
+- Kiểm chứng thực tế từ `backend/`:
+  `.venv/Scripts/python.exe -B -m pytest app/modules/voice_scam/tests tests/test_http.py tests/test_http_job.py -q`
+  → **374 passed, 5 skipped**, 75,24 giây. Hai skip thiếu quyền tạo symlink Windows;
+  ba skip thiếu NumPy/training trong backend venv. Không coi test skip là PASS.
+- Worker riêng xác minh Torch **2.11.0+cpu**, NumPy **2.5.5**, safetensors **0.8.0**.
+  Giải nén sang `docs-nghia/demo-handoff/portable-check/`, kiểm đủ hash, đặt lại ba
+  đường dẫn Ishiki tới bản giải nén và gửi 6 audio qua TestClient HTTP thật, không mock
+  acoustic/decoder: đều **200/REAL/Ishiki Compact/SCORED_PILOT**; 3 VC đều SPOOF_LIKE,
+  bonafide_01/03 BONAFIDE_LIKE, bonafide_02 false positive giữ nguyên. `local_only`, không
+  provider external; silence trả SILENT_OR_TOO_QUIET, bytes giả WAV bị từ chối.
+  Report riêng: `docs-nghia/demo-handoff/portable-smoke-results.json`.
+- ZIP kiểm đúng hash/size/inventory; negative checks từ chối traversal, duplicate entry,
+  digest sai và entry dư. `ruff check demo_bundle.py` đạt. Frontend `npm test -- --run`
+  **96/96**, `npm run build` đạt (cảnh báo bundle >500 kB); extension `node --test
+  frontend/extension/contract.test.mjs` **8/8**. AI Defense demo in-process chạy thật
+  với dữ liệu tổng hợp: BLOCK/REDACT/FLAG, approve/reject/replay/409 và log đúng luồng.
+- **NOT TESTED trong đợt này:** máy Khang thực tế, GPU/full50k checkpoint mới, live
+  Gemini OCR/ASR/Safe Browsing, Telegram poller, DB mới và Expo điện thoại vật lý.
+  Không dừng Modal/job hoặc dịch vụ demo đang hoạt động để đóng gói.
+- Skills đọc thủ công: `repo-file-lifecycle`, `hackathon-test-evidence`. Không spawn
+  agent mới. Chỉ commit source/docs, push remote **Long_fix**, giữ main nguyên vẹn.
