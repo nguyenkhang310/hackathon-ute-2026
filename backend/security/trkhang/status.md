@@ -7,7 +7,7 @@ Chỉ **Trung Khang/agent của người này** cập nhật file. Task/acceptan
 | TK-J01 | REVIEW | Nguồn + kiểm chứng Job Scam. Kiểm lại FPT/Vietcombank (đúng); sửa 4 lỗi `verification.py`; thêm BIDV + Thế Giới Di Động có bằng chứng; Shopee chưa kiểm chứng được (mục "TK-J01") |
 | TK-J02 | REVIEW | Fuzz `local.py` + `image.py`: tìm và sửa 6 lỗi lộ dữ liệu khi che, 3 lỗi ảnh (1 crash, 2 ảnh hợp lệ bị từ chối/xoay sai). Test mới `tests/test_privacy.py` (231 test) + 65 test ảnh. Chờ Long review (mục "TK-J02") |
 | TK-J03 | DOING | Bộ nghiệm thu `fixtures/acceptance_v1.json`: 30 text + 6 ảnh synthetic, nhãn chờ Long duyệt. Chạy rule-only: 25/30 text đạt, 0 báo nhầm, 5 bỏ sót gửi Long (mục "TK-J03") |
-| TK-J04 (Long bàn giao toàn bộ Job Scam cho TK 12/12) | REVIEW | Thẻ chấm điểm Job Scam: chỉ số rủi ro theo tiêu chí 0–100 (không phải xác suất), phân tích lương VND/giờ, căn cứ pháp luật. Trường mới `job_details` (additive, `risk_score` vẫn null). Chờ Long chốt contract/docs, NK vẽ thẻ (mục "TK-J04") |
+| TK-J04 (Long bàn giao toàn bộ Job Scam cho TK 12/12) | REVIEW | Thẻ chấm điểm Job Scam: chỉ số rủi ro theo tiêu chí 0–100 (không phải xác suất), phân tích lương VND/giờ, căn cứ pháp luật. Trường mới `job_details` (additive, `risk_score` vẫn null). Đợt 12/12 tối: Gemini đọc tin và duyệt tín hiệu từ khóa, tra MST qua VietQR, lương theo nghề từ VietJobs, keyword làm dự phòng; `docs/api.md` đã cập nhật. Chờ NK vẽ thẻ (mục "TK-J04") |
 | TK-01 | REVIEW | `files.py` + `privacy.py` (+ `RedactingFilter` cho log) xong; hardening bằng fuzz đã tìm và sửa 5 lỗi (mục Hardening). Chờ Long gọi trong L-02/L-04 |
 | TK-02 | **DỪNG** (2026-12-12) | Trung Khang quyết định bỏ Voice Scam khỏi sản phẩm (lý do và việc dọn ở mục "TK-02 đã dừng"). Đợt 1 đã xóa; đợt 2 chờ Nghĩa/Long gỡ tham chiếu |
 | TK-03 | PARTIAL | Có test cho SEC-01, 02, 06 (che log), 08, 10 (quét secret) ở mức helper. Test SEC-03/04 cũ gắn với Voice đã xóa; corpus `prompt_injection_cases.json` giữ lại cho module khác/LLM Gateway. SEC-05, 07, 09 và tích hợp API chờ L-02/L-04 |
@@ -131,7 +131,30 @@ Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay
   - `docs/api.md`: thêm `wage.commission_based`, hành vi injection, rules-only fallback, điều kiện `risk_index=null`.
   - Frontend (người dùng duyệt, file NK): `lib/jobScore.ts` + test; `types.ts`/`apiResponse.ts` nhận `job_details` (sai định dạng thì bỏ qua, không làm hỏng kết quả); `ResultCard.tsx` tiêu đề tab Tuyển dụng hiện "Rủi ro thấp · 8/100" / "Nghi ngờ cao · 70/100" thay cho "Chưa đủ dữ liệu", không bao giờ nhẹ hơn `risk_level`. `tsc` sạch, vitest 47/47.
   - Bộ nghiệm thu: 17/17 tin rủi ro, **0/10 báo nhầm**, 30/30 đạt biên. Toàn backend: 1515 passed, 6 failed (Voice Windows của NK).
-- **Chưa kiểm:** chế độ Gemini thật qua API (tiết kiệm quota; scorecard không phụ thuộc AI, tín hiệu model đã test bằng signal giả lập); hiển thị trên giao diện (chờ NK).
+- **Đợt "AI hiểu tin, API xác thực, luật chấm điểm" (12/12 tối, sau khi tin TopCV thật bị chấm nhầm 60/100):**
+  - Nguyên nhân 60/100: luật so khớp trên chữ đã bỏ dấu nên "lương dao **động** 7.500.000đ" thành "đóng 7.500.000" (đòi phí); "thăng tiến/ưu tiên" thành "tiền", "kiểm tra" thành "trả", "chuyên nghiệp" thành "chuyển".
+  - `textnorm.py` (mới): tin có dấu thì từ tiền/phí chỉ tính khi đúng chính tả có dấu (tiền, đóng, chuyển, trả…); "hợp đồng" luôn bị bỏ qua. Tin không dấu giữ hành vi cũ, để AI duyệt lại.
+  - `semantic.py` + `detector.py`: gửi Gemini cả các tín hiệu từ khóa, Gemini duyệt từng cái (`CONFIRMED`/`NOT_A_DEMAND`) và tự tìm hành vi mới kèm trích dẫn nguyên văn. Tín hiệu bị gỡ được ghi vào `limitations_vi`. Mẫu đòi tiền rõ ràng (`rules.strong_demand`: nạp tiền để nhận việc, phí giữ chỗ/hồ sơ, đặt cọc, ký quỹ, OTP, mật khẩu…) AI **không** gỡ được (chống prompt injection). `fit_content` cắt tin cho vừa giới hạn 10.000 ký tự của provider chung. `ai.py` không thử lại khi 429 (hết quota), chỉ thử lại 5xx.
+  - `scorecard.py`: khi AI đã đọc (REAL), keyword chỉ còn tự thêm tiêu chí tiền nếu khớp mẫu rõ ràng; bộ lọc câu nhiệm vụ của vị trí ("thu chi tiền mặt", "kiểm tra hồ sơ thanh toán"); thu hẹp mẫu bí mật/tuổi/nước ngoài/chỉ chat.
+  - `taxcode.py` (mới): tin ghi MST → tra `api.vietqr.io/v2/business/{mst}` (dữ liệu đăng ký thuế; timeout 4 s, không redirect, tối đa 20 kB, cache 6 giờ, chỉ gửi MST). Tiêu chí `TAX_NOT_FOUND` +25, `TAX_INACTIVE` +20, `TAX_NAME_MISMATCH` +20, `TAX_VERIFIED` −10; tiêu chí xấu → sàn 50. Dịch vụ lỗi = "chưa kiểm tra", **không bao giờ** = "không tồn tại". Tắt bằng `JOB_TAX_LOOKUP=off`.
+  - `wage.py` + `wage_market.json` (mới, chỉ số liệu tổng hợp): trung vị/p90 lương theo 14 nhóm nghề từ 4.700 tin VietJobs (MIT, 7/2025). Lương trong khoảng thường gặp của nghề → 0 điểm; giải thích ghi rõ trung vị/p90.
+  - Lỗi tự tìm khi kiểm chứng qua API thật: tin "Công ty TNHH Mẫu tuyển…" kèm MST thật của một tập đoàn được **trừ** 10 điểm "MST khớp" vì `extract_facts` chỉ tách tên dạng "Công ty: X". Sửa: `taxcode.posted_company` tách tên có loại hình (TNHH/CP) ngay trong câu; tin không có tên → không cộng/trừ, bước xác minh nêu tên đăng ký; bỏ từ mô tả chung (TM, DV, sản xuất…) khi so tên để "TM DV" không bị coi là lệch. Env tắt tra cứu ghi "đang tắt" thay vì "không phản hồi".
+  - Test: `test_ai_review.py` (38), `test_textnorm_market.py` (24). Mutation: AI/tax 4/4, textnorm/market 6/6, so tên MST 5/5 mutant bị bắt.
+  - Kết quả đo:
+    - VietJobs 4.700 tin thật, chế độ chỉ luật: báo nhầm 57 → **2 (0,04%)**. Hai tin còn lại là câu nhiệm vụ "thu tiền học phí, tiền đồng phục" và "làm hồ sơ thanh toán…" mà AI sẽ duyệt lại.
+    - Bộ nghiệm thu: 17/17, 0/10, 30/30.
+    - Toàn backend (`--ignore` benchmark Voice dùng `resource` Unix): **1602 passed, 6 failed** (Voice Windows của NK).
+    - Job + HTTP + integration: 815 passed. Frontend: tsc sạch, vitest 61/61.
+  - Gemini thật (key test):
+    - Tin TopCV CSKH → REAL, 0/100.
+    - Câu lương không dấu → AI gỡ tín hiệu nạp tiền, 0/100.
+    - Tin lừa nạp tiền: Google trả 503 hai lần → tự chuyển chế độ luật, 70/100.
+  - VietQR thật: một MST đang hoạt động trả `00`; một MST không tồn tại trả `51`.
+- **Chưa kiểm:**
+  - Gemini thật trên tin lừa (Google quá tải 503 lúc test).
+  - Grounding Google Search: free tier trả 429, không dùng.
+  - Giao diện hiển thị MST/lương theo nghề (dữ liệu đã có trong `job_details`, chờ NK).
+  - Nhãn bộ nghiệm thu chưa phải đánh giá độ chính xác.
 
 ## Cách chạy test (dùng `uv` và lock của Long)
 

@@ -132,7 +132,8 @@ class GeminiJobProvider:
             except ValidationError:
                 raise AnalysisFailure("INVALID_PROVIDER_OUTPUT") from None
             except errors.APIError as exc:
-                if attempt == 0 and exc.code in {429, 500, 502, 503, 504}:
+                # 429 = quota exhausted: retrying only burns the daily free quota.
+                if attempt == 0 and exc.code in {500, 502, 503, 504}:
                     continue
                 raise AnalysisFailure("PROVIDER_UNAVAILABLE") from None
             except AnalysisFailure:

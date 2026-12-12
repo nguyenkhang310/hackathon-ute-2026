@@ -10,8 +10,9 @@ from app.modules.job_scam.rules import (
     clauses,
     detect_rules,
     is_advisory,
+    strong_demand,
 )
-from app.modules.job_scam.semantic import JobSemanticAnalysis, build_content
+from app.modules.job_scam.semantic import JobSemanticAnalysis, RuleReview, fit_content
 from app.schemas.analysis import (
     AnalysisMode,
     Entities,
@@ -139,10 +140,15 @@ async def analyze(input_data: PreparedInput, context: AnalysisContext) -> Module
             timeout = min(context.provider_timeout_seconds, context.budget.seconds_remaining())
             if timeout <= 0 or context.budget.calls_used >= context.budget.max_calls:
                 raise AnalysisFailure("BUDGET_EXCEEDED")
+            # The AI reviews every keyword finding (they can misread salary/duty sentences).
+            review_keys = [(s.code, s.evidence) for s in signals if s.source == "rule"]
+            content, shortened = fit_content(masked_text, review_keys)
+            if shortened:
+                limitations.append("Tin quá dài; AI chỉ đọc được phần đầu của tin.")
             async with asyncio.timeout(timeout):
                 payload = await context.provider.analyze_structured(
                     task="analyze_job",
-                    content=build_content(masked_text),
+                    content=content,
                     response_schema=JobSemanticAnalysis,
                     context=context,
                 )
@@ -162,6 +168,29 @@ async def analyze(input_data: PreparedInput, context: AnalysisContext) -> Module
                     for clause in clauses(masked_text)
                 ):
                     raise AnalysisFailure("INVALID_PROVIDER_OUTPUT")
+            # Apply reviews: a keyword finding the AI reads as "not a demand on the candidate"
+            # is dropped and disclosed, unless it is an unambiguous demand (strong pattern).
+            sent = set(review_keys)
+            verdicts: dict[tuple[str, str], RuleReview] = {
+                (r.code, r.evidence): r for r in parsed.rule_reviews if (r.code, r.evidence) in sent
+            }
+            kept: list[Signal] = []
+            for signal in signals:
+                review = verdicts.get((signal.code, signal.evidence))
+                if (
+                    review is not None
+                    and review.verdict == "NOT_A_DEMAND"
+                    and not strong_demand(signal.evidence)
+                ):
+                    reason = _masked(review.reason_vi, context).strip()[:140]
+                    limitations.append(
+                        f"AI đã xem lại tín hiệu từ khóa “{RULES[signal.code].message_vi}” "
+                        f"ở câu “{signal.evidence[:100]}”: không phải yêu cầu ứng viên "
+                        f"({reason}); đã bỏ."
+                    )
+                    continue
+                kept.append(signal)
+            signals = kept
             for item in parsed.signals:
                 definition = RULES[item.code]
                 # Keep rule and model provenance; shared Risk Fusion deduplicates contributors.

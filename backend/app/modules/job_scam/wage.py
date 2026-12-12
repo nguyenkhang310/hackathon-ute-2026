@@ -16,10 +16,69 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from app.modules.job_scam.local import mask_text
+from app.modules.job_scam.textnorm import neutral_spans
 
 Unit = Literal["hour", "day", "week", "month", "task"]
 Band = Literal["BELOW_MINIMUM", "NORMAL", "HIGH", "VERY_HIGH", "ABNORMAL", "PER_TASK"]
 _MAX_TEXT = 10_000
+
+
+@cache
+def market() -> dict[str, Any]:
+    """Salary distribution per job category from real VietJobs postings (MIT, 7/2025)."""
+    path = Path(__file__).with_name("wage_market.json")
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return data
+
+
+# Category guessed from the title/first lines (folded, toneless). First match wins.
+_CATEGORY = [
+    (
+        "công_nghệ_thông_tin_kỹ_thuật_số",
+        r"lap trinh|developer|\bit\b|phan mem|tester|\bdata\b|devops",
+    ),
+    ("y_tế_dược_chăm_sóc_sức_khỏe_công_nghệ_sinh_học", r"dieu duong|duoc si|y ta|bac si|\by te\b"),
+    ("giáo_dục_đào_tạo_nghiên_cứu", r"giao vien|giang vien|gia su|tro giang"),
+    (
+        "tài_chính_kế_toán_ngân_hàng_bảo_hiểm",
+        r"ke toan|tai chinh|kiem toan|thu ngan|giao dich vien",
+    ),
+    (
+        "marketing_truyền_thông_quảng_cáo_nội_dung",
+        r"marketing|content|truyen thong|quang cao|\bseo\b",
+    ),
+    ("thiết_kế_nghệ_thuật_giải_trí_truyền_hình_báo_chí", r"thiet ke|designer|do hoa|edit video"),
+    ("xây_dựng_kiến_trúc_bất_động_sản", r"xay dung|kien truc|bat dong san|\bbds\b|can ho"),
+    (
+        "logistics_vận_tải_chuỗi_cung_ứng",
+        r"logistics|van tai|giao hang|shipper|tai xe|xuat nhap khau",
+    ),
+    (
+        "du_lịch_nhà_hàng_khách_sạn_dịch_vụ",
+        r"nha hang|khach san|phuc vu|pha che|\bbep\b|du lich|\bspa\b",
+    ),
+    (
+        "sản_xuất_lao_động_phổ_thông_cơ_khí",
+        r"cong nhan|san xuat|lao dong pho thong|co khi|dong goi|\bkho\b",
+    ),
+    ("kỹ_thuật_điện_điện_tử_viễn_thông", r"ky thuat dien|dien tu|vien thong|dien lanh"),
+    ("nhân_sự_hành_chính_pháp_chế_tư_vấn", r"nhan su|hanh chinh|phap che|le tan"),
+    (
+        "kinh_doanh_bán_hàng_chăm_sóc_khách_hàng",
+        r"kinh doanh|ban hang|\bsales?\b|telesale|cham soc khach hang|\bcskh\b|tu van",
+    ),
+]
+_MONTHLY = {"month": 1.0, "day": 26.0, "week": 4.33, "hour": 208.0}
+
+
+def market_category(folded: str) -> str | None:
+    head = folded[:400]
+    found = [
+        (m.start(), key)
+        for key, pattern in _CATEGORY
+        if (m := re.search(pattern, head)) and key in market()["categories"]
+    ]
+    return min(found)[1] if found else None
 
 
 @cache
@@ -42,6 +101,9 @@ def fold(text: str) -> str:
         base = unicodedata.normalize("NFD", unicodedata.normalize("NFKC", char))[:1] or " "
         base = base.lower()[:1] or " "
         out.append("d" if base == "đ" else base)
+    # Tone-aware guard shared with rules.py: "thăng tiến", "kiểm tra" are not money words.
+    for start, end in neutral_spans(text):
+        out[start:end] = "q" * (end - start)
     return "".join(out)
 
 
@@ -142,6 +204,9 @@ class WageAnalysis(BaseModel):
     easy_work: bool
     skilled: bool
     commission_based: bool = False
+    market_label_vi: str | None = None
+    market_median_million: float | None = None
+    market_p90_million: float | None = None
     points: int
     explanation_vi: str
 
@@ -248,7 +313,7 @@ def _candidates(folded: str) -> list[Candidate]:
 
 def analyze_wage(text: str, today: date | None = None) -> WageAnalysis | None:
     """Return the most anomalous pay mention, or None when no pay amount is stated."""
-    text = text[:_MAX_TEXT]
+    text = unicodedata.normalize("NFC", text)[:_MAX_TEXT]
     folded = fold(text)
     candidates = _candidates(folded)
     if not candidates:
@@ -307,7 +372,40 @@ def analyze_wage(text: str, today: date | None = None) -> WageAnalysis | None:
                 )[:480],
             }
         )
+    if best is not None and best.unit in _MONTHLY:
+        best = _with_market(best, folded, easy)
     return best
+
+
+def _with_market(item: WageAnalysis, folded: str, easy: bool) -> WageAnalysis:
+    """Compare with real postings of the same job category (VietJobs)."""
+    key = market_category(folded)
+    if key is None:
+        return item
+    stats = market()["categories"][key]
+    monthly_low = item.min_vnd * _MONTHLY[item.unit] / 1_000_000
+    within = monthly_low <= stats["p90_million"]
+    note = (
+        f" So với tin thật nhóm “{stats['label_vi']}” (VietJobs 7/2025, {stats['n']} tin): "
+        f"trung vị {_ratio(stats['median_million'])} triệu/tháng, 90% tin ≤ "
+        f"{_ratio(stats['p90_million'])} triệu; mức thấp nhất của tin này ≈ "
+        f"{_ratio(round(monthly_low, 1))} triệu/tháng"
+        + (" (trong khoảng thường gặp)." if within else " (cao hơn 90% tin cùng nghề).")
+    )
+    points = item.points
+    if within and not item.commission_based:
+        points = 0  # Normal for this occupation, whatever the national average says.
+    elif not within and easy and item.points:
+        points = item.points
+    return item.model_copy(
+        update={
+            "market_label_vi": stats["label_vi"],
+            "market_median_million": stats["median_million"],
+            "market_p90_million": stats["p90_million"],
+            "points": points,
+            "explanation_vi": (item.explanation_vi + note)[:600],
+        }
+    )
 
 
 _ORDER = {"PER_TASK": 0, "BELOW_MINIMUM": 1, "NORMAL": 0, "HIGH": 2, "VERY_HIGH": 3, "ABNORMAL": 4}

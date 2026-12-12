@@ -7,6 +7,7 @@ Every criterion carries the quote that triggered it and the legal/official basis
 """
 
 import re
+import unicodedata
 from datetime import date
 from functools import lru_cache
 from typing import Literal, cast
@@ -15,7 +16,14 @@ from pydantic import BaseModel, Field
 
 from app.modules.job_scam.domain import JobReport
 from app.modules.job_scam.local import EMAILS, URLS, mask_text
-from app.modules.job_scam.rules import RULES
+from app.modules.job_scam.rules import RULES, normalize, strong_demand
+from app.modules.job_scam.taxcode import (
+    TaxLookup,
+    distinctive,
+    enabled,
+    names_match,
+    posted_company,
+)
 from app.modules.job_scam.wage import WageAnalysis, analyze_wage, catalog, fold
 from app.schemas.analysis import Signal
 
@@ -37,6 +45,10 @@ SIGNAL_CRITERIA = {
     "JOB_APPLICATION_DOMAIN_MISMATCH": "IMPERSONATION",
     "JOB_CONTACT_DOMAIN_MISMATCH": "IMPERSONATION",
     "JOB_OFFICIAL_SALARY_MISMATCH": "IMPERSONATION",
+    "JOB_DOCUMENT_HOLD": "DOCUMENT_HOLD",
+    "JOB_SECRECY_PRESSURE": "SECRECY",
+    "JOB_MINOR_TARGETING": "MINOR",
+    "JOB_ABROAD_LURE": "ABROAD",
 }
 # Criteria the scorecard may also detect itself; it reuses Long's code (same meaning) only when
 # Long's detector did not already emit it, so the response never double counts one behaviour.
@@ -50,7 +62,6 @@ EXTRA_SIGNALS = {
     "SECRECY": ("JOB_SECRECY_PRESSURE", "medium"),
     "MINOR": ("JOB_MINOR_TARGETING", "medium"),
     "ABROAD": ("JOB_ABROAD_LURE", "medium"),
-    "WAGE": ("JOB_WAGE_ANOMALY", "medium"),
 }
 
 # --- Deterministic patterns on fold()ed text (lower-case, no tone marks, same length). ---
@@ -123,12 +134,29 @@ _SECRECY = re.compile(
     r"\b(?:xoa|xoa het|go)\s(?:[a-z]{1,8}\s){0,2}?(?:tin nhan|doan chat|lich su|cuoc tro chuyen)\b"
     r"|\bkhong (?:duoc )?(?:noi|ke|chia se|tiet lo)\s(?:[a-z]{1,8}\s){0,2}?"
     r"(?:voi|cho)\s(?:ai|nguoi than|gia dinh|bat ky ai|ban be)\b"
-    r"|\b(?:giu bi mat|bi mat tuyet doi)\b"
+    r"|\b(?:giu bi mat|bi mat tuyet doi)\s(?:voi|cho|truoc)\s(?:gia dinh|nguoi than|ban be|ai)\b"
 )
 _AGE = re.compile(
     r"\b(?:do tuoi|tuoi)\s?:?\s?(?:tu\s)?(?P<a>\d{1,2})\b"
     r"|\b(?:tu|tren|du)\s(?P<b>\d{1,2})\s?(?:(?:-|–|den|toi)\s?\d{1,2}\s?)?tuoi\b"
 )
+
+
+# "dạy trẻ 3-15 tuổi", "con nhỏ dưới 6 tháng tuổi", "không giới hạn độ tuổi": not the candidate.
+_AGE_OTHER = re.compile(
+    r"\b(?:tre|tre em|be|con|con nho|hoc vien|hoc sinh tu|khach hang|benh nhan|nguoi cao tuoi|"
+    r"cho|day|giang day|khong gioi han|thang|thi truong|doi tuong|phan khuc|san pham|"
+    r"o do tuoi|lua tuoi)\b[^\n.]{0,30}$"
+)
+
+
+def _candidate_ages(folded: str) -> list[re.Match[str]]:
+    return [
+        m
+        for m in _AGE.finditer(folded)
+        if not _AGE_OTHER.search(folded[max(0, m.start() - 40) : m.start()])
+        and not folded.startswith("thang", m.end() + 1)
+    ]
 
 
 def _age(match: re.Match[str]) -> int:
@@ -143,6 +171,13 @@ _ABROAD = re.compile(
     r"\b(?:campuchia|cambodia|myanmar|dubai|philippines|nuoc ngoai|xuat canh|xkld|"
     r"xuat khau lao dong|dai loan|nhat ban|han quoc|ba lan|chau au|singapore|malaysia|"
     r"thai lan|(?:sang|o|tai) (?:lao|cam|thai)|bien gioi|tieu ngach)\b"
+)
+_ABROAD_NOT_WORK = re.compile(
+    r"\b(?:du lich|nghi mat|team building|cong ty|von|doi tac|khach hang|nguoi|tap doan|"
+    r"thuong hieu|nha dau tu|chuyen gia)\s(?:\w+\s){0,2}?(?:nuoc ngoai|han quoc|nhat ban|"
+    r"dai loan|singapore|malaysia|thai lan|chau au)"
+    r"|(?:nuoc ngoai|han quoc|nhat ban|dai loan|singapore)\s(?:\w+\s){0,1}?"
+    r"(?:dau tu|tai tro|100%|fdi)"
 )
 _ABROAD_HIGH_RISK = re.compile(
     r"\b(?:campuchia|cambodia|myanmar|dubai|philippines|(?:sang|o|tai) (?:lao|cam)|"
@@ -174,14 +209,52 @@ _ADDRESS = re.compile(
     r"\b(?:dia chi|d/c|tru so|van phong|toa nha|tang \d{1,2}|so \d{1,4}\s|duong\s|phuong\s|"
     r"quan\s|huyen\s|tp\.?\s|thanh pho|tinh\s|kcn|khu cong nghiep)"
 )
+_CHAT_APP = r"(?:telegram|tele|zalo|whatsapp|messenger|viber|kakao|wechat|signal)"
+# A chat app used as the recruiter's contact channel ("liên hệ Zalo", "ib", "Zalo: 09…",
+# "Telegram @hr"), not a job duty ("Hình thức: nhắn tin ở Facebook, Zalo" for a CSKH role).
 _CHAT = re.compile(
-    r"\b(?:telegram|tele|zalo|whatsapp|messenger|inbox|ib|viber|kakao|wechat|signal)\b"
+    r"\b(?:lien he|lh|lien lac|ket ban|add|nhan tin|ib|inbox|ung tuyen|dang ky|gui cv|nop cv|"
+    r"contact|qua)\s(?:[a-z0-9@._]{1,15}\s){0,3}?" + _CHAT_APP + r"\b"
+    r"|\b" + _CHAT_APP + r"\s?:?\s?(?:@|\d|\+)"
+    r"|\b(?:ib|inbox)\b(?:\s(?:ngay|minh|em|chi|anh|admin|page))?"
+)
+_CHAT_DUTY = re.compile(
+    r"\b(?:hinh thuc|mo ta cong viec|cham soc|tu van|ho tro khach|tra loi tin nhan|"
+    r"truc page|truc fanpage|khach hang)\b"
 )
 _SCARCITY = re.compile(
     r"\b(?:chi con\s\d{1,3}\s(?:suat|slot|cho|vi tri|nguoi)|so luong co han|"
     r"het han trong|chi nhan\s\d{1,3}\s(?:nguoi|ban)\shom nay)\b"
 )
 _IN_PERSON = re.compile(r"\bphong van (?:truc tiep|tai (?:van phong|cong ty|tru so|chi nhanh))\b")
+
+
+# A sentence describing the job's own duties ("kiểm tra hồ sơ thanh toán", "thu chi tiền mặt",
+# "tỷ lệ đơn nạp rút") is not a demand that the CANDIDATE pays. Never applied when a strong
+# demand pattern is present, unless the money is clearly collected FROM customers.
+_DUTY = re.compile(
+    r"\b(?:kiem tra|lap|theo doi|xu ly|bao cao|lam ho so|thu chi|quyet toan|doi chieu|hach toan|"
+    r"ke toan|quan ly|tu van dich vu|cham soc|chiu trach nhiem|thuc hien cong tac|giao dich|"
+    r"ho tro thanh toan|chi phi cong tac|tiep nhan|danh gia|ty le|chi so|ban giao|thu tien|"
+    r"thu hoc phi|thu phi|doc thuc|cong no|hoa don|chung tu)\b"
+)
+_CANDIDATE = re.compile(
+    r"\b(?:ung vien|ban|em|anh chi|nguoi lao dong|ctv|cong tac vien|truoc khi|de duoc|moi duoc|"
+    r"de nhan|vui long|ban can|ban phai|nhan vien moi|thi sinh)\b"
+)
+_STRONG_DEMAND = re.compile(
+    r"\b(?:de (?:duoc )?(?:nhan|lam|giu cho|kich hoat|mo khoa|rut)|giu cho|giu suat|kich hoat|"
+    r"phi (?:ho so|dang ky|dao tao|giu cho)|dat coc|ky quy|truoc khi (?:di lam|nhan viec|lam))\b"
+)
+_COLLECTS = re.compile(r"\b(?:thu tien|thu hoc phi|thu phi|thu ho)\b")
+_DUTY_CODES = frozenset({"FEE", "TOPUP", "PAYMENT_URGENCY", "CREDENTIAL"})
+
+
+def is_job_duty(evidence: str) -> bool:
+    view = normalize(evidence)
+    if not _DUTY.search(view) or _CANDIDATE.search(view):
+        return False
+    return not strong_demand(evidence) or bool(_COLLECTS.search(view))
 
 
 class Basis(BaseModel):
@@ -220,6 +293,8 @@ class Scorecard(BaseModel):
 class Assessment(BaseModel):
     scorecard: Scorecard
     extra_signals: list[Signal]
+    # Rule signals judged to describe the job's duties; the response drops and discloses them.
+    dismissed_signals: list[Signal] = Field(default_factory=list)
     reasons_vi: list[str]
     recommendations_vi: list[str]
 
@@ -304,8 +379,11 @@ def _content_words(text: str) -> int:
     return len(URLS.sub(" ", text).split())
 
 
-def assess_scorecard(text: str, report: JobReport, today: date | None = None) -> Assessment:
-    text = text[:_MAX_TEXT]
+def assess_scorecard(
+    text: str, report: JobReport, today: date | None = None, tax: TaxLookup | None = None
+) -> Assessment:
+    """`tax` is the VietQR lookup of the posted tax code (None = absent or not checked)."""
+    text = unicodedata.normalize("NFC", text)[:_MAX_TEXT]
     folded = scan_text(text)
     cfg = catalog()
     defs = cfg["criteria"]
@@ -322,10 +400,14 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
         hits[code] = (value, evidence, {source})
 
     # 1) Long's detector output (rule / model / reputation): each already has a masked quote.
-    signal_codes = {s.code for s in report.module_result.signals}
+    signal_codes = {s.code for s in report.module_result.signals}  # incl. dismissed: no re-flag
     others = [s for s in report.module_result.signals if s.code not in SIGNAL_CRITERIA]
+    dismissed: list[Signal] = []
     for signal in report.module_result.signals:
         code = SIGNAL_CRITERIA.get(signal.code)
+        if code in _DUTY_CODES and signal.source == "rule" and is_job_duty(signal.evidence):
+            dismissed.append(signal)  # keyword match inside a job-duty sentence
+            continue
         if code:
             hit(code, signal.evidence, signal.source)
     for signal in others:
@@ -333,11 +415,75 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
     if report.company_check.status == "MISMATCH":
         hit("IMPERSONATION", None, "reputation")
 
+    # The AI reader succeeded only when the detector reports REAL mode.
+    ai_read = report.module_result.analysis_mode == "REAL"
+
+    # 1b) Tax-code verification (VietQR, data aggregated from the tax authority).
+    tax_extra: list[Signal] = []
+    posted_tax = report.facts.tax_code
+    posted_name = report.facts.company_name or posted_company(text)
+    if not distinctive(posted_name):
+        posted_name = None  # e.g. only "TNHH Thương mại Dịch vụ": nothing to compare
+    if tax is not None:
+        registered = (
+            f"MST {tax.tax_code}: {tax.name or '—'} ({tax.status or 'không rõ trạng thái'})"
+        )
+        if not tax.found:
+            hit("TAX_NOT_FOUND", f"MST {tax.tax_code}: không tồn tại theo tra cứu", "reputation")
+            tax_extra.append(
+                _signal(
+                    "JOB_TAX_INVALID",
+                    "medium",
+                    defs["TAX_NOT_FOUND"]["label_vi"],
+                    f"MST {tax.tax_code}",
+                    "reputation",
+                )
+            )
+        elif not tax.active:
+            hit("TAX_INACTIVE", registered, "reputation")
+            tax_extra.append(
+                _signal(
+                    "JOB_TAX_INACTIVE",
+                    "medium",
+                    defs["TAX_INACTIVE"]["label_vi"],
+                    registered,
+                    "reputation",
+                )
+            )
+        elif posted_name and tax.name and not names_match(posted_name, tax.name):
+            hit("TAX_NAME_MISMATCH", registered, "reputation")
+            tax_extra.append(
+                _signal(
+                    "JOB_TAX_MISMATCH",
+                    "medium",
+                    defs["TAX_NAME_MISMATCH"]["label_vi"],
+                    registered,
+                    "reputation",
+                )
+            )
+        elif posted_name and tax.name:
+            hit("TAX_VERIFIED", registered, "reputation")
+        # No company name to compare: a real tax code alone proves nothing (it may be
+        # borrowed from a big company), so no points either way; verify steps show the name.
+    if tax is not None:
+        tax_note = f"Mã số thuế đã tra cứu lúc {tax.checked_at} (VietQR, dữ liệu Cục Thuế)."
+    elif posted_tax and not enabled():
+        tax_note = f"Chưa tra mã số thuế {posted_tax} (tính năng tra cứu đang tắt)."
+    elif posted_tax:
+        tax_note = f"Chưa tra được mã số thuế {posted_tax} (dịch vụ tra cứu không phản hồi)."
+    else:
+        tax_note = "Tin không ghi mã số thuế nên chưa tra cứu được doanh nghiệp."
+
     # 2) The scorecard's own deterministic checks.
     extra: list[Signal] = []
 
     def own(code: str, span: tuple[int, int] | None) -> bool:
         if span is None:
+            return False
+        quote = _quote(text, *span)
+        if code in _DUTY_CODES and ai_read and not strong_demand(quote):
+            return False  # The AI read the post: keywords only add unambiguous demands.
+        if code in _DUTY_CODES and is_job_duty(quote):
             return False
         hit(code, _quote(text, *span), "scorecard")
         return True
@@ -358,9 +504,10 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
     own("PROMPT_INJECTION", _find_in_clauses(folded, _INJECTION))
     own("SCARCITY", _find_in_clauses(folded, _SCARCITY))
 
-    minor_signal = False
-    ages = [_age(m) for m in _AGE.finditer(folded)]
-    young = next((m for m in _AGE.finditer(folded) if _age(m) < 15), None)
+    minor_signal = "JOB_MINOR_TARGETING" in signal_codes
+    candidate_ages = _candidate_ages(folded)
+    ages = [_age(m) for m in candidate_ages]
+    young = next((m for m in candidate_ages if _age(m) < 15), None)
     papers = _NO_PAPERS.search(folded)
     if young or papers:
         span = young or papers
@@ -368,10 +515,17 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
         hit("MINOR", _quote(text, span.start(), span.end()), "scorecard")
         minor_signal = True
     elif (m := _MINOR_WORDS.search(folded)) or any(15 <= a < 18 for a in ages):
-        found = m or next(x for x in _AGE.finditer(folded) if 15 <= _age(x) < 18)
+        found = m or next(x for x in candidate_ages if 15 <= _age(x) < 18)
         hit("MINOR", _quote(text, found.start(), found.end()), "scorecard", 5)
 
-    abroad = _ABROAD.search(folded)
+    abroad = next(
+        (
+            m
+            for m in _ABROAD.finditer(folded)
+            if not _ABROAD_NOT_WORK.search(folded[max(0, m.start() - 25) : m.end() + 15])
+        ),
+        None,
+    )
     weak = {m.group() for m in _ABROAD_WEAK.finditer(folded)}
     if abroad and (
         _ABROAD_STRONG.search(folded) or (len(weak) >= 2 and _ABROAD_HIGH_RISK.search(folded))
@@ -393,9 +547,9 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
     if personal:
         hit("FREE_MAIL", "***@" + personal[0], "scorecard")
     business_mail = any(d not in FREE_MAIL for d in facts.email_domains)
-    chat = _CHAT.search(folded)
-    if chat and not business_mail and not facts.company_website:
-        hit("CHAT_ONLY", _quote(text, chat.start(), chat.end()), "scorecard")
+    chat = _find_in_clauses(folded, _CHAT, negated=_CHAT_DUTY)
+    if chat and not business_mail and not facts.company_website and not has_address:
+        hit("CHAT_ONLY", _quote(text, *chat), "scorecard")
 
     words = _content_words(text)
     if 0 < words < 12:
@@ -414,13 +568,12 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
     for code, (signal_code, severity) in EXTRA_SIGNALS.items():
         if code not in hits or "scorecard" not in hits[code][2]:
             continue
+        if signal_code in signal_codes:
+            continue  # Already raised by the detector/AI with its own quote.
         if code == "MINOR" and not minor_signal:
             continue
-        if code == "WAGE" and (
-            wage is None or wage.band not in {"VERY_HIGH", "ABNORMAL"} or not wage.easy_work
-        ):
-            continue
         extra.append(_signal(signal_code, severity, defs[code]["label_vi"], hits[code][1]))
+    extra.extend(tax_extra)
     for code, signal_code in SUPPLEMENT_CODES.items():
         if code in hits and hits[code][2] == {"scorecard"}:
             rule = RULES[signal_code]
@@ -428,7 +581,7 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
 
     # 4) Index: published weights, then documented floors/caps.
     raw = sum(points for points, _, _ in hits.values())
-    has_signal = bool(report.module_result.signals or extra)
+    has_signal = bool([s for s in report.module_result.signals if s not in dismissed] or extra)
     index = max(0, min(100, raw))
     floors: list[str] = []
     if not has_signal and index > 49:
@@ -444,6 +597,9 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
     if group_a and index < 60:
         index = 60
         floors.append("Có hành vi nhóm A (tiền/giấy tờ/tài khoản) nên chỉ số tối thiểu 60.")
+    if hits.keys() & {"TAX_NOT_FOUND", "TAX_INACTIVE", "TAX_NAME_MISMATCH"} and index < 50:
+        index = 50
+        floors.append("Mã số thuế không khớp/không hoạt động nên chỉ số tối thiểu 50.")
     if "IMPERSONATION" in hits and index < 50:
         index = 50
         floors.append("Có dấu hiệu mạo danh kênh tuyển dụng nên chỉ số tối thiểu 50.")
@@ -502,22 +658,29 @@ def assess_scorecard(text: str, report: JobReport, today: date | None = None) ->
         criteria=criteria,
         wage=wage,
         floors_vi=floors,
-        verify_steps_vi=_verify_steps(hits, report),
+        verify_steps_vi=_verify_steps(hits, report, tax, named=posted_name is not None),
         not_checked_vi=[
             "Danh tính thật của người đăng tin.",
             "Nội dung bên trong đường link (hệ thống không tự mở link lạ để bảo vệ bạn).",
-            "Đăng ký kinh doanh/mã số thuế (chưa tra cơ sở dữ liệu nhà nước).",
+            tax_note,
         ],
     )
     return Assessment(
         scorecard=scorecard,
         extra_signals=extra,
+        dismissed_signals=dismissed,
         reasons_vi=_reasons(scorecard),
         recommendations_vi=_recommendations(criteria),
     )
 
 
-def _signal(code: str, severity: str, message: str, evidence: str | None) -> Signal:
+def _signal(
+    code: str,
+    severity: str,
+    message: str,
+    evidence: str | None,
+    source: str = "rule",
+) -> Signal:
     return Signal.model_validate(
         {
             "module": "job_scam",
@@ -526,7 +689,7 @@ def _signal(code: str, severity: str, message: str, evidence: str | None) -> Sig
             "hard": False,
             "message_vi": message[:240],
             "evidence": (evidence or message)[:320],
-            "source": "rule",
+            "source": source,
             "confidence": "medium",
         }
     )
@@ -593,7 +756,10 @@ def _recommendations(criteria: list[Criterion]) -> list[str]:
 
 
 def _verify_steps(
-    hits: dict[str, tuple[int, str | None, set[str]]], report: JobReport
+    hits: dict[str, tuple[int, str | None, set[str]]],
+    report: JobReport,
+    tax: TaxLookup | None = None,
+    named: bool = True,
 ) -> list[str]:
     steps = [
         "Tra tên công ty/mã số thuế trên Cổng thông tin quốc gia về đăng ký doanh nghiệp "
@@ -602,6 +768,16 @@ def _verify_steps(
     ]
     if report.facts.company_name:
         steps.append("Mở trang tuyển dụng chính thức của công ty và tìm đúng vị trí này.")
+    if tax is not None and tax.found:
+        steps.insert(
+            0,
+            f"Mã số thuế {tax.tax_code} đăng ký cho “{tax.name}”, địa chỉ {tax.address or '—'}: "
+            + (
+                "đối chiếu với nơi phỏng vấn."
+                if named
+                else "tin không ghi rõ tên công ty, hãy hỏi tên đầy đủ và so với tên này."
+            ),
+        )
     if "ABROAD" in hits:
         steps.append(
             "Tra doanh nghiệp được cấp phép đưa người lao động đi làm việc ở nước ngoài trên "

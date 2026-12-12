@@ -7,6 +7,7 @@ Standalone adapter callers can still use analyze_request without those stages.
 import asyncio
 from typing import Any, Literal, cast
 
+from app.modules.job_scam import taxcode
 from app.modules.job_scam.domain import JobReport, JobSubmission
 from app.modules.job_scam.local import URLS
 from app.modules.job_scam.scorecard import assess_scorecard
@@ -197,7 +198,12 @@ def _no_signal_reasons(report: JobReport, text: str) -> tuple[list[str], list[st
 
 
 def job_response(
-    report: JobReport, context: AnalysisContext, text: str = "", *, phishing_checked: bool = False
+    report: JobReport,
+    context: AnalysisContext,
+    text: str = "",
+    *,
+    phishing_checked: bool = False,
+    tax: taxcode.TaxLookup | None = None,
 ) -> AnalysisResponse:
     """Map Long's standalone JobReport onto the shared HTTP contract (Job Scam only, no fusion).
 
@@ -207,14 +213,18 @@ def job_response(
     result = report.module_result
     # TK scorecard: fixed published criteria over Long's signals + deterministic checks.
     try:
-        assessment = assess_scorecard(text, report) if text.strip() else None
+        assessment = assess_scorecard(text, report, tax=tax) if text.strip() else None
     except Exception:
         assessment = None  # The detector's own result still answers without the scorecard.
     card = assessment.scorecard if assessment else None
-    signals = [*result.signals, *(assessment.extra_signals if assessment else [])][:200]
+    dismissed = assessment.dismissed_signals if assessment else []
+    kept = [s for s in result.signals if s not in dismissed]
+    signals = [*kept, *(assessment.extra_signals if assessment else [])][:200]
     missing_route = bool(result.entities.urls) and not phishing_checked
     complete = result.coverage_complete and not missing_route
     risk = report.risk_level
+    if dismissed and risk == "SUSPICIOUS" and not signals:
+        risk = "UNKNOWN"  # Only dismissed keyword matches had raised it.
     if signals and risk in {"SAFE", "UNKNOWN"}:
         risk = "SUSPICIOUS"  # D-06: any signal is at least SUSPICIOUS; extras are never hard.
     if risk == "SAFE" and not (complete and result.analysis_mode == "REAL" and not signals):
@@ -229,7 +239,13 @@ def job_response(
     )
     if card and card.risk_index is not None:
         limits.append(card.index_note_vi)
-    reasons = list(report.reasons_vi)
+    for signal in dismissed:
+        limits.append(
+            f"Đã bỏ qua tín hiệu từ khóa “{signal.message_vi}” vì câu “{signal.evidence[:120]}” "
+            "mô tả nhiệm vụ công việc, không phải yêu cầu ứng viên trả tiền."
+        )
+    dropped = {signal.message_vi for signal in dismissed}
+    reasons = [r for r in report.reasons_vi if r not in dropped]
     recommendations = list(report.recommendations_vi)
     company = report.facts.company_name
     scored = assessment is not None and card is not None and card.band != "INSUFFICIENT"
@@ -321,6 +337,18 @@ def job_unavailable(context: AnalysisContext, *, empty: bool) -> dict[str, Any]:
     }
 
 
+async def _tax_lookup(report: JobReport) -> taxcode.TaxLookup | None:
+    """Verify the posted tax code (VietQR); None when absent, disabled or unavailable."""
+    code = report.facts.tax_code
+    if not code:
+        return None
+    try:
+        async with asyncio.timeout(5):
+            return await taxcode.lookup(code)
+    except Exception:
+        return None
+
+
 async def job_result(
     prepared: PreparedInput, context: AnalysisContext, *, phishing_checked: bool = False
 ) -> dict[str, Any]:
@@ -340,13 +368,17 @@ async def job_result(
             report = await JobScamModule().assess(
                 JobSubmission(text=text), context=context, prepared=job_input
             )
-        return job_response(report, context, text, phishing_checked=phishing_checked).model_dump()
+        tax = await _tax_lookup(report)
+        return job_response(
+            report, context, text, phishing_checked=phishing_checked, tax=tax
+        ).model_dump()
     except Exception:
         pass  # Fall through to the rules-only run; never surface internals.
     try:
         async with asyncio.timeout(10):
             report = await JobScamModule().assess(JobSubmission(text=text))  # no AI provider
-        response = job_response(report, context, text, phishing_checked=phishing_checked)
+        tax = await _tax_lookup(report)
+        response = job_response(report, context, text, phishing_checked=phishing_checked, tax=tax)
         response.limitations_vi = list(
             dict.fromkeys([JOB_AI_FALLBACK_NOTE, *response.limitations_vi])
         )[:20]

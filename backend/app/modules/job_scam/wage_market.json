@@ -1,0 +1,92 @@
+{
+  "source": "VietJobs (Pham-Dinh et al., LREC 2026), MIT license, https://github.com/VinNLP/VietJobs",
+  "collected": "July 2025, all 34 provinces",
+  "sample": "4,700 postings spread evenly over 48,092 (datasets-server rows API)",
+  "unit": "triệu VND/tháng, giữa khoảng lương (min+max)/2",
+  "categories": {
+    "kinh_doanh_bán_hàng_chăm_sóc_khách_hàng": {
+      "label_vi": "Kinh doanh, bán hàng, chăm sóc khách hàng",
+      "n": 668,
+      "median_million": 15.0,
+      "p90_million": 27.5
+    },
+    "marketing_truyền_thông_quảng_cáo_nội_dung": {
+      "label_vi": "Marketing, truyền thông, nội dung",
+      "n": 424,
+      "median_million": 12.5,
+      "p90_million": 22.5
+    },
+    "tài_chính_kế_toán_ngân_hàng_bảo_hiểm": {
+      "label_vi": "Tài chính, kế toán, ngân hàng, bảo hiểm",
+      "n": 430,
+      "median_million": 13.0,
+      "p90_million": 25.0
+    },
+    "nhân_sự_hành_chính_pháp_chế_tư_vấn": {
+      "label_vi": "Nhân sự, hành chính, pháp chế",
+      "n": 270,
+      "median_million": 13.0,
+      "p90_million": 25.9
+    },
+    "sản_xuất_lao_động_phổ_thông_cơ_khí": {
+      "label_vi": "Sản xuất, lao động phổ thông, cơ khí",
+      "n": 296,
+      "median_million": 12.5,
+      "p90_million": 21.6
+    },
+    "du_lịch_nhà_hàng_khách_sạn_dịch_vụ": {
+      "label_vi": "Du lịch, nhà hàng, khách sạn, dịch vụ",
+      "n": 236,
+      "median_million": 11.8,
+      "p90_million": 22.5
+    },
+    "thiết_kế_nghệ_thuật_giải_trí_truyền_hình_báo_chí": {
+      "label_vi": "Thiết kế, nghệ thuật, truyền thông",
+      "n": 225,
+      "median_million": 15.0,
+      "p90_million": 23.4
+    },
+    "xây_dựng_kiến_trúc_bất_động_sản": {
+      "label_vi": "Xây dựng, kiến trúc, bất động sản",
+      "n": 184,
+      "median_million": 16.0,
+      "p90_million": 28.8
+    },
+    "giáo_dục_đào_tạo_nghiên_cứu": {
+      "label_vi": "Giáo dục, đào tạo",
+      "n": 147,
+      "median_million": 13.5,
+      "p90_million": 25.0
+    },
+    "công_nghệ_thông_tin_kỹ_thuật_số": {
+      "label_vi": "Công nghệ thông tin",
+      "n": 108,
+      "median_million": 15.8,
+      "p90_million": 37.8
+    },
+    "logistics_vận_tải_chuỗi_cung_ứng": {
+      "label_vi": "Logistics, vận tải",
+      "n": 108,
+      "median_million": 12.5,
+      "p90_million": 25.0
+    },
+    "nông_nghiệp_năng_lượng_môi_trường": {
+      "label_vi": "Nông nghiệp, năng lượng, môi trường",
+      "n": 64,
+      "median_million": 14.2,
+      "p90_million": 21.0
+    },
+    "y_tế_dược_chăm_sóc_sức_khỏe_công_nghệ_sinh_học": {
+      "label_vi": "Y tế, dược",
+      "n": 66,
+      "median_million": 13.5,
+      "p90_million": 44.8
+    },
+    "kỹ_thuật_điện_điện_tử_viễn_thông": {
+      "label_vi": "Kỹ thuật điện, điện tử, viễn thông",
+      "n": 78,
+      "median_million": 13.0,
+      "p90_million": 22.5
+    }
+  }
+}

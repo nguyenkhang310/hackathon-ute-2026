@@ -199,7 +199,8 @@ def test_job_response_carries_an_explainable_scorecard() -> None:
     assert any("dieu-17" in b["url"] for b in fee["basis"])
     assert card["wage"]["band"] == "VERY_HIGH" and card["wage"]["unit"] == "day"
     assert body["reasons_vi"][0].startswith(f"Chỉ số rủi ro {card['risk_index']}/100")
-    assert "JOB_WAGE_ANOMALY" in {s["code"] for s in body["signals"]}
+    assert "JOB_WAGE_ANOMALY" not in {s["code"] for s in body["signals"]}  # points only
+    assert any(c["code"] == "WAGE" and c["points"] > 0 for c in card["criteria"])
     assert all(not s["hard"] for s in body["signals"])
     assert "345 678" not in str(body) and "0912" not in str(body)
 
