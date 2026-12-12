@@ -107,6 +107,10 @@ try {
     await visit(`/check?kind=${kind}`);
     await page.getByTestId(id).waitFor();
   }
+  for (const query of ['kind=unknown', 'kind=toString', 'kind=__proto__', 'kind=job&kind=link']) {
+    await visit(`/check?${query}`);
+    await page.getByTestId('message-screen').waitFor();
+  }
   checks.push('legacy-check-deep-links-reach-the-correct-module');
 
   await visit('/settings');

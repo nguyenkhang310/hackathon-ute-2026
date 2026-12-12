@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
-import { Platform, Pressable, View } from 'react-native';
-import { Stack, router, type ErrorBoundaryProps } from 'expo-router';
+import { Platform, Pressable, Text, View } from 'react-native';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { ThemeProvider, DarkTheme, DefaultTheme } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AppProvider, useApp } from '@/state/app-state';
-import { Button, Empty, Label } from '@/components/ui';
+import { Label } from '@/components/ui';
+import { light } from '@/theme/tokens';
 
 function Navigator() {
   const { ready, colors, isDark, reduceMotion, notice, setNotice } = useApp();
@@ -44,8 +45,13 @@ export default function RootLayout() {
   return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><AppProvider><Navigator /></AppProvider></SafeAreaProvider></GestureHandlerRootView>;
 }
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
-  return <View style={{ flex: 1, backgroundColor: '#ffffff', justifyContent: 'center', padding: 24 }}>
-    <Empty icon="alert" title="Chưa mở được màn hình" detail="Thử lại để tiếp tục."><Button title="Thử lại" onPress={retry} />
-      <Button title="Về trang chủ" secondary onPress={() => router.replace('/')} /></Empty>
+  // Root failures can happen before AppProvider mounts; keep recovery independent.
+  return <View style={{ flex: 1, backgroundColor: light.bg, justifyContent: 'center', padding: 24 }}>
+    <Text style={{ color: light.text, fontSize: 24, fontWeight: '600', marginBottom: 12 }}>Chưa mở được màn hình</Text>
+    <Text style={{ color: light.secondary, fontSize: 17, marginBottom: 24 }}>Thử lại để tiếp tục.</Text>
+    <Pressable accessibilityRole="button" onPress={retry} style={({ pressed }) => ({ minHeight: 52, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: light.raised, borderRadius: 26, opacity: pressed ? 0.6 : 1 })}>
+      <Text style={{ color: light.text, fontSize: 17, fontWeight: '600' }}>Thử lại</Text>
+    </Pressable>
   </View>;
 }

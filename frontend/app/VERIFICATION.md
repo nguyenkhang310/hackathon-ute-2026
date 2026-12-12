@@ -13,6 +13,7 @@ Owner: Nguyên Khang. Phạm vi commit: `frontend/app/`. Source backend/web và 
 - Đã xem screenshot bốn module, cẩm nang, cài đặt, kết quả, nền tối và chữ lớn. Không có content card màu, icon nền màu, banner hoặc biểu đồ trang trí. Screenshot/report mới dùng tiền tố `apple-` và report `ui-report.json`, `states-report.json` trong thư mục ignored `artifacts/`.
 - Dev smoke ở cổng 8081: chín màn hình mở được, không page error; proxy health HTTP 200. Gửi URL synthetic `.invalid` qua giao diện mới, không interceptor: HTTP 200 / RULES_ONLY / PARTIAL / UNKNOWN / Phishing; mở được màn kết quả. Evidence: `artifacts/apple-dev-smoke-report.json` và `apple-live-link-result-390.png`. Ca này kiểm transport/render, không chứng minh chất lượng detector.
 - Native simulator/thiết bị vẫn NOT TESTED; máy không có Xcode/simctl. Không dùng screenshot web làm bằng chứng SF Symbols/Liquid Glass native đã chạy.
+- Rà mã cuối: fallback lỗi root không gọi component phụ thuộc AppProvider; deep link chỉ nhận bốn giá trị module hợp lệ, tham số khác/đa trị quay về Tin nhắn. Bài trạng thái kiểm cả tên thuộc prototype và query lặp; không chỉ thử đường dẫn đúng.
 
 ## Evidence của đợt UI trước (lịch sử, không thay số liệu mới ở trên)
 
