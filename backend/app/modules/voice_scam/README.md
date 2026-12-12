@@ -54,7 +54,16 @@ chưa đo lại chất lượng toàn cohort trên CPU. Pilot còn yếu với M
 
 Kết quả trả `SCORED_PILOT`, `authenticity=UNKNOWN`, `vietnamese_validated=false` và
 `pilot_detection`; không tự biến thành kết luận SAFE. Chi tiết contract xem [API.md](API.md).
-Đã chạy 78 test liên quan, 1 skip symlink Windows; frontend 63 test focused và build đạt.
+Sau khi merge thay đổi team: 163 test backend liên quan đạt, 1 skip symlink Windows;
+frontend 90 test và build đạt. Lệnh backend từ `backend/`:
+
+```powershell
+.venv/Scripts/python.exe -B -m pytest app/modules/voice_scam/tests/test_ishiki_local.py app/modules/voice_scam/tests/test_assets.py app/modules/voice_scam/tests/test_worker.py app/modules/voice_scam/tests/test_boundary.py tests/test_http.py tests/test_http_job.py -q
+```
+
+Frontend từ `frontend/web/`: `npm test -- --run`, rồi `npm run build`.
+Upload HTTP thật trên server local trả 200/REAL: mẫu bonafide 8,03 giây, mẫu voice conversion
+8,22 giây. Browser thao tác bằng tay chưa được kiểm chứng trong lượt này.
 
 Khi full checkpoint hoàn thành: tải vào vị trí riêng, kiểm hash/revision/preprocessing và
 threshold đi cùng checkpoint, kiểm regression rồi cập nhật manifest deployment trong
