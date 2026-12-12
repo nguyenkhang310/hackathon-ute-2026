@@ -1,0 +1,414 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300,0..1,0&icon_names=add,admin_panel_settings,arrow_forward,arrow_outward,attach_file,block,bolt,call,campaign,chat,check,check_circle,chevron_left,chevron_right,close,content_copy,credit_card,dashboard,delete,deployed_code,download,edit,expand_more,feedback,flag,graphic_eq,group,help,history,hub,image,info,language,left_panel_close,left_panel_open,link,lock,menu,notifications,pause,person_add,play_arrow,qr_code_2,receipt_long,refresh,report,search,settings,shield,sms,swap_vert,task_alt,thumb_up,verified_user,videocam,visibility_off,warning,wifi_off,work&display=block');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: Arial, Helvetica, sans-serif;
+  --font-brand: 'Barlow Condensed', 'Arial Narrow', ui-sans-serif, sans-serif;
+  --font-mono: var(--font-sans);
+
+  /* Brand — sampled from the ShipCODE logo */
+  --color-navy: #01072e;
+  --color-sun: #fdea31;
+  --color-amber: #fbad01;
+  --color-sky: #039ae0;
+  --color-orange: #f29100;
+  --color-flag: #f80a0b;
+  --color-paper: #fdfdfd;
+
+  /* Neutral UI */
+  --color-canvas: #f8f9fa;
+  --color-line: #e3e3e3;
+  --color-ink: #1f1f1f;
+  --color-muted: #5f6368;
+  --color-subtle: #444746;
+  --color-hover: #f1f3f4;
+  --color-active: #e8eaed;
+  --color-danger-ink: #b42318;
+  --color-danger-bg: #fdeceb;
+  --color-warn-ink: #7a4d00;
+  --color-warn-bg: #fef6d8;
+  --color-safe-ink: #075985;
+  --color-info-bg: #ebf5fd;
+  --color-quiet-bg: #f1f3f4;
+
+  --ease-spring: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring-soft: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out-smooth: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-padding-top: 88px;
+  }
+
+  body {
+    background: #fff;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [tabindex]):focus-visible {
+    outline: 2px solid var(--color-orange);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgb(253 234 49 / 0.6);
+    color: var(--color-navy);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .app-backdrop {
+    display: none;
+  }
+
+  .msym {
+    font-family: 'Material Symbols Outlined';
+    font-weight: normal;
+    font-style: normal;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    overflow: hidden;
+    white-space: nowrap;
+    direction: ltr;
+    flex-shrink: 0;
+    user-select: none;
+    font-feature-settings: 'liga';
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Elevated surface (menus, dialogs, tooltips) */
+  .lg {
+    position: relative;
+    background: #fff;
+    border: 1px solid var(--color-line);
+    box-shadow:
+      0 1px 2px rgb(60 64 67 / 0.1),
+      0 4px 16px -2px rgb(60 64 67 / 0.12);
+  }
+
+  /* Content card */
+  .card {
+    background: #fff;
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+  }
+
+  .sun-glass {
+    background: #fff;
+    border: 1px solid var(--color-line);
+  }
+
+  /* Filter chips */
+  .seg {
+    display: inline-flex;
+    gap: 6px;
+  }
+
+  /* Material 3 switch */
+  .switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 44px;
+    height: 26px;
+    border-radius: 999px;
+    background: var(--color-active);
+    box-shadow: inset 0 0 0 1.5px #747775;
+    transition:
+      background-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: 7px;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: #747775;
+    transition:
+      transform 0.18s var(--ease-out-smooth),
+      width 0.18s ease,
+      height 0.18s ease,
+      top 0.18s ease,
+      left 0.18s ease,
+      background-color 0.15s ease;
+  }
+  .switch[aria-checked='true'] {
+    background: var(--color-navy);
+    box-shadow: none;
+  }
+  .switch[aria-checked='true']::after {
+    top: 4px;
+    left: 4px;
+    width: 18px;
+    height: 18px;
+    background: #fff;
+    transform: translateX(18px);
+  }
+  .switch:disabled {
+    opacity: 0.38;
+  }
+
+  /* Inputs */
+  .well {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px #c4c7c5;
+    transition: box-shadow 0.15s ease;
+  }
+  .well:hover {
+    box-shadow: inset 0 0 0 1px #8e918f;
+  }
+  .well:focus-within {
+    box-shadow:
+      inset 0 0 0 1.5px var(--color-orange),
+      0 0 0 3px rgb(251 173 1 / 0.18);
+  }
+  .well :where(textarea, input):focus-visible {
+    outline: none;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    height: 40px;
+    padding: 0 20px;
+    color: #fff;
+    background: var(--color-navy);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #1b2352;
+  }
+  .btn-primary:disabled {
+    color: #9aa0a6;
+    background: var(--color-hover);
+  }
+
+  .btn-glass {
+    padding: 0 16px;
+    color: var(--color-ink);
+    background: #fff;
+    border: 1px solid #c4c7c5;
+  }
+  .btn-glass:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
+  .btn-glass:disabled {
+    color: #9aa0a6;
+    border-color: var(--color-line);
+  }
+  .btn-glass[aria-pressed='true'] {
+    color: var(--color-ink);
+    background: #fff8eb;
+    border-color: var(--color-orange);
+  }
+
+  .btn-plain {
+    padding: 0 10px;
+    color: var(--color-safe-ink);
+    border-radius: 999px;
+  }
+  .btn-plain:hover {
+    background: var(--color-hover);
+  }
+
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    color: var(--color-subtle);
+    transition: background-color 0.15s ease;
+  }
+  .icon-btn:hover {
+    background: var(--color-hover);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 1px solid var(--color-line);
+    background: #fff;
+    color: var(--color-subtle);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  /* Selected state: orange rim taken from the ShipCODE logo */
+  .is-selected {
+    background: #fff;
+    box-shadow:
+      inset 0 0 0 1px #f7a21b,
+      0 0 0 3px rgb(251 173 1 / 0.16);
+  }
+
+  .wordmark {
+    font-family: var(--font-brand);
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    line-height: 1;
+  }
+  .wordmark-accent {
+    background: linear-gradient(180deg, #ffc21a 0%, #fbad01 45%, #f07800 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    padding-right: 0.08em;
+  }
+
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--color-subtle);
+  }
+
+  .brand-word {
+    font-family: var(--font-brand);
+    font-style: italic;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  mark.evidence {
+    background: rgb(253 234 49 / 0.55);
+    color: var(--color-ink);
+    border-radius: 3px;
+    padding: 0 2px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  input[type='range'].seek {
+    accent-color: var(--color-navy);
+  }
+
+  details > summary {
+    list-style: none;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+  details[open] > summary .chev {
+    transform: rotate(180deg);
+  }
+
+  /* Sidebar collapse */
+  .sb {
+    transition: width 0.2s var(--ease-out-smooth);
+  }
+  .nav-label {
+    transition: opacity 0.12s ease;
+  }
+  .nav-rule {
+    opacity: 0;
+  }
+  .is-collapsed .nav-label {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .is-collapsed .nav-rule {
+    opacity: 1;
+  }
+  .main-shell {
+    transition: padding-left 0.2s var(--ease-out-smooth);
+  }
+
+  dialog::backdrop {
+    background: rgb(32 33 36 / 0.32);
+    animation: fade-in 0.15s ease;
+  }
+  dialog.sheet[open] {
+    animation: fade-up 0.18s var(--ease-out-smooth);
+  }
+  dialog.drawer[open] {
+    animation: slide-in 0.2s var(--ease-out-smooth);
+  }
+
+  .rise-in,
+  .pop-in {
+    animation: fade-in 0.15s ease;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+}
+
+/* Keep the mobile canvas stable when switching from the desktop sidebar. */
+@media (max-width: 1023px) {
+  .main-shell {
+    transition: none;
+  }
+}

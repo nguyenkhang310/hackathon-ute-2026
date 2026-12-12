@@ -1,0 +1,291 @@
+import { Fragment, type ReactNode, type Ref } from 'react'
+import type { SelectedFile } from '../lib/files'
+import { MODULE_STATUS_LABEL, RISK, moduleLabel } from '../lib/labels'
+import type { ScreenConfig } from '../lib/screens'
+import type { AnalyzeResponse, Evidence } from '../lib/types'
+import I from './icons'
+
+interface Props {
+  ref?: Ref<HTMLElement>
+  response: AnalyzeResponse
+  screen: ScreenConfig
+  file: SelectedFile | null
+  embedded?: boolean
+  onReset?: () => void
+  onEdit?: () => void
+  onCopy: (text: string) => void
+  onViewImage: (f: SelectedFile) => void
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+function Highlighted({ text, terms = [] }: { text: string; terms?: string[] }) {
+  if (!terms.length) return <>{text}</>
+  const parts = text.split(new RegExp(`(${terms.map(escapeRe).join('|')})`, 'gi'))
+  const lower = terms.map((t) => t.toLowerCase())
+  return (
+    <>
+      {parts.map((part, i) =>
+        lower.includes(part.toLowerCase()) ? (
+          <mark key={i} className="evidence">
+            {part}
+          </mark>
+        ) : (
+          <Fragment key={i}>{part}</Fragment>
+        ),
+      )}
+    </>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mt-6">
+      <h3 className="eyebrow mb-2.5 px-1">{title}</h3>
+      {children}
+    </div>
+  )
+}
+
+function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
+  const warn = r.risk_level === 'SUSPICIOUS' || r.risk_level === 'DANGEROUS'
+  const lines = [`ShipCODE SENTINAL · ${screen.nav}`, `Kết quả: ${RISK[r.risk_level].label}`]
+  if (r.status === 'PARTIAL') lines.push('Lưu ý: Một phần nội dung chưa được kiểm tra.')
+  if (r.reasons_vi.length) lines.push('', warn ? 'Điểm đáng ngờ:' : 'Nhận xét:', ...r.reasons_vi.slice(0, 3).map((x) => `• ${x}`))
+  if (r.recommendations_vi.length) lines.push('', 'Nên làm gì:', ...r.recommendations_vi.slice(0, 3).map((x) => `• ${x}`))
+  const { urls, phones_masked, bank_accounts_masked } = r.entities
+  if (urls.length || phones_masked.length || bank_accounts_masked.length) lines.push('')
+  if (urls.length) lines.push(`Tên miền: ${urls.join(', ')}`)
+  if (phones_masked.length) lines.push(`Số điện thoại: ${phones_masked.join(', ')}`)
+  if (bank_accounts_masked.length) lines.push(`Số tài khoản: ${bank_accounts_masked.join(', ')}`)
+  return lines.join('\n')
+}
+
+export default function ResultCard({ ref, response: r, screen, file, embedded, onReset, onEdit, onCopy, onViewImage }: Props) {
+  const tone = RISK[r.risk_level]
+  const Icon = tone.icon
+  const warn = r.risk_level === 'SUSPICIOUS' || r.risk_level === 'DANGEROUS'
+  const unanalyzed = r.analysis_mode === 'MOCK' && r.modules_run.length === 0
+  const headingId = `${screen.id}-result-title${embedded ? '-sheet' : ''}`
+
+  const seen = new Set<string>()
+  const evidence = r.signals
+    .flatMap((s) => s.evidence)
+    .filter((e: Evidence) => {
+      const key = e.kind === 'file' ? `file:${e.caption}` : e.text
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .slice(0, 3)
+
+  const reasons = r.reasons_vi.slice(0, 3)
+  const recs = r.recommendations_vi.slice(0, 3)
+  const statuses = r.module_statuses.length
+    ? r.module_statuses
+    : r.modules_run.map((module) => ({ module, status: 'OK' as const, error_code: null }))
+
+  const note =
+    screen.id === 'voice'
+      ? 'Phân tích lời thoại, chưa xác minh giọng nói.'
+      : r.risk_level === 'SAFE'
+        ? 'Luôn xác minh trước khi cung cấp thông tin.'
+        : null
+
+  const copy = () => onCopy(summarize(r, screen))
+
+  return (
+    <section
+      ref={ref}
+      tabIndex={-1}
+      aria-labelledby={headingId}
+      className={`scroll-mt-24 outline-none ${embedded ? '' : 'card rise-in mt-5 p-3 focus-visible:ring-2 focus-visible:ring-navy/40 sm:p-4'}`}
+    >
+      <div className={`flex items-center gap-3.5 rounded-[14px] px-4 py-3.5 ${tone.panel}`}>
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white">
+          <Icon className={`size-[22px] ${tone.iconColor}`} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium text-muted">Kết quả{r.analysis_mode === 'MOCK' ? ' · Ví dụ có sẵn' : ''}</p>
+          <h2 id={headingId} className={`text-[19px] leading-snug font-medium sm:text-[20px] ${tone.title}`}>
+            {tone.label}
+          </h2>
+        </div>
+        <button type="button" onClick={copy} className="btn btn-glass hidden sm:inline-flex">
+          <I.DocOnDoc className="size-4" />
+          Sao chép kết quả
+        </button>
+      </div>
+
+      <div className="px-2 pb-2 sm:px-3">
+        {r.status === 'PARTIAL' && (
+          <p className="mt-3 flex items-center gap-2.5 rounded-2xl bg-warn-bg px-4 py-3 text-[14px] font-medium text-warn-ink">
+            <I.ExclamationmarkTriangleFill className="size-4 shrink-0 text-amber" />
+            Một phần nội dung chưa được kiểm tra.
+          </p>
+        )}
+        {unanalyzed && (
+          <p className="mt-3 flex items-center gap-2.5 rounded-2xl bg-info-bg px-4 py-3 text-[14px] font-medium text-navy">
+            <I.InfoCircleFill className="size-4 shrink-0 text-sky" />
+            Chưa kết nối dịch vụ phân tích.
+          </p>
+        )}
+
+        {reasons.length > 0 && (
+          <Section title={warn ? 'Điểm đáng ngờ' : 'Nhận xét'}>
+            <ul className="overflow-hidden rounded-[14px] border border-line bg-white">
+              {reasons.map((x) => (
+                <li key={x} className="flex items-start gap-3 border-b border-line px-4 py-3 text-[16px] text-ink last:border-0">
+                  {warn ? (
+                    <I.ExclamationmarkTriangleFill className={`mt-1 size-4 shrink-0 ${tone.iconColor}`} />
+                  ) : (
+                    <I.InfoCircleFill className="mt-1 size-4 shrink-0 text-muted" />
+                  )}
+                  {x}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        {evidence.length > 0 && (
+          <Section title="Bằng chứng">
+            <div className="space-y-2">
+              {evidence.map((ev, i) =>
+                ev.kind === 'file' ? (
+                  <div key={i} className="flex items-center gap-3 rounded-[14px] bg-white p-2.5 pr-4 border border-line">
+                    {file && file.file.type.startsWith('image/') ? (
+                      <button
+                        type="button"
+                        onClick={() => onViewImage(file)}
+                        aria-label={`Xem ảnh lớn: ${file.file.name}`}
+                        className="size-16 shrink-0 overflow-hidden rounded-[14px] bg-white border border-line"
+                      >
+                        <img src={file.url} alt="" className="size-full object-cover" />
+                      </button>
+                    ) : (
+                      <span className="grid size-16 shrink-0 place-items-center rounded-[14px] bg-hover text-navy">
+                        <I.PhotoFill className="size-6" />
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-[15px] text-ink">{ev.caption}</p>
+                      {file && <p className="truncate text-[13px] text-muted">{file.file.name}</p>}
+                    </div>
+                  </div>
+                ) : (
+                  <blockquote
+                    key={i}
+                    className={`rounded-[14px] bg-white px-4 py-3.5 leading-relaxed break-words text-ink border border-line ${
+                      ev.kind === 'url' ? 'font-mono text-[14.5px]' : 'text-[16px]'
+                    }`}
+                  >
+                    <Highlighted text={ev.text} terms={ev.highlight} />
+                  </blockquote>
+                ),
+              )}
+            </div>
+          </Section>
+        )}
+
+        {screen.id === 'link' && r.entities.urls.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] bg-white px-4 py-3 border border-line">
+            <I.Globe className="size-4 text-sky" />
+            <span className="text-[14px] font-medium text-muted">Tên miền</span>
+            <span className="font-mono text-[14.5px] break-all text-ink">{r.entities.urls.join(', ')}</span>
+          </div>
+        )}
+
+        {recs.length > 0 && (
+          <Section title="Nên làm gì">
+            <ol className={`grid gap-2 ${recs.length === 3 ? 'md:grid-cols-3' : recs.length === 2 ? 'md:grid-cols-2' : ''}`}>
+              {recs.map((x, i) => (
+                <li
+                  key={x}
+                  className="flex items-start gap-3 rounded-[14px] border border-line bg-white px-4 py-3.5 text-[15px] text-ink"
+                >
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-hover text-[12px] font-medium text-subtle">
+                    {i + 1}
+                  </span>
+                  <span>{x}</span>
+                </li>
+              ))}
+            </ol>
+          </Section>
+        )}
+
+        <div className="mt-5 overflow-hidden rounded-[14px] border border-line bg-white">
+          {r.transcript_masked_vi && (
+            <details className="border-b border-line">
+              <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-[15px] font-medium text-ink">
+                Nội dung ghi âm
+                <I.ChevronDown className="chev size-3 text-muted transition-transform duration-300" />
+              </summary>
+              <p className="px-4 pb-4 text-[15px] leading-relaxed text-ink">{r.transcript_masked_vi}</p>
+            </details>
+          )}
+          <details>
+            <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-[15px] font-medium text-ink">
+              Xem chi tiết
+              <I.ChevronDown className="chev size-3 text-muted transition-transform duration-300" />
+            </summary>
+            <div className="grid gap-5 px-4 pb-4 sm:grid-cols-2">
+              <div>
+                <h4 className="eyebrow mb-2">Phần đã chạy</h4>
+                {statuses.length ? (
+                  <ul className="space-y-1.5">
+                    {statuses.map((m) => (
+                      <li key={m.module} className="flex items-center gap-2 text-[14px] text-ink">
+                        {m.status === 'OK' ? (
+                          <I.CheckmarkCircleFill className="size-4 shrink-0 text-sky" />
+                        ) : (
+                          <I.ExclamationmarkTriangleFill className="size-4 shrink-0 text-amber" />
+                        )}
+                        {moduleLabel(m.module)}
+                        <span className="text-muted">· {MODULE_STATUS_LABEL[m.status]}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-[14px] text-muted">Chưa có phần nào được phân tích.</p>
+                )}
+              </div>
+              <div>
+                <h4 className="eyebrow mb-2">Giới hạn</h4>
+                <ul className="space-y-1.5">
+                  {r.limitations_vi.map((l) => (
+                    <li key={l} className="text-[14px] text-ink">
+                      {l}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <p className="text-[13.5px] text-muted">{note}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={copy} className="btn btn-glass sm:hidden">
+              <I.DocOnDoc className="size-4" />
+              Sao chép kết quả
+            </button>
+            {r.risk_level === 'UNKNOWN' && onEdit && (
+              <button type="button" onClick={onEdit} className="btn btn-glass">
+                <I.Pencil className="size-4" />
+                Sửa và gửi lại
+              </button>
+            )}
+            {onReset && (
+              <button type="button" onClick={onReset} className="btn btn-glass">
+                <I.ArrowCounterclockwise className="size-4" />
+                Kiểm tra nội dung khác
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}

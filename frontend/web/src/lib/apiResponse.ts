@@ -1,0 +1,72 @@
+import { z } from "zod";
+import type { AnalyzeResponse } from "./types";
+
+const moduleId = z.enum(["scam_assistant", "phishing", "voice_scam", "job_scam"]);
+const signal = z.object({
+  module: moduleId,
+  code: z.string().min(1),
+  severity: z.enum(["low", "medium", "high", "critical"]),
+  hard: z.boolean(),
+  message_vi: z.string().min(1),
+  evidence: z.string().min(1).max(320),
+  source: z.enum(["rule", "model", "reputation"]),
+  confidence: z.enum(["low", "medium", "high"]),
+  contributors: z.array(
+    z.object({ module: moduleId, source: z.enum(["rule", "model", "reputation"]) }),
+  ),
+});
+const response = z
+  .object({
+    case_id: z.string().min(1),
+    status: z.enum(["ANALYZED", "NEED_REVIEW", "PARTIAL", "ERROR"]),
+    category: z.enum(["PHISHING", "GENERIC_SCAM", "VOICE_SCAM", "JOB_SCAM", "MULTI", "UNKNOWN"]),
+    risk_level: z.enum(["SAFE", "SUSPICIOUS", "DANGEROUS", "UNKNOWN"]),
+    risk_score: z.null(),
+    analysis_mode: z.enum(["REAL", "RULES_ONLY", "MOCK"]),
+    signals: z.array(signal).max(200),
+    reasons_vi: z.array(z.string()).max(3),
+    recommendations_vi: z.array(z.string()).max(3),
+    entities: z.object({
+      urls: z.array(z.string()),
+      phones_masked: z.array(z.string()),
+      bank_accounts_masked: z.array(z.string()),
+    }),
+    modules_run: z.array(moduleId),
+    module_statuses: z.array(
+      z.object({
+        module: moduleId,
+        status: z.enum(["SUCCEEDED", "PARTIAL", "FAILED", "NOT_SUPPORTED"]),
+        error_code: z.string().nullable(),
+      }),
+    ),
+    limitations_vi: z.array(z.string()),
+  })
+  .superRefine((v, context) => {
+    if (
+      v.risk_level === "SAFE" &&
+      (v.status !== "ANALYZED" || v.analysis_mode !== "REAL" || v.signals.length > 0)
+    )
+      context.addIssue({ code: "custom", message: "Incomplete assessment cannot be SAFE" });
+    if (v.signals.some((s) => s.source !== "rule" && s.hard))
+      context.addIssue({ code: "custom", message: "Model cannot assign hard" });
+    if (v.signals.some((s) => s.hard && !["high", "critical"].includes(s.severity)))
+      context.addIssue({ code: "custom", message: "Weak signal cannot assign hard" });
+  });
+
+/** Validate the common wire contract, then adapt to the existing presentation model. */
+export function parseApiResponse(value: unknown): AnalyzeResponse {
+  const v = response.parse(value);
+  return {
+    ...v,
+    signals: v.signals.map((s) => ({
+      ...s,
+      severity: s.severity.toUpperCase() as AnalyzeResponse["signals"][number]["severity"],
+      evidence: s.evidence ? [{ kind: "quote", text: s.evidence }] : [],
+      contributors: s.contributors.map((c) => `${c.module}:${c.source}`),
+    })),
+    module_statuses: v.module_statuses.map((s) => ({
+      ...s,
+      status: s.status === "SUCCEEDED" ? "OK" : s.status === "NOT_SUPPORTED" ? "SKIPPED" : s.status,
+    })),
+  };
+}
