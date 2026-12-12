@@ -1,5 +1,10 @@
 # ShipCODE SENTINAL — Status của Long
 
+## 13/12/2026 — bộ 5 tin giả lập kiểm thử Job
+
+- File [job-scam-manual-test-cases.md](job-scam-manual-test-cases.md) gồm 5 tin text từ thấp đến rất cao; tên và số liên hệ công khai từ 5 trang chính thức kiểm ngày 13/12, toàn bộ nội dung tuyển dụng là giả lập. Bao phủ câu phủ định phí, thiếu thông tin, ép kênh, phí trước và nạp tiền/OTP/email lệch. Không xem điện thoại thật là bằng chứng tin thật; Gemini Job không có công cụ tìm web và che số trước AI.
+- Đã chạy scorecard offline: `0/3/25/60/100`, lần lượt LOW/LOW/CAUTION/HIGH/VERY_HIGH. HTTP local cấu hình Gemini: T1–T4 `REAL`, T5 `RULES_ONLY` do `INVALID_PROVIDER_OUTPUT`, fallback luật vẫn giữ tín hiệu và điểm 100; toàn bộ phản hồi và giới hạn ghi trong file. Không đo accuracy thực tế, không kiểm ảnh/URL hay xác minh vị trí tuyển dụng thật.
+
 ## 13/12/2026 — bản sửa Job checklist trên nhánh `Long_fix`
 
 - User đổi quy trình Git: từ đợt này chỉ push nhánh `Long_fix`, không push `main` khi nhóm trưởng cấu hình. Nhánh tách từ `origin/main` `92a9bb5`, đã nhận nguyên vẹn commit Voice/AI Defense mới. Quy tắc này là chỉ đạo mới của user; team plan/AGENTS còn ghi main trực tiếp và cần nhóm cập nhật khi phù hợp.
