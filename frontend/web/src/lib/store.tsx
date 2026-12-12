@@ -1,9 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import {
-  SEED_APPROVALS,
   SEED_CONTACTS,
   SEED_HISTORY,
-  SEED_LOGS,
   SEED_NOTIFICATIONS,
   SEED_PROFILE,
   SEED_REPORTS,
@@ -11,11 +9,9 @@ import {
   SEED_SHARE,
 } from './demoData'
 import type {
-  Approval,
   AppNotification,
   Contact,
   HistoryEntry,
-  LogEntry,
   Profile,
   Report,
   Settings,
@@ -31,14 +27,10 @@ function useAppState() {
   const [contacts, setContacts] = useState(SEED_CONTACTS)
   const [share, setShareState] = useState(SEED_SHARE)
   const [notifications, setNotifications] = useState(SEED_NOTIFICATIONS)
-  const [approvals, setApprovals] = useState(SEED_APPROVALS)
-  const [logs, setLogs] = useState(SEED_LOGS)
   const [profile, setProfile] = useState(SEED_PROFILE)
   const [settings, setSettingsState] = useState(SEED_SETTINGS)
 
   return useMemo(() => {
-    const addLog = (l: Omit<LogEntry, 'id' | 'createdAt'>) =>
-      setLogs((all) => [{ ...l, id: uid(), createdAt: Date.now() }, ...all])
     return {
       history,
       addHistory: (e: Omit<HistoryEntry, 'id' | 'createdAt'>) => {
@@ -79,27 +71,13 @@ function useAppState() {
       addNotification: (n: Omit<AppNotification, 'id' | 'createdAt' | 'unread'>) =>
         setNotifications((all) => [{ ...n, id: uid(), createdAt: Date.now(), unread: true }, ...all]),
 
-      approvals,
-      resolveApproval: (a: Approval, approved: boolean) => {
-        setApprovals((all) => all.filter((x) => x.id !== a.id))
-        addLog({
-          severity: approved ? 'low' : 'medium',
-          event: `${approved ? 'Phê duyệt' : 'Từ chối'}: ${a.action}`,
-          source: a.agent,
-          action: approved ? 'Đã duyệt' : 'Đã từ chối',
-        })
-      },
-
-      logs,
-      addLog,
-
       profile,
       setProfile,
 
       settings,
       setSettings: (patch: Partial<Settings>) => setSettingsState((s) => ({ ...s, ...patch })),
     }
-  }, [history, reports, contacts, share, notifications, approvals, logs, profile, settings])
+  }, [history, reports, contacts, share, notifications, profile, settings])
 }
 
 export type AppStore = ReturnType<typeof useAppState>

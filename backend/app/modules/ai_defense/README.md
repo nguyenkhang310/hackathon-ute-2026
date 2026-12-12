@@ -80,7 +80,18 @@ policy (≤ 2 mỗi lượt: input, output); `events` đếm sự kiện Gateway
 Ví dụ đầy đủ: `fixtures/contract_examples.json`. Client TS đã kiểm schema:
 `frontend/web/src/lib/aiDefenseClient.ts` (+ test đọc chính file ví dụ).
 
-## Gợi ý nối UI (Nguyên Khang)
+## UI đã nối (13/12, theo yêu cầu người dùng)
+
+- `pages/Gateway.tsx`: thống kê/biểu đồ/bảng từ `overview()` (làm mới 10 giây), chính sách chỉ đọc,
+  ô "Thử Gateway" gọi `inspect()` với 4 mẫu tổng hợp; trạng thái tải/lỗi/rỗng.
+- `pages/Agents.tsx`: hàng chờ thật, xem trước, hậu quả, hạn, Phê duyệt/Từ chối, kết quả sao chép,
+  tạo đề xuất từ lịch sử phân tích thật hoặc mẫu tổng hợp, danh sách công cụ được/không được phép.
+- `pages/Logs.tsx`: sự kiện thật, lọc nguồn/mức độ/tìm kiếm, lọc theo mã liên kết, xuất CSV.
+- `components/AgentSuggestion.tsx`: thẻ "Trợ lý an toàn đề xuất N thao tác" dưới kết quả phân tích thật.
+- Sidebar/Overview: số chờ duyệt lấy từ backend; bỏ `approvals/logs` giả lập khỏi store.
+- E2E trực quan: `ai_defense_ui.e2e.mjs` (27 kiểm tra, desktop + mobile + mất kết nối).
+
+## Gợi ý nối UI (Nguyên Khang) — bản gốc trước khi nối
 
 - **Gateway.tsx:** thay `GATEWAY_STATS/HOURLY/REQUESTS` bằng `aiDefense.overview()`; 4 thẻ =
   `gateway_calls`, `injection_blocked_calls`, `redacted_calls`, `flagged_output_calls`; bảng = `recent`

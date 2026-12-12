@@ -1,3 +1,4 @@
+import AgentSuggestion from "./AgentSuggestion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { analysisClient } from "../lib/analysisClient";
 import { useApp } from "../lib/app";
@@ -393,6 +394,7 @@ export default function AnalysisScreen({
           onViewImage={viewImage}
         />
       )}
+      {phase === "result" && result && <AgentSuggestion response={result.response} />}
     </section>
   );
 }
