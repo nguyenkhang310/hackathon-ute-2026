@@ -117,9 +117,11 @@ def format_result(payload: Mapping[str, Any]) -> str:
 
     risk = {
         "SAFE": "🟢 CHƯA PHÁT HIỆN RỦI RO", "SUSPICIOUS": "🟠 ĐÁNG NGỜ",
-        "DANGEROUS": "🔴 NGUY HIỂM", "UNKNOWN": "⚪ CHƯA ĐỦ DỮ LIỆU",
+        "DANGEROUS": "🔴 NGUY HIỂM", "UNKNOWN": "⚪ CẦN KIỂM TRA THÊM",
     }[result.risk_level]
     sections = [f"{risk}\nShipCODE SENTINAL"]
+    if result.risk_level == "UNKNOWN":
+        sections[0] += "\nChưa thể kết luận an toàn hay lừa đảo."
     for title, items in (
         ("🔎 Vì sao?", result.reasons_vi), ("🛡 Bạn nên làm", result.recommendations_vi),
     ):

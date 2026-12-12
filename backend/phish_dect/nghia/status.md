@@ -1,5 +1,25 @@
 # ShipCODE SENTINAL — Status Trung Nghĩa
 
+## N-TG02 — làm rõ nhãn kết quả chưa thể kết luận
+
+Ngày 12/12/2026, baseline `fec42f9`. Telegram đổi tiêu đề UNKNOWN thành **⚪ CẦN
+KIỂM TRA THÊM**, thêm “Chưa thể kết luận an toàn hay lừa đảo.” Chỉ đổi cách hiển thị;
+không hạ risk hoặc chuyển UNKNOWN thành SAFE. Các lý do và giới hạn từ API vẫn giữ.
+Sửa formatter và assertions hiện có, không tạo file hay sửa contract/model/routing.
+
+Từ `backend/`: `.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider
+app/bots/test_telegram.py -q` → **23 passed +44 subtests**, 3,04s, exit0; transport
+offline, không chứng minh reply Telegram thật. Ruff hai file đạt; mypy runtime đạt.
+Ảnh phản hồi do user cung cấp cho thấy bot đã trả lời, chưa có kiểm thử live mới sau
+đổi nhãn. Cần gửi tin mới sau reload; tin cũ trong chat giữ nguyên.
+Đã dừng worker cũ và nạp đúng một poller mới; startup xác nhận demo công khai,
+chỉ nhận chat riêng. Không tự gửi tin hoặc chạy getUpdates thứ hai.
+
+Finding độc lập: text Telegram không có job hint chỉ gọi Scam Assistant (và Phishing
+nếu có URL), chưa tự chọn Job. Ví dụ “lương cao/chuyển tiền cọc” cần review routing và
+coverage rule riêng với Long/Trung Khang; đợt này chưa sửa, không báo đã hết bỏ sót.
+Nhãn UNKNOWN thể hiện chưa kết luận, không có nghĩa ít nghi vấn hoặc an toàn.
+
 ## N-TG01 — sửa quyền test Telegram và cách trình bày phản hồi
 
 Baseline `eeab345`, ngày 12/12/2026. Nguyên nhân xác minh: root `.env` chỉ có một
