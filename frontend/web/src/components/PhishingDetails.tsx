@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import type { PhishingDetails as Details, ModelEvaluation } from '../lib/types'
 import I from './icons'
 import UrlFindings from './UrlFindings'
-import { RedirectCheck, UrlRelations } from './InvestigationEvidence'
+import { UrlRelations } from './InvestigationEvidence'
 
 const percent = (n: number) => new Intl.NumberFormat('vi-VN', { style: 'percent', maximumFractionDigits: 1 }).format(n)
 const number = (n: number) => n.toLocaleString('vi-VN')
@@ -45,7 +45,6 @@ export default function PhishingDetails({ details }: { details: Details }) {
   return <section className="mt-5" aria-label="Chi tiết kiểm tra liên kết">
     {!!details.url_findings?.length && <UrlFindings findings={details.url_findings} />}
     {details.graph && details.graph.nodes.length > 1 && <details className="mt-3 rounded-[14px] border border-line p-4"><summary className="cursor-pointer text-[14px] font-medium">Quan hệ giữa các URL</summary><UrlRelations graph={details.graph} /></details>}
-    {details.url_findings?.[0] && <RedirectCheck origin={details.url_findings[0].display_url} />}
     <div className="phishing-evidence-summary">
       <div><span>Quy tắc URL</span><strong>{rules.status === 'unavailable' ? 'Chưa kiểm tra' : `${rules.signal_count} dấu hiệu`}</strong></div>
       <div><span>Mô hình local</span><strong>{!hasEstimate ? 'Chưa có kết quả mô hình' : ml.predicted_phishing ? 'Nghi phishing' : 'Chưa phát hiện'}</strong></div>

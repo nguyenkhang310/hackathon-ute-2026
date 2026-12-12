@@ -14,8 +14,8 @@ export interface RiskTone {
 
 export const RISK: Record<RiskLevel, RiskTone> = {
   SAFE: {
-    label: "Chưa thấy dấu hiệu rõ ràng",
-    short: "Chưa thấy dấu hiệu",
+    label: "Chưa phát hiện rủi ro",
+    short: "Chưa phát hiện rủi ro",
     icon: I.CheckmarkShieldFill,
     panel: "bg-info-bg",
     iconColor: "text-sky",

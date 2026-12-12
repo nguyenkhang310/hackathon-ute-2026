@@ -238,20 +238,25 @@ describe("URL visual evidence", () => {
     expect(html).toContain("không chứng minh an toàn");
     expect(html).not.toContain("decoration-danger-ink");
   });
-  it("shows an orange QR camera entry even while the URL field is selected", () => {
+  it.each(["url", "qr"] as const)("shows the QR camera only in QR mode: %s", (linkMode) => {
     const noop = () => {};
     const html = renderToStaticMarkup(createElement(AnalysisForm, {
-      config: screenById("link"), draft: { ...EMPTY_DRAFT }, active: true,
+      config: screenById("link"), draft: { ...EMPTY_DRAFT, linkMode }, active: true,
       busy: false, loadingSample: false, canSubmit: false, fieldError: null,
       samples: [], formRef: null, submitRef: null,
       onText: noop, onUrl: noop, onLinkMode: noop, onJobMode: noop, onFile: noop,
       onRemoveFile: noop, onViewImage: noop, onClear: noop,
       onSubmit: noop, onCancel: noop, onPickSample: noop,
     }));
-    expect(html).toContain("Quét QR bằng camera");
-    expect(html).toContain("bg-orange");
-    expect(html).toContain('capture="environment"');
-    expect(html).toContain('type="url"');
+    if (linkMode === "qr") {
+      expect(html).toContain("Quét QR bằng camera");
+      expect(html).toContain("bg-orange");
+      expect(html).toContain('capture="environment"');
+    } else {
+      expect(html).not.toContain("Quét QR bằng camera");
+      expect(html).not.toContain('capture="environment"');
+      expect(html).toContain('type="url"');
+    }
   });
 });
 afterEach(() => {
@@ -259,6 +264,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe("API boundary", () => {
+  it.each(["SAFE", "UNKNOWN"] as const)("shows the backend verdict without relabeling: %s", (risk_level) => {
+    const response = parseApiResponse({ ...result(), risk_level, signals: [],
+      status: risk_level === "SAFE" ? "ANALYZED" : "PARTIAL",
+      reasons_vi: [], recommendations_vi: [] });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("link"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain(risk_level === "SAFE" ? "Chưa phát hiện rủi ro" : "Chưa đủ dữ liệu");
+    expect(html).not.toContain(risk_level === "SAFE" ? "Chưa đủ dữ liệu" : "Chưa phát hiện rủi ro");
+  });
+
   it("retains aggregate benchmark only for the matching model and valid sample counts", () => {
     const evaluation = {
       model_id: "test-model", dataset: "Synthetic contract fixture", status: "EXPLORATORY_REUSED_TEST_SPLIT",

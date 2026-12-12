@@ -76,7 +76,6 @@ class RequestGuards:
         if scope["type"] != "http" or scope["path"].rstrip("/") not in {
             "/api/v1/analyze",
             "/api/v1/phishing/graph",
-            "/api/v1/phishing/redirects",
         }:
             await self.app(scope, receive, send)
             return
@@ -251,10 +250,6 @@ def create_app(
     )
     application.state.analysis_slots = asyncio.Semaphore(4)
     application.state.voice_slots = asyncio.Semaphore(1)
-    application.state.redirect_slots = asyncio.Semaphore(1)
-    application.state.redirect_enabled = (
-        config.get("PHISHING_REDIRECT_ENABLED", "false").lower() == "true"
-    )
     application.add_middleware(RequestGuards, limit=rate_limit, origins=origins)
     application.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]

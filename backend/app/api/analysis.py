@@ -264,59 +264,8 @@ async def _finish(
 ) -> dict[str, Any]:
     result = await _analyze(prepared, context)
     if image_ocr and extraction:
-        from app.modules.phishing.investigations import screenshot_cues
-        from app.schemas.analysis import Signal
-
-        # Actual extraction only: user caption cannot pretend to be visible brand evidence.
-        ocr_text = extraction.text or ""
-        ocr_entities, urls_complete = extract_entities_bounded(ocr_text)
-        visual = screenshot_cues(
-            ocr_text, ocr_entities.urls, extraction.complete and urls_complete
-        )
-        result["visual_assessment"] = visual
-        if visual["observations"] and result["risk_level"] == "SAFE":
-            result["risk_level"] = "UNKNOWN"
-            result["status"] = "NEED_REVIEW"
-            result["reasons_vi"] = [
-                "Ảnh nhắc thương hiệu; chưa xác minh tính thật giả của website/logo."
-            ]
-        if visual["credential_prompt"] and any(
-            observation["different_origins"] for observation in visual["observations"]
-        ):
-            result["signals"].append(
-                Signal(
-                    module="phishing",
-                    code="SCREENSHOT_BRAND_DOMAIN_REVIEW",
-                    severity="medium",
-                    hard=False,
-                    source="rule",
-                    confidence="low",
-                    message_vi=(
-                        "Ảnh nhắc thương hiệu, yêu cầu đăng nhập và URL khác tên miền đối chiếu."
-                    ),
-                    evidence=(
-                        "Đối chiếu chữ OCR; cần xác minh độc lập, chưa chứng minh giả mạo logo."
-                    ),
-                ).model_dump()
-            )
-            if result["risk_level"] in {"SAFE", "UNKNOWN"}:
-                result["risk_level"] = "SUSPICIOUS"
-                if result["status"] == "NEED_REVIEW":
-                    result["status"] = "ANALYZED"
-            result["reasons_vi"] = [result["signals"][-1]["message_vi"], *result["reasons_vi"]][:3]
-            if "phishing" not in result["modules_run"]:
-                result["modules_run"].append("phishing")
-                result["module_statuses"].append(
-                    {
-                        "module": "phishing",
-                        "status": "PARTIAL",
-                        "error_code": None,
-                    }
-                )
-                result["status"] = "PARTIAL"
-                result["category"] = (
-                    "MULTI" if len(result["modules_run"]) > 1 else "PHISHING"
-                )
+        # Retain the OCR overflow guard without guessing brand/logo authenticity.
+        _, urls_complete = extract_entities_bounded(extraction.text or "")
         if not urls_complete:
             result["status"] = "PARTIAL"
             if result["risk_level"] == "SAFE":

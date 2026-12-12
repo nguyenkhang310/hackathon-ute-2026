@@ -69,16 +69,49 @@ def test_health_does_not_infer_or_claim_readiness(app, monkeypatch):
     assert response.json()["capabilities"]["audio"] == "optional_local_unvalidated"
 
 
-def test_http_success_still_unknown_when_negative_model_and_no_match(app):
+def test_complete_negative_url_assessment_reports_no_detected_risk(app):
     response = call(app, json={"input_type": "url", "url": "https://ordinary.example"})
     result = response.json()
     assert response.status_code == 200
-    assert result["status"] == "NEED_REVIEW"
-    assert result["risk_level"] == "UNKNOWN"
+    assert result["status"] == "ANALYZED"
+    assert result["risk_level"] == "SAFE"
+    assert result["signals"] == []
+    assert "Chưa phát hiện rủi ro" in result["reasons_vi"][0]
     assert result["risk_score"] is None
     assert result["analysis_mode"] == "REAL"
     assert result["modules_run"] == ["phishing"]
     assert len(result["phishing_details"]["stages"]) == 4
+
+
+@pytest.mark.parametrize("ti_status", ["UNAVAILABLE", "SKIPPED_SENSITIVE", "NOT_CONFIGURED"])
+def test_clean_url_cannot_be_safe_when_threat_lookup_is_incomplete(app, monkeypatch, ti_status):
+    async def incomplete(_: str):
+        return {"status": ti_status}
+
+    monkeypatch.setattr(pipeline, "lookup_threat", incomplete)
+    result = call(app, json={"input_type": "url", "url": "https://ordinary.example"}).json()
+    assert result["risk_level"] == "UNKNOWN" and result["status"] == "PARTIAL"
+    assert result["signals"] == []
+
+
+def test_clean_url_cannot_be_safe_without_model(app, monkeypatch):
+    monkeypatch.setattr(pipeline, "predict_local", lambda _: {"status": "unavailable"})
+    result = call(app, json={"input_type": "url", "url": "https://ordinary.example"}).json()
+    assert result["risk_level"] == "UNKNOWN" and result["status"] == "PARTIAL"
+    assert result["analysis_mode"] == "RULES_ONLY"
+
+
+def test_url_persistence_failure_downgrades_clean_result(app):
+    class BrokenRepository:
+        async def save_analysis(self, *args):
+            raise RuntimeError("private-database-secret")
+
+    app.state.database_configured = True
+    app.state.repository = BrokenRepository()
+    response = call(app, json={"input_type": "url", "url": "https://ordinary.example"})
+    assert response.json()["risk_level"] == "UNKNOWN"
+    assert response.json()["status"] == "PARTIAL"
+    assert "private-database-secret" not in response.text
 
 
 @pytest.mark.parametrize(
@@ -555,9 +588,8 @@ def test_many_ocr_urls_keep_http_result_and_late_hard_rule(app, monkeypatch, url
     assert otp["hard"] and otp["source"] == "rule"
     assert len(result["entities"]["urls"]) <= 10
     assert "OCR_PRIVATE_TOKEN" not in response.text
-    assert "caption.example.net" not in json.dumps(result["visual_assessment"])
+    assert "visual_assessment" not in result
     if url_count > 100:
-        assert not result["visual_assessment"]["extraction_complete"]
         assert any("quá nhiều URL" in limit for limit in result["limitations_vi"])
     assert paths and all(not path.exists() for path in paths)
 

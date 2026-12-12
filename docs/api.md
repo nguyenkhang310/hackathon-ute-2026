@@ -467,7 +467,7 @@ Không public history trong P0. DB lưu masked metadata; temp xóa ở mọi nh�
 
 ## Phishing investigations — mở rộng sau P0
 
-Cùng app FastAPI, không server/database riêng. Hai POST `/api/v1/phishing/graph` và `/api/v1/phishing/redirects` dùng guard Origin/Host/loopback, rate 20 request/phút/peer/process và admission chung. Body tối đa 32 KiB; response no-store/nosniff. Không auth/public history, chưa phục vụ production. Graph/redirect không đổi risk của `/analyze` và không lưu case.
+Cùng app FastAPI, không server/database riêng. POST `/api/v1/phishing/graph` dùng guard Origin/Host/loopback, rate 20 request/phút/peer/process và admission chung. Body tối đa 32 KiB; response no-store/nosniff. Không auth/public history, chưa phục vụ production. Graph không đổi risk của `/analyze` và không lưu case.
 
 ### POST /api/v1/phishing/graph
 
@@ -486,20 +486,12 @@ JSON strict `{ "urls": ["https://shop.example.com/", "https://login.example.com/
 
 Ví dụ giả lập. PSL offline gồm private suffix, nên hai tenant `alice.github.io`/`bob.github.io` không bị gộp. Bỏ path/query/fragment/userinfo và dedup origin trước xuất; hostname có redaction bị bỏ để tránh nối giả. Edge không chứng minh chung owner, danh tính hay nhóm lừa đảo. Không đọc database/history/case của người khác, không DNS/HTTP.
 
-### POST /api/v1/phishing/redirects
+### Tính năng đã bỏ và xử lý ảnh hiện hành
 
-JSON strict `{ "url": "http://github.com/", "consent": true }`; URL 1–2048 ký tự, consent bắt buộc boolean thật. Thiếu đồng ý hoặc `PHISHING_REDIRECT_ENABLED=false` → `DISABLED`, không mở Docker/network. Mặc định server tắt. Một worker investigation/process, bận trả 503 `ANALYSIS_BUSY` theo envelope error chung; 429 khi hết rate, 413 khi quá body.
+Theo phản hồi Nghĩa 12/12/2026, đã gỡ endpoint `/api/v1/phishing/redirects` (404), worker Docker HEAD và cờ `PHISHING_REDIRECT_ENABLED`. Không còn field `visual_assessment` hoặc signal `SCREENSHOT_BRAND_DOMAIN_REVIEW`; chữ nhắc thương hiệu trong ảnh không tự tạo phán đoán giả mạo. OCR/QR/receipt và phân tích URL từ OCR vẫn hoạt động qua pipeline chung. Nhận diện thương hiệu từ ảnh chụp toàn trang chưa triển khai.
 
-Response `{status, hops: [{origin, status_code}], cross_domain, limitations_vi}`. Tối đa 4 hop, ngân sách kiểm tra 30 giây; cleanup sau hủy có thể thêm tối đa 3 giây. Status: `DISABLED`, `SKIPPED_SENSITIVE`, `BLOCKED_INPUT`, `BLOCKED_ADDRESS`, `INVALID_RESPONSE`, `TIMEOUT`, `UNAVAILABLE`, `COMPLETE`, `HTTP_ERROR`, `LOOP`, `HOP_LIMIT`. HTTP 200 với status nghiệp vụ không có nghĩa link an toàn.
+OCR hoặc tổng chữ kèm ảnh vượt 100 URL: giữ tối đa 100 candidate trong RAM, trả PARTIAL thay vì làm mất kết quả module khác. Không cắt chữ chỉ để giảm URL; vẫn xét trong tối đa 10.000 ký tự. Phishing chỉ kiểm tối đa 10 URL. Cảnh báo hard/DANGEROUS đã có được giữ; không thêm module Phishing chỉ từ tên thương hiệu. Category MULTI khi có hơn một module thực sự chạy. JSON text/URL vẫn strict, quá giới hạn trả 422.
 
-Trước MỖI hop: chỉ HTTP/S root của registered domain hoặc www, không IP literal/port/path/query/fragment/userinfo/subdomain riêng. Đích nhạy cảm không được gửi/echo. Mỗi HEAD ở container mới, DNS resolve một lần, chặn mọi answer nonpublic/multicast/IPv4-mapped/6to4/Teredo/NAT64, socket nối checked address, TLS kiểm hostname/chứng chỉ. Không GET/body/JS/cookie/file download. Image official pin trong redirects.py; API không pull image. Không Docker/image thì UNAVAILABLE, core vẫn hoạt động. Docker bridge không thay egress firewall; chỉ local dev, không tuyên bố isolation tuyệt đối.
+### Kết quả URL không phát hiện nguy cơ
 
-HEAD có thể khác navigation browser. UI nói rõ chỉ kiểm URL gốc sau mask, không đường dẫn link nhập. Chuyển domain chỉ là thông tin cần đối chiếu, không bằng chứng phishing. Không tự chạy worker từ `/analyze`.
-
-### Ảnh: visual_assessment tùy chọn của /analyze
-
-Chỉ image OCR thật (không QR decode/caption) có object `visual_assessment` với `basis=OCR_TEXT_ONLY`, `logo_authenticity=UNVERIFIED`, `status=NEED_REVIEW|NO_BRAND_CUE|UNREADABLE`, `credential_prompt`, `extraction_complete`, `observations`, `limitations_vi`. Mỗi observation có `brand`, `official_domain`, `reference_url`, `different_origins`. Catalog ban đầu 3 brand: Vietcombank/BIDV/MoMo; tham chiếu public domain, không live xác thực tổ chức. Chữ nhắc thương hiệu cùng URL khác domain chưa chứng minh giả mạo. Chưa nhận diện pixel/logo hoặc pháp y ảnh.
-
-Có brand + yêu cầu login/password/OTP + domain khác → signal `SCREENSHOT_BRAND_DOMAIN_REVIEW`, rule/medium/low/hard=false. SAFE/UNKNOWN nâng SUSPICIOUS; DANGEROUS không bị hạ. Chỉ brand mà chưa xác minh thì không giữ SAFE. Field này không đổi schema DB; chỉ metadata/signal đã mask lưu theo repository hiện hữu. UI details đóng sẵn. `phishing_details.graph` cũng là graph current input, không điều tra liên case.
-
-OCR hoặc tổng chữ kèm ảnh vượt 100 URL: giữ tối đa 100 candidate trong RAM, đánh dấu thiếu coverage và trả PARTIAL thay vì làm mất kết quả module khác. Không cắt bỏ phần chữ để giới hạn URL; vẫn xét trong tối đa 10.000 ký tự. Pipeline Phishing chỉ kiểm tối đa 10 URL như trước. Đối chiếu ảnh lấy URL từ chính chữ OCR, không dùng URL trong caption thay thế. `visual_assessment.extraction_complete=false` khi không giữ đủ URL; cảnh báo hard/DANGEROUS đã có được giữ nguyên. Category chỉ MULTI nếu có nhiều hơn một module, chỉ Phishing thì PHISHING. JSON text/URL vẫn dùng extractor strict, quá giới hạn trả 422.
+Phishing chỉ trả `SAFE`, `ANALYZED`, `REAL` khi tất cả URL trong phạm vi đã qua validation/rules, local ML hợp lệ âm tính và TI `NO_MATCH`, extraction đủ, không có signal. Web/extension ghi **Chưa phát hiện rủi ro**, không chứng nhận website chính chủ. Một bước thiếu, URL nhạy cảm bị bỏ tra cứu, quá 10 URL, model/TI lỗi hoặc persistence lỗi thì không giữ SAFE; báo UNKNOWN/PARTIAL nếu chưa có bằng chứng đáng ngờ. ML positive/rule đáng ngờ/TI MATCH và hard floor của module khác giữ nguyên. Gemini chỉ giải thích, không cấp SAFE.

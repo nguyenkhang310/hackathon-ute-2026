@@ -1,5 +1,56 @@
 # ShipCODE SENTINAL — Status Trung Nghĩa
 
+## Hiện hành — chỉnh UX và thu gọn mở rộng theo phản hồi Nghĩa
+
+Baseline `70e085b`, ngày 12/12/2026. Manager tự kiểm; **không phải Gatekeeper PASS**.
+Đợt này giữ core Phishing/Assistant, không sửa Voice/native/Job hoặc database schema.
+
+| Hạng mục | Kết quả và phạm vi |
+| --- | --- |
+| N-X01 ScamGraph | Khôi phục SVG vòng tròn/panel chi tiết cũ, animation đổi tâm360ms và keyboard/reduced-motion. Mặc định Minh họa ghi rõ dữ liệu giả; URL của bạn gọi API thật, tối đa10 URL, giữ node độc lập, không bịa report/risk/date. Đường nối chỉ cùng registered domain, không chứng minh cùng chủ sở hữu/nhóm lừa đảo. |
+| QR camera | Chỉ xuất hiện tại Liên kết & QR → Ảnh QR. Decoder local giữ nguyên, chưa kiểm camera điện thoại thật. |
+| Kết quả sạch | SAFE hiển thị “Chưa phát hiện rủi ro” khi rules đầy đủ, mọi URL có model âm hợp lệ, TI NO_MATCH, extraction đủ và không signal. Thiếu nguồn/ML/coverage vẫn UNKNOWN/PARTIAL; persistence failure hạ SAFE. Không bảo đảm website an toàn. |
+| N-X02 / N-X03 | REMOVED: OCR brand cue, field/signal/UI visual; Docker worker/root-only redirect và API/flag/UI. Endpoint redirects trả404. OCR, receipt và URL trong ảnh vẫn giữ; ảnh chụp toàn trang/model logo chưa triển khai. |
+| OCR overflow | Giữ guard >100 URL: PARTIAL, không mất module khác, không hạ DANGEROUS/hard, không dùng caption làm evidence ảnh. |
+
+**Luồng:** URL → validation/rules → local ML → TI → risk có kiểm coverage → persistence →
+web/extension hiển thị nhãn backend. Gemini chỉ giải thích evidence. ScamGraph là API riêng
+cho input hiện tại, không DNS/HTTP/history. Gỡ các mở rộng có coverage thấp giúp tập trung
+URL/QR, Unicode, ML/TI, benchmark và extension. Không thêm dependency, model hoặc file source.
+
+**Bằng chứng sau thay đổi:**
+
+| Kiểm tra | Lệnh/phạm vi và kết quả quan sát |
+| --- | --- |
+| Focused backend | Trong backend: `.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider app/modules/phishing/test_investigations.py tests/integration/test_phishing_http.py tests/integration/test_phishing_visual_contract.py -q` → **90 passed**, 5,01s, exit0. Fake upstream; gồm negative complete, nguồn thiếu, DB fail, không đoán logo, OCR overflow và route404. |
+| Backend scoped + PostgreSQL | `.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider -q app/modules/phishing app/modules/job_scam app/modules/scam_assistant app/services/ai_provider/test_provider.py app/database app/bots tests` → **1.777 passed +198 subtests**, 89,23s, exit0. DSN test nạp kín từ .env, bỏ key khỏi process, AI_PROVIDER=mock, ALLOW_EXTERNAL_MEDIA=false, PHISHING_GEMINI_EXPLANATIONS=false; gồm9PostgreSQL thật. Không Voice suite. Số test giảm do gỡ feature/test redirect và brand cue; không skip test lỗi. |
+| Ruff / mypy | Ruff8Python files đạt; mypy6runtimefiles `--follow-imports=silent --no-incremental` đạt. Không khẳng định toàn repo type-clean. |
+| Web | Trong frontend/web: `npm test -- --run` → **73 passed /4files**; `npm run build` → TypeScript/Vite đạt,170modules. Cảnh báo bundle501,20kB, không chặn build. |
+| Extension | Từ root: `node --test frontend/extension/contract.test.mjs` → **8 passed**. Đổi SAFE label; Load unpacked thật chưa chạy lại đợt này. |
+| Chrome thật | Private smoke `backend/.venv/Scripts/python.exe -B docs-nghia/investigations_browser_smoke.py`: graph API thật3nodes/1edge, che token, không fake report, keyboard đổi tâm/animation; 1440px/390px không tràn trang, reduced-motion tức thời. QR camera/tab và SAFE/UNKNOWN dùng response giả lập chỉ để kiểm UI, không chứng minh external/model accuracy. Bằng chứng JSON/ảnh ở docs-nghia/evaluation, ignored. |
+
+Một warning Starlette/httpx deprecation có sẵn. Không kiểm lại chất lượng model/external
+benchmark hay Gemini live trong đợt này. Backend8000 đã restart, Vite5173 nạp bản mới;
+không mở poller Telegram thứ hai hoặc thay container/volume PostgreSQL.
+
+**Tự thử:** reload web → ScamGraph/Minh họa; URL của bạn nhập shop.example.com và
+login.example.com có https:// để xem quan hệ. Liên kết không có camera; Ảnh QR mới có.
+Thiếu TI/model thật vẫn báo chưa đủ dữ liệu, không đổi nhãn để che lỗi nguồn.
+
+**Phản biện:** “SAFE có bảo đảm không?” — Không, chỉ chưa phát hiện trong phạm vi đã kiểm.
+“Cùng domain là cùng kẻ lừa?” — Không. “Đã xác thực logo/ảnh giả chưa?” — Chưa; OCR đọc
+chữ/receipt không phải model nhận diện thương hiệu từ ảnh toàn trang. Hướng Phishpedia
+đã đọc README để xác định khoảng trống, chưa tải weights/dataset hoặc tích hợp.
+
+Repo-file-lifecycle, frontend-design và hackathon-test-evidence được đọc/thực hiện theo
+phần việc; đợt này chạy tuần tự, không spawn agent. Không stage dataset NK hoặc tài liệu
+cá nhân ignored. SHA và kết quả push xác minh tại bàn giao cuối.
+
+---
+
+**LỊCH SỬ:** Các checkpoint bên dưới giữ để truy vết; mô tả visual/redirect và nhãn cũ
+đã được thay thế bởi mục hiện hành ở trên. Không dùng chúng làm hướng dẫn tính năng mới.
+
 ## Kiểm lại findings Gatekeeper — OCR nhiều URL và category
 
 Baseline đã push/xác minh remote là `7325e94`, không còn working tree 19 file của

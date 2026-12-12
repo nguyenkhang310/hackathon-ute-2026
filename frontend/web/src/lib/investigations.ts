@@ -12,24 +12,7 @@ export const urlGraphSchema = z.object({
   if (ids.size !== graph.nodes.length || graph.edges.some(e => !ids.has(e.source) || !ids.has(e.target) || e.source === e.target))
     ctx.addIssue({ code: 'custom', message: 'Invalid graph references' })
 })
-export const visualSchema = z.object({
-  basis: z.literal('OCR_TEXT_ONLY'), status: z.enum(['NEED_REVIEW', 'NO_BRAND_CUE', 'UNREADABLE']),
-  credential_prompt: z.boolean(), extraction_complete: z.boolean(), logo_authenticity: z.literal('UNVERIFIED'),
-  observations: z.array(z.object({
-    brand: z.string().max(50), official_domain: z.string().max(100),
-    reference_url: z.string().url().startsWith('https://www.').max(200),
-    different_origins: z.array(origin).max(10),
-  })).max(3),
-  limitations_vi: z.array(z.string().max(500)).max(5),
-})
-export const redirectSchema = z.object({
-  status: z.enum(['DISABLED', 'SKIPPED_SENSITIVE', 'BLOCKED_INPUT', 'BLOCKED_ADDRESS', 'INVALID_RESPONSE', 'TIMEOUT', 'UNAVAILABLE', 'COMPLETE', 'HTTP_ERROR', 'LOOP', 'HOP_LIMIT']),
-  hops: z.array(z.object({ origin, status_code: z.number().int().min(100).max(599) })).max(4),
-  cross_domain: z.boolean(), limitations_vi: z.array(z.string().max(500)).max(5),
-})
-export type RedirectReport = z.infer<typeof redirectSchema>
-
-export async function investigate<T>(kind: 'graph' | 'redirects', payload: unknown, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
+export async function investigate<T>(kind: 'graph', payload: unknown, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
   const base = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/+$/, '').replace(/\/api\/v1$/, '')
   const response = await fetch(`${base}/api/v1/phishing/${kind}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),

@@ -169,8 +169,9 @@ def _signal(
 async def analyze_phishing(prepared: PreparedInput, context: AnalysisContext) -> dict[str, Any]:
     """Return the public v1 result plus optional, evidence-only phishing_details.
 
-    This local MVP policy deliberately never concludes SAFE. ML probabilities
-    describe the URL classifier, not a calibrated product risk score.
+    A clean, fully covered result is SAFE (no risk detected by these checks),
+    never a certificate of authenticity. Missing stages remain UNKNOWN/PARTIAL.
+    ML probabilities describe the classifier, not a calibrated product risk score.
     """
     extracted = context.prepared_entities or context.extract_entities(prepared.text or "")
     candidates = list(dict.fromkeys(prepared.urls or extracted.urls))
@@ -271,6 +272,8 @@ async def analyze_phishing(prepared: PreparedInput, context: AnalysisContext) ->
         or sum(s["severity"] == "low" for s in signals) >= 2
     ):
         risk = "SUSPICIOUS"
+    elif valid and not incomplete and not signals:
+        risk = "SAFE"
     details: dict[str, Any] = {
         "graph": request_graph(valid),
         "url_findings": [url_finding(raw) for raw in valid],
@@ -354,7 +357,11 @@ async def analyze_phishing(prepared: PreparedInput, context: AnalysisContext) ->
         "analysis_mode": "REAL" if any(v["status"] == "ok" for v in ml_results) else "RULES_ONLY",
         "signals": signals[:200],
         "reasons_vi": [s["message_vi"] for s in signals[:3]]
-        or ["Chưa có đủ bằng chứng để xác nhận URL an toàn hoặc nguy hiểm."],
+        or [
+            "Chưa phát hiện rủi ro qua quy tắc URL, model local và nguồn cảnh báo."
+            if risk == "SAFE"
+            else "Chưa kiểm tra đủ dữ liệu để đánh giá liên kết."
+        ],
         "recommendations_vi": [
             "Không nhập mật khẩu, OTP hoặc chuyển tiền từ liên kết chưa xác minh.",
             "Tự mở ứng dụng hoặc website chính thức để kiểm tra qua kênh độc lập.",

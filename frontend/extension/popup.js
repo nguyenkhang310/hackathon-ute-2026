@@ -1,7 +1,7 @@
 import { API_URL, validInput, parseAnalysis, readJsonBounded, highlightParts } from "./contract.mjs";
 
 const byId = id => document.getElementById(id);
-const labels = { SAFE:"Chưa thấy dấu hiệu rủi ro", SUSPICIOUS:"Có dấu hiệu đáng ngờ", DANGEROUS:"Cảnh báo nguy hiểm", UNKNOWN:"Chưa đủ bằng chứng" };
+const labels = { SAFE:"Chưa phát hiện rủi ro", SUSPICIOUS:"Có dấu hiệu đáng ngờ", DANGEROUS:"Cảnh báo nguy hiểm", UNKNOWN:"Chưa đủ bằng chứng" };
 const states = { ANALYZED:"Đã phân tích", NEED_REVIEW:"Cần xác minh thêm", PARTIAL:"Kết quả còn thiếu một phần", ERROR:"Phân tích chưa hoàn tất" };
 const modes = { REAL:"Có model thật", RULES_ONLY:"Chỉ quy tắc", MOCK:"Dữ liệu giả lập" };
 const tiLabels = { MATCH:"Khớp nguồn cảnh báo", NO_MATCH:"Không thấy bản ghi khớp", UNAVAILABLE:"Dịch vụ chưa khả dụng", SKIPPED_SENSITIVE:"Giữ URL nhạy cảm ở local", NOT_CONFIGURED:"Chưa cấu hình nguồn" };

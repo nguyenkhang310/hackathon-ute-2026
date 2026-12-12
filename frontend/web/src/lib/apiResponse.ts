@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AnalyzeResponse } from "./types";
-import { urlGraphSchema, visualSchema } from './investigations';
+import { urlGraphSchema } from './investigations';
 
 const moduleId = z.enum(["scam_assistant", "phishing", "voice_scam", "job_scam"]);
 const probability = z.number().min(0).max(1).nullable();
@@ -163,7 +163,6 @@ const response = z
     ),
     limitations_vi: z.array(z.string()),
     phishing_details: phishingDetails.optional(),
-    visual_assessment: visualSchema.nullish(),
     job_details: jobDetails,
     voice_assessment: voiceAssessment.nullish(),
     receipt_assessment: receiptAssessment.nullish(),
@@ -190,7 +189,6 @@ export function parseApiResponse(value: unknown): AnalyzeResponse {
   const v = response.parse(value);
   return {
     ...v,
-    visual_assessment: v.visual_assessment ?? undefined,
     job_details: v.job_details ?? undefined,
     voice_assessment: v.voice_assessment ?? undefined,
     receipt_assessment: v.receipt_assessment ?? undefined,

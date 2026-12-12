@@ -140,7 +140,6 @@ export interface JobScorecard {
 }
 
 export interface AnalyzeResponse {
-  visual_assessment?: VisualAssessment;
   case_id: string;
   status: Status;
   category: Category;
@@ -190,16 +189,6 @@ export interface UrlGraph {
   scope: 'CURRENT_INPUT';
   nodes: { id: string; origin: string }[];
   edges: { source: string; target: string; relation: 'SAME_REGISTERED_DOMAIN' }[];
-}
-
-export interface VisualAssessment {
-  basis: 'OCR_TEXT_ONLY';
-  status: 'NEED_REVIEW' | 'NO_BRAND_CUE' | 'UNREADABLE';
-  credential_prompt: boolean;
-  extraction_complete: boolean;
-  logo_authenticity: 'UNVERIFIED';
-  observations: { brand: string; official_domain: string; reference_url: string; different_origins: string[] }[];
-  limitations_vi: string[];
 }
 
 export class AnalysisError extends Error {

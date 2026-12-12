@@ -8,7 +8,6 @@ import { jobHeadline } from '../lib/jobScore'
 import ScamExplanation from './ScamExplanation'
 import I from './icons'
 import PhishingDetails from './PhishingDetails'
-import { VisualEvidence } from './InvestigationEvidence'
 import JobDetails from './JobDetails'
 
 interface Props {
@@ -260,7 +259,6 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
             <PhishingDetails details={r.phishing_details} />
           </details>
         ) : <PhishingDetails details={r.phishing_details} />)}
-        {r.visual_assessment && <VisualEvidence assessment={r.visual_assessment} />}
 
         {!compactJob && jobBasis.length > 0 && (
           <Section title="Nguồn đối chiếu">

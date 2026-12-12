@@ -10,7 +10,7 @@
 
 - Tạo detector async theo interface chuẩn, rules và tests/fixtures. Không route HTTP, DB riêng hoặc cross-import detector.
 - URL/QR → parse/normalize → evidence/signals. Không network fetch/redirect/browser navigation; test phải kiểm không phát sinh network.
-- Ngoại lệ được user giao sau P0: endpoint opt-in `api/phishing.py` gọi Docker worker riêng cho HEAD URL gốc công khai; không gọi từ core/detector hoặc tự follow redirect. Giữ đồng ý của người dùng, kiểm quyền riêng tư/DNS mỗi hop và các giới hạn ở docs/api.md. Graph chỉ current input; đối chiếu ảnh chỉ chữ OCR, không tự nhận đã xác thực logo.
+- ScamGraph chỉ quan hệ cùng tên miền trong current input, không DNS/history. Đã gỡ redirect worker và OCR brand cue theo phản hồi Nghĩa; không tự phục hồi hoặc quảng bá visual phishing toàn trang.
 - IDN/punycode/lookalike/brand trong subdomain/IP/shortener là dấu hiệu có ngữ cảnh. HTTPS không là chứng nhận; TLD lạ không tự hard/dangerous.
 - QR local decoder: URL đi Phishing, text gửi orchestrator xử lý, lỗi/không đọc được trả limitation rõ; không tự mở đích.
 - Entity extraction ở `services/preprocessing/text.py`; redaction dùng helper Trung Khang, không để user/password/query nhạy cảm ra log/response/DB.
