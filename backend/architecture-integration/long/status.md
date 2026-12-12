@@ -1,5 +1,10 @@
 # ShipCODE SENTINAL — Status của Long
 
+## 13/12/2026 — bổ sung kịch bản demo vào tài liệu Job
+
+- Cập nhật `job-scam-module-explained.md` mục 7 theo `job-scam-manual-test-cases.md` (T1–T5, điểm và nhãn đã ghi) và outline Slide 05 (Telegram + Web). Có thứ tự thao tác, lời thuyết minh, nguyên văn cả năm tin giả lập/câu Telegram, năm URL công khai, chuẩn bị và phương án dự phòng; tách Telegram chưa có log trong bộ T1–T5 và URL chưa chạy qua app. Không sửa file ca thử gốc, source, API hoặc UI.
+- Kiểm tra tài liệu: 36 link nội bộ tồn tại, cả năm khối tin T1–T5 khớp nguyên văn file ca thử và đủ năm URL tham chiếu, `git diff --check` PASS. Không chạy lại API/Gemini/Telegram; kết quả demo mới vẫn NOT_TESTED cho phiên này.
+
 ## 13/12/2026 — tài liệu giải thích Job Scam để thuyết trình
 
 - Theo yêu cầu người dùng, thêm `job-scam-module-explained.md` trong phần tài liệu Long: luồng text/ảnh/link/Telegram, rule và AI, scorecard/nhãn, nguồn pháp luật/lương/VietQR/catalog, ca thử và cách trả lời phản biện. Tài liệu dựa trên `Long_fix` HEAD `9e4d1fe` và tách riêng các sửa đổi Job/UI chưa commit của đợt đã dừng; không sửa source/API/UI.

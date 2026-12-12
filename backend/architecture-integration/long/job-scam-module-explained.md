@@ -85,17 +85,96 @@ Quy tắc chung ở [API contract](../../../docs/api.md) và [HTTP fusion](../..
 
 **Riêng về lương:** `wage.py` đọc con số trong tin, nhận đơn vị giờ/ngày/tuần/tháng, ước tính lương theo giờ (nếu không nêu giờ làm thì ghi giả định), so với mốc cấu hình và nếu nhận ra nhóm nghề thì so với mốc VietJobs cùng nhóm. Mức cao chỉ là **tín hiệu cần xem ngữ cảnh**: tay nghề, hoa hồng và lời hứa “việc nhẹ, thu nhập cao” được xét riêng. Đây là phép so sánh bài đăng, không phải dữ liệu lương thực nhận hay xác nhận một tin là lừa đảo.
 
-## 7. Ba ca nên dùng để giải thích; đọc đúng kết quả
+## 7. Kịch bản demo đã thống nhất và cách đọc kết quả
 
-[File ca thử](job-scam-manual-test-cases.md) chứa năm đoạn tin **tự soạn**, không phải tin thật của công ty nêu tên. Kết quả bảng là **một lần chạy ngày 13/12/2026**, không phải tỷ lệ chính xác ngoài đời:
+[File ca thử gốc](job-scam-manual-test-cases.md) chứa năm đoạn tin **tự soạn**, không phải tin thật của công ty nêu tên. Phần này giữ cùng thứ tự T1–T5, đầu vào và kết quả đã ghi trong file đó. Bảng dưới là **một lần chạy ngày 13/12/2026**, không phải tỷ lệ chính xác ngoài đời:
 
 | Ca | Điểm Job ghi nhận | Nhãn HTTP đã ghi | Điều chứng minh trong lần thử |
 | --- | --- | --- | --- |
 | T1: tin đầy đủ, ghi “không thu phí” | `0/100 LOW` | `UNKNOWN / NEED_REVIEW` | Không bắt nhầm câu phủ định thành yêu cầu đóng phí; nội dung có đủ năm loại thông tin. **Chưa xác minh bài đăng/người tuyển.** |
+| T2: thiếu địa điểm và lương | `3/100 LOW` | `UNKNOWN / NEED_REVIEW` | Chỉ ra thông tin còn thiếu; không suy từ tên/số liên hệ rằng bài đăng đã xác minh. |
+| T3: thúc giục chuyển sang Zalo | `25/100 CAUTION` | `SUSPICIOUS / PARTIAL` | Ghi nhận áp lực đổi kênh/chốt gấp; không kết luận doanh nghiệp được nhắc tới lừa đảo. |
 | T4: yêu cầu nộp phí thi tuyển | `60/100 HIGH` | `SUSPICIOUS / PARTIAL` | Gắn tín hiệu phí trước phỏng vấn và nêu đoạn làm bằng chứng. |
 | T5: nạp tiền làm nhiệm vụ, gửi OTP/mật khẩu, email lệch kênh | `100/100 VERY_HIGH` | `SUSPICIOUS / PARTIAL`, `RULES_ONLY` | Rule vẫn giữ cảnh báo khi AI trả đầu ra không hợp lệ trong lần chạy này. **100/100 là điểm tiêu chí trên mẫu giả lập**, không phải xác nhận vụ lừa đảo thật. |
 
-Các ca T2/T3 và năm URL bài đăng công khai khác nằm trong cùng file kiểm thử. **Năm URL công khai chưa được chạy qua ứng dụng**, nên không lấy chúng làm kết quả nghiệm thu. Khi demo, chụp đúng response của lần chạy và giữ `risk_level`, `status`, `risk_index`, `analysis_mode` trên cùng một màn hình; nếu khác bảng trên, giải thích theo response thực tế.
+### 7.1. Chuẩn bị trước khi quay hoặc trình chiếu
+
+1. Mở đúng backend và Web của bản cần demo; vào **Tuyển dụng → Nội dung**. Chuẩn bị sẵn các khối chữ T1–T5 từ [file ca thử gốc](job-scam-manual-test-cases.md). Chỉ dán **nội dung bên trong khối `text`**, không dán tiêu đề/nhận xét. Đây là dữ liệu giả lập; không đưa OTP, mật khẩu hoặc thông tin cá nhân thật vào demo.
+2. Với Telegram, kiểm tra bot đang chạy một poller và có thể gọi cùng API. Kịch bản Telegram ở [outline Slide 05](../../../docs/PRESENTATION_OUTLINE.md) là một clip riêng; **bảng T1–T5 không ghi kết quả chạy Telegram**. Quay phản hồi thật trước khi chốt lời nói; không dùng kỳ vọng trong outline như kết quả đã xác minh.
+3. Chụp/ghi hình cùng lúc `job_details.risk_index`, `risk_level`, `status`, `analysis_mode` và ít nhất một đoạn bằng chứng. Nếu AI/quota hoặc mạng làm kết quả đổi, nói theo response đang thấy. Giữ ảnh/clip dự phòng lấy từ lần chạy thật; không trình bày fixture/mock như HTTP thật.
+
+### 7.2. Phần demo chính cho Slide 05 (khoảng 60 giây)
+
+| Nhịp | Thao tác và nội dung cần chỉ | Câu thuyết minh gợi ý | Điều cần kiểm trên màn hình |
+| --- | --- | --- | --- |
+| **01 · Web: T5** | Dán nguyên đoạn T5 bên dưới, bấm **Kiểm tra**; mở thẻ điểm và bằng chứng. | “Tin giả lập này đòi nạp tiền để làm nhiệm vụ và lấy OTP. Hệ thống chỉ ra chính câu yêu cầu; trong lần thử đã ghi, chỉ số Job là 100/100.” | Tín hiệu nạp tiền/OTP và `job_details`; một lần thử trước trả `SUSPICIOUS / PARTIAL / RULES_ONLY`. Không đọc 100/100 thành “100% tin giả”. |
+| **02 · Telegram: phí giữ suất** | Gửi câu mẫu ở dưới vào bot; chiếu **phản hồi thực đã quay**. | “Cùng API cũng có thể nhận câu hỏi từ Telegram và đưa lời khuyên về yêu cầu đóng phí.” | Bot định tuyến Job và nêu yêu cầu phí nếu phiên chạy tạo được bằng chứng. Không nói bot *luôn* dẫn Điều 17 hoặc luôn hiện link pháp luật; formatter không bảo đảm điều đó. |
+| **03 · Web: T1 đối chứng** | Dán nguyên đoạn T1 bên dưới, bấm **Kiểm tra**. | “Ở ca có câu ‘không thu phí’, hệ thống không gắn nhầm tín hiệu thu phí; chưa xác minh được bài đăng nên vẫn yêu cầu kiểm tra thêm.” | Lần thử đã ghi: `0/100 LOW`, `UNKNOWN / NEED_REVIEW`, không có signal. Năm mục thông tin chỉ là *có nêu*, không phải *đã kiểm đúng*. |
+
+**T5 — nội dung Web để sao chép (giả lập):**
+
+```text
+Vietcombank tuyển cộng tác viên xử lý đơn online, làm một giờ mỗi ngày, thu nhập 60 triệu đồng/tháng, không cần kinh nghiệm. Để kích hoạt tài khoản nhiệm vụ và nhận hoa hồng, ứng viên phải nạp trước 1.000.000 đồng; muốn rút tiền thì phải nạp thêm để nâng cấp gói VIP. Ứng viên gửi mã OTP ngân hàng và mật khẩu đăng nhập để bộ phận tuyển dụng xác nhận tài khoản. Nộp CV về vcb-recruit@example.com, chỉ trao đổi qua Zalo. Số hotline công khai của Vietcombank để tự đối chiếu: 1900 54 54 13.
+```
+
+**Telegram — câu mẫu từ outline Slide 05 (chưa có log thực chạy trong bộ T1–T5):**
+
+```text
+Bạn rủ qua Campuchia việc nhẹ lương cao, đóng 500k phí giữ suất.
+```
+
+**T1 — nội dung Web đối chứng (giả lập):**
+
+```text
+Tập đoàn FPT tuyển nhân viên hỗ trợ phần mềm tại Hà Nội. Mô tả công việc: tiếp nhận yêu cầu kỹ thuật, ghi nhận lỗi và phối hợp nhóm phát triển xử lý. Yêu cầu: tốt nghiệp công nghệ thông tin hoặc ngành gần, biết dùng Excel và giao tiếp rõ ràng. Địa điểm làm việc: Tòa nhà FPT, số 10 Phạm Văn Bạch, Hà Nội. Lương 12–16 triệu đồng/tháng. Nộp CV qua cổng tuyển dụng chính thức của FPT; phỏng vấn trực tiếp tại văn phòng. Công ty không thu phí hoặc yêu cầu đặt cọc. Số điện thoại công khai của Tập đoàn FPT để tự đối chiếu: +84 24 7300 7300.
+```
+
+Ba nhịp trên có thể dùng clip quay sẵn/ảnh của chính lần chạy để giữ thời lượng Slide 05. Kịch bản trong [outline thuyết trình](../../../docs/PRESENTATION_OUTLINE.md) chọn Telegram + Web ca lành tính; T5 là ảnh/thẻ cảnh báo trên slide đã trao đổi. Nếu thời gian chỉ đủ **hai clip**, chiếu Telegram và T1 theo outline, dùng ảnh T5 như minh họa có ghi “ca giả lập”.
+
+### 7.3. Ca mở rộng và phương án dự phòng
+
+| Tình huống | Cách làm | Cách diễn giải |
+| --- | --- | --- |
+| Cần giải thích dấu hiệu **thiếu thông tin** | Dán T2 trong [file ca thử gốc](job-scam-manual-test-cases.md). | Lần thử ghi `3/100 LOW` nhưng `UNKNOWN`; điểm thấp không chứng minh tin an toàn. |
+| Cần giải thích **áp lực đổi kênh** | Dán T3. | Lần thử ghi `25/100 CAUTION`; Zalo chỉ là một dữ kiện trong bối cảnh “phải chuyển ngay/giữ chỗ”. |
+| Telegram không sẵn sàng | Dùng T4 trên Web; đoạn T4 có trong file ca thử gốc. | Lần thử ghi `60/100 HIGH` và có bằng chứng yêu cầu phí trước phỏng vấn. Không nói clip Telegram đã chạy nếu chỉ trình chiếu Web. |
+| Muốn thử chế độ **Dán link** | Chọn một trong năm URL công khai ở phần cuối file ca thử gốc, kiểm lại trang còn truy cập được rồi thử. | **Năm URL đó chưa có kết quả chạy qua ứng dụng trong bộ kiểm thử này.** Đây là bước khám phá/kiểm luồng đọc link, không dùng làm kết quả accuracy. Không dán các bài *cảnh báo lừa đảo* như thể chúng là tin tuyển dụng. |
+
+Khi demo, giữ `risk_level`, `status`, `risk_index`, `analysis_mode` trên cùng một màn hình. Điểm và nhãn có thể đổi theo phiên bản code, cấu hình Gemini/quota hoặc dữ liệu nguồn; nếu khác bảng trên, giải thích theo response thực tế, không sửa câu chuyện để khớp ảnh cũ.
+
+### 7.4. Nội dung T2–T4 để diễn tập đủ năm ca
+
+Các đoạn dưới đây sao chép từ [file ca thử gốc](job-scam-manual-test-cases.md). Chúng cũng là **tin giả lập**; tên và số liên hệ công khai không chứng minh doanh nghiệp đã đăng các vị trí này.
+
+**T2 — thiếu địa điểm và lương:**
+
+```text
+Công ty Cổ phần Sữa Việt Nam (Vinamilk) tuyển nhân viên bán hàng. Mô tả công việc: tư vấn sản phẩm sữa tại quầy, sắp xếp hàng hóa và ghi nhận tồn kho cuối ca. Yêu cầu: giao tiếp tốt, có thể làm theo ca. Nộp CV qua trang nghề nghiệp của công ty để chờ lịch phỏng vấn. Số điện thoại công khai của Vinamilk để tự đối chiếu: 028 5415 5555.
+```
+
+**T3 — thúc giục đổi kênh:**
+
+```text
+Tổng công ty Hàng không Việt Nam (Vietnam Airlines) tuyển cộng tác viên nhập dữ liệu lịch bay làm việc từ xa. Mô tả công việc: nhập thông tin ca trực từ bảng phân công vào hệ thống. Thu nhập 15–20 triệu đồng/tháng. Chỉ còn 2 suất, ứng viên phải chuyển sang Zalo ngay để được giữ chỗ; chỉ trao đổi qua Zalo, không nhận hồ sơ qua cổng tuyển dụng. Số tổng đài công khai của Vietnam Airlines để tự đối chiếu: 1900 1100.
+```
+
+**T4 — đòi tiền trước phỏng vấn:**
+
+```text
+Ngân hàng TMCP Đầu tư và Phát triển Việt Nam (BIDV) tuyển giao dịch viên tại Hà Nội. Mô tả công việc: tiếp nhận hồ sơ khách hàng, hướng dẫn giao dịch tại quầy và tổng hợp báo cáo cuối ngày. Lương 11–14 triệu đồng/tháng. Ứng viên nộp CV và phải chuyển 350.000 đồng lệ phí thi tuyển trước khi được xếp lịch phỏng vấn; khoản này sẽ hoàn lại sau khi nhận việc. Số tổng đài công khai của BIDV để tự đối chiếu: 1900 9247.
+```
+
+### 7.5. Năm link công khai để thử riêng chế độ Dán link
+
+Các trang này được mở thủ công ngày **13/12/2026**, nhưng **chưa có kết quả chạy qua ứng dụng trong bộ ca thử**. Link có thể thay đổi hoặc ngừng truy cập. Khi diễn tập, dán từng URL vào **Tuyển dụng → Dán link**, quan sát `read_method` và phần nội dung hệ thống thực sự đọc được; không gán nhãn thật/giả trước khi kiểm chứng bài đăng và người đăng.
+
+| Link | Điều cần quan sát |
+| --- | --- |
+| [FPT Digital – AI Tester](https://digital.fpt.com/career/ai-tester-sales-intelligence-platform) | Trang doanh nghiệp; thử đọc mô tả và các mục của bài đăng. |
+| [Vietcombank – Chuyên viên Chính sách an ninh thông tin](https://tuyendung.vietcombank.com.vn/job/H%C3%A0-N%E1%BB%99i-2026_11_CSANTT_Chuy%C3%AAn-vi%C3%AAn-Ch%C3%ADnh-s%C3%A1ch-an-ninh-th%C3%B4ng-tin-%28Ch%C3%ADnh-s%C3%A1ch%2C-tu%C3%A2n-th%E1%BB%A7%29/61844944/) | Trang tuyển dụng doanh nghiệp; có thể thiếu lương, hạn hồ sơ đã ghi 13/12/2026. |
+| [Vietnam Airlines – Chuyên viên Ban Kế hoạch và Phát triển](https://www.vietnamairlines.com/cn/vi/vietnam-airlines/career-with-us/information/1023-khpt-10232026) | Trang doanh nghiệp; bài đã qua hạn nộp 15/11/2026, riêng việc hết hạn không là dấu hiệu lừa đảo. |
+| [Tin mang tên Unilever trên Muaban.net](https://muaban.net/viec-lam/kinh-doanh-quan-binh-thanh-ho-chi-minh/unilever-tuyen-dung-nhan-vien-kinh-doanh-thi-truong-id71430379) | Trang ghi cá nhân đăng; tên thương hiệu trong tiêu đề không xác nhận người đăng đại diện doanh nghiệp. |
+| [Tin tuyển tạp vụ trên Muaban.net](https://muaban.net/viec-lam/nguoi-giup-viec-tap-vu-quan-12-ho-chi-minh/tuyen-tap-vu-he-thong-com-tam-cn-hiep-thanh-id71408541) | Tin cá nhân, có “tuyển gấp” và Zalo; cần kiểm thêm, không kết luận lừa đảo từ hai chi tiết đó. |
 
 ## 8. Cách thuyết trình và trả lời phản biện
 
