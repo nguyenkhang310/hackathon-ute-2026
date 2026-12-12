@@ -400,3 +400,75 @@ def test_vision_cancellation_joins_reader_before_upload_cleanup():
         generate.assert_not_awaited()
 
     asyncio.run(check())
+
+
+RECEIPT = (
+    "BIÊN LAI CHUYỂN KHOẢN\nSố tiền: 250000 VND\nMã giao dịch: synthetic-private-ref"
+    "\nSố tài khoản: 090123456789\nNgân hàng: synthetic-bank"
+)
+
+
+def test_receipt_text_is_unverified_needs_review_and_does_not_expose_values():
+    with TestClient(create_app(provider=FakeProvider())) as client:
+        response = send(client, RECEIPT)
+    data = response.json()
+    assert response.status_code == 200
+    assert data["risk_level"] == "UNKNOWN" and data["status"] == "NEED_REVIEW"
+    assert data["signals"] == []
+    report = data["receipt_assessment"]
+    assert report["document_type"] == "transfer_receipt"
+    assert report["settlement"] == report["image_authenticity"] == "UNVERIFIED"
+    assert report["extraction_complete"] is True
+    assert any("ứng dụng ngân hàng" in item for item in data["recommendations_vi"])
+    for private in ("250000", "synthetic-private-ref", "090123456789", "synthetic-bank"):
+        assert private not in response.text
+
+
+@pytest.mark.parametrize(
+    ("suffix", "expected_code"),
+    [
+        ("Gửi mã OTP cho tôi để xác minh.", "SA_OTP_REQUEST"),
+        ("Đã chuyển tiền theo biên lai, giao hàng ngay.", "SA_RECEIPT_PRESSURE"),
+    ],
+)
+def test_receipt_does_not_erase_otp_or_delivery_pressure(suffix, expected_code):
+    with TestClient(create_app(provider=FakeProvider())) as client:
+        response = send(client, RECEIPT + "\n" + suffix)
+    data = response.json()
+    assert response.status_code == 200
+    assert expected_code in {signal["code"] for signal in data["signals"]}
+    assert data["risk_level"] in {"SUSPICIOUS", "DANGEROUS"}
+    assert data["receipt_assessment"]["settlement"] == "UNVERIFIED"
+    if expected_code == "SA_OTP_REQUEST":
+        assert data["risk_level"] == "DANGEROUS"
+        assert any(signal["hard"] for signal in data["signals"])
+
+
+@pytest.mark.parametrize("source", ["ocr", "caption"])
+def test_incomplete_receipt_ocr_or_caption_cannot_become_complete_or_safe(source):
+    class ReceiptProvider(FakeProvider):
+        async def extract_image_text(self, file, context):
+            await super().extract_image_text(file, context)
+            return ExtractionResult(
+                text=RECEIPT if source == "ocr" else None,
+                complete=False,
+                analysis_mode="REAL",
+            )
+
+    provider = ReceiptProvider()
+    form = {"input_type": "image"}
+    if source == "caption":
+        form["text"] = RECEIPT
+    with TestClient(create_app(provider=provider)) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            data=form,
+            files={"file": ("receipt.png", png(), "image/png")},
+        )
+    data = response.json()
+    assert response.status_code == 200
+    assert data["risk_level"] == "UNKNOWN" and data["status"] == "PARTIAL"
+    assert data["receipt_assessment"]["extraction_complete"] is False
+    assert data["receipt_assessment"]["image_authenticity"] == "UNVERIFIED"
+    assert provider.files and all(not path.exists() for path in provider.files)
+    assert "090123456789" not in response.text

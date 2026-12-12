@@ -143,6 +143,88 @@ def test_ml_positive_yields_suspicious_without_hard(app, monkeypatch):
     assert all(not s["hard"] for s in result["signals"])
 
 
+@pytest.mark.parametrize("label", ["token", "api_key", "secret", "Authorization"])
+def test_rule_only_http_output_redacts_assigned_secrets(app, label):
+    secret = "synthetic-private-value"
+    response = call(
+        app,
+        json={
+            "input_type": "text",
+            "text": f"Gửi mã OTP cho tôi, {label}={secret} để xác minh.",
+        },
+    )
+    result = response.json()
+    assert response.status_code == 200
+    assert result["analysis_mode"] == "RULES_ONLY"
+    assert any(signal["code"] == "SA_OTP_REQUEST" for signal in result["signals"])
+    assert secret not in response.text
+    assert all(secret not in signal["evidence"] for signal in result["signals"])
+
+
+@pytest.mark.parametrize("input_type", ["text", "image"])
+@pytest.mark.parametrize("url", ["www.example.com/private-path", "example.com/private-path"])
+def test_schemeless_public_domain_routes_text_and_ocr_to_phishing(
+    app, monkeypatch, input_type, url
+):
+    text = f"Kiểm tra đường dẫn {url}?token=synthetic-private-query"
+    seen_urls = []
+
+    def predict(url):
+        seen_urls.append(url)
+        return _prediction()
+
+    async def unreadable(*args):
+        return ExtractionResult(
+            complete=False,
+            analysis_mode="RULES_ONLY",
+            error_code="QR_UNREADABLE",
+        )
+
+    class Provider:
+        async def extract_image_text(self, file, context):
+            return {
+                "text": text,
+                "complete": True,
+                "analysis_mode": "REAL",
+                "limitations_vi": [],
+                "error_code": None,
+            }
+
+        async def analyze_structured(self, task, content, schema, context):
+            return {"assessment": "no_clear_signals", "signals": [], "limitations": []}
+
+    monkeypatch.setattr(pipeline, "predict_local", predict)
+    monkeypatch.setattr(analysis, "decode_qr", unreadable)
+    app.state.provider = Provider()
+    app.state.external_ai_allowed = True
+    app.state.allow_external_media = True
+    if input_type == "image":
+        response = call(
+            app,
+            data={"input_type": "image"},
+            files={"file": ("image.png", _tiny_png(), "image/png")},
+        )
+    else:
+        response = call(app, json={"input_type": "text", "text": text})
+    result = response.json()
+    assert response.status_code == 200
+    assert set(result["modules_run"]) == {"scam_assistant", "phishing"}
+    assert len(seen_urls) == 1 and seen_urls[0].startswith("https://")
+    assert result["entities"]["urls"] == [f"https://{url.split('/')[0]}"]
+    assert "private-path" not in response.text
+    assert "synthetic-private-query" not in response.text
+
+
+@pytest.mark.parametrize("text", ["Email alice@example.com", "Phiên bản 1.2.3", "Tệp report.pdf"])
+def test_email_version_and_filename_do_not_route_to_phishing(app, text):
+    response = call(app, json={"input_type": "text", "text": text})
+    result = response.json()
+    assert response.status_code == 200
+    assert result["modules_run"] == ["scam_assistant"]
+    assert result["entities"]["urls"] == []
+    assert "phishing_details" not in result
+
+
 def test_ti_match_is_dangerous_but_never_hard(app, monkeypatch):
     async def match(_: str):
         return {"status": "MATCH", "provider": "synthetic-test", "threat_types": ["MALWARE"]}

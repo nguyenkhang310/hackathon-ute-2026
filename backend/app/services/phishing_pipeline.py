@@ -6,7 +6,6 @@ import asyncio
 import json
 import math
 import os
-import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
@@ -15,22 +14,22 @@ from app.modules.phishing.presentation import model_evaluation, url_finding
 from app.modules.phishing.rules import URLValidationError, analyze_url, validate_url
 from app.schemas.analysis import PreparedInput, Signal
 from app.services.context import AnalysisContext
+from app.services.preprocessing.text import redact_labelled_secrets, redact_url_candidates
 
 MAX_PIPELINE_URLS = 10
-_URL = re.compile(r"(?i)\b(?:[a-z][a-z0-9+.-]*://|www\.)[^\s<>\"'`]+")
 _TI_STATUSES = {"MATCH", "NO_MATCH", "UNAVAILABLE", "SKIPPED_SENSITIVE", "NOT_CONFIGURED"}
 
 
 def public_text(value: str, context: AnalysisContext) -> str:
     """Remove full URL paths/queries/userinfo BEFORE applying the shared masker."""
 
-    def origin(match: re.Match[str]) -> str:
+    def safe_origin(raw: str) -> str:
         try:
-            return validate_url(match.group()).public_url
+            return validate_url(raw if "://" in raw else "https://" + raw).public_url
         except URLValidationError:
             return "[URL đã ẩn]"
 
-    return context.mask_text(_URL.sub(origin, value))
+    return redact_labelled_secrets(context.mask_text(redact_url_candidates(value, safe_origin)))
 
 
 def predict_local(raw: str) -> dict[str, Any]:

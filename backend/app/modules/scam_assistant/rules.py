@@ -33,7 +33,9 @@ _NEGATION = re.compile(
     r"(?:\bkhong(?:\s+(?:bao gio|duoc|nen|can))?"
     r"(?:\s+yeu cau(?:\s+(?:ban|khach hang|quy khach))?)?"
     r"|\bdung|\bcho|\btranh|\btuyet doi khong)"
-    r"(?:\s+(?:gui|doc|cung cap|chia se)(?:\s+\w+){0,3}?\s+(?:hoac|hay|va))?\s*$"
+    # Carry negation over at most two actions, not punctuation or a contrast.
+    r"(?:\s+(?:gui|doc|cung cap|chia se|tiet lo)"
+    r"(?:\s+(?!(?:nhung|tuy|song)\b)\w+){0,3}?\s+(?:hoac|hay|va)){0,2}\s*$"
 )
 _QUOTE_BOUNDARY = re.compile(r"(?:[!?;]+|\.(?=\s|$)|\n+)")
 _EDUCATIONAL = re.compile(
@@ -51,10 +53,13 @@ class RuleHit:
 
 def negated_action(text: str, start: int, end: int) -> bool:
     before, after = text[max(0, start - 90) : start], text[end : end + 120]
-    if not _NEGATION.search(before):
+    negation = _NEGATION.search(before)
+    if negation is None:
         return False
-    coercion = re.search(r"\bneu\s+khong\s*$", before) and re.search(
-        r"(?:se|thi|bi).{0,90}(?:khoa|bat|phat|mat tien)", after
+    coercion = (
+        re.search(r"\bneu\s*$", before[: negation.start()])
+        and negation.group().startswith("khong")
+        and re.search(r"(?:se|thi|bi).{0,90}(?:khoa|bat|phat|mat tien)", after)
     )
     return not bool(coercion)
 

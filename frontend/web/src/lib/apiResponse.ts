@@ -85,6 +85,13 @@ const voiceAssessment = z.object({
   acoustic_summary: z.object({ spoof_margin: z.number(), conflicting_segments: z.boolean() }).nullable().optional(),
   limitations_vi: z.array(z.string().max(1000)).max(20),
 });
+const receiptAssessment = z.object({
+  document_type: z.enum(["transfer_receipt", "invoice"]),
+  observed_fields: z.array(z.enum(["amount", "transaction_reference", "account", "timestamp", "bank", "merchant", "tax_code", "invoice_reference"])).min(2).max(8),
+  extraction_complete: z.boolean(),
+  settlement: z.literal("UNVERIFIED"),
+  image_authenticity: z.literal("UNVERIFIED"),
+});
 // Job scorecard: only the fields the header needs are checked; a malformed scorecard is
 // dropped (.catch) instead of failing the whole, already-validated result.
 const jobDetails = z
@@ -138,11 +145,14 @@ const response = z
     phishing_details: phishingDetails.optional(),
     job_details: jobDetails,
     voice_assessment: voiceAssessment.nullish(),
+    receipt_assessment: receiptAssessment.nullish(),
     transcript_masked_vi: z.string().max(10_000).nullish(),
   })
   .superRefine((v, context) => {
     if (v.voice_assessment && v.risk_level === "SAFE")
       context.addIssue({ code: "custom", message: "Unvalidated voice cannot prove authenticity" });
+    if (v.receipt_assessment && v.risk_level === "SAFE")
+      context.addIssue({ code: "custom", message: "Document content cannot certify payment" });
     if (
       v.risk_level === "SAFE" &&
       (v.status !== "ANALYZED" || v.analysis_mode !== "REAL" || v.signals.length > 0)
@@ -161,6 +171,7 @@ export function parseApiResponse(value: unknown): AnalyzeResponse {
     ...v,
     job_details: v.job_details ?? undefined,
     voice_assessment: v.voice_assessment ?? undefined,
+    receipt_assessment: v.receipt_assessment ?? undefined,
     transcript_masked_vi: v.transcript_masked_vi ?? undefined,
     signals: v.signals.map((s) => ({
       ...s,

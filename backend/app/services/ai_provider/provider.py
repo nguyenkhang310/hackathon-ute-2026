@@ -23,6 +23,7 @@ import re
 import stat
 import threading
 import time
+import unicodedata
 import wave
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -36,6 +37,7 @@ from app.schemas.analysis import ContractModel, ErrorCode, ExtractionResult
 from app.services.context import AnalysisBudget, AnalysisContext, AnalysisFailure
 from app.services.preprocessing.audio import HasPathAndType, SpeechPresence, speech_presence
 from app.services.preprocessing.files import ValidatedFile
+from app.services.preprocessing.text import redact_labelled_secrets, redact_url_candidates
 
 ALLOWED_TASKS = frozenset({"explain_evidence", "analyze_scam", "analyze_job"})
 _DEFAULT_COOLDOWN = 60.0
@@ -410,25 +412,24 @@ def _validate_output(raw: str, response_schema: Any) -> dict[str, Any]:
         raise ProviderError("INVALID_PROVIDER_OUTPUT") from None
 
 
-def _private_content(content: str, privacy_filter: Callable[[str], str]) -> str:
+def prepare_text_content(content: str, privacy_filter: Callable[[str], str]) -> str:
     """Use the approved privacy helper, then remove whole URLs as defense in depth.
 
     There is no claim that regex can identify every kind of PII. The injected
     filter is the backend's reviewed policy boundary, not a client-supplied hook.
     """
     try:
-        masked = privacy_filter(content)
+        content = unicodedata.normalize("NFKC", content)
+        content = "".join(c for c in content if c not in "\u200b\u200c\u200d\u2060\ufeff\u00ad")
+        # Drop even schemeless/unknown-suffix URL paths before a masker can alter
+        # their shape. The same projection is used for exact-quote grounding.
+        masked = privacy_filter(redact_url_candidates(content, lambda _: "[URL_OMITTED]"))
         if not isinstance(masked, str) or len(masked) > 10000:
             raise ValueError("invalid privacy result")
         masked = re.sub(r"(?i)\b(?:https?|ftp)://[^\s<>\"']+", "[URL_OMITTED]", masked)
         masked = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[EMAIL_MASKED]", masked)
         masked = re.sub(r"(?<!\w)\+?\d[\d .()-]{6,}\d(?!\w)", "[NUMBER_MASKED]", masked)
-        masked = re.sub(
-            r"(?i)\b(?:token|password|passwd|api[_-]?key|secret|authorization)\s*[:=]\s*\S+",
-            "[SECRET_MASKED]",
-            masked,
-        )
-        return masked
+        return redact_labelled_secrets(masked)
     except Exception:
         raise ProviderError("PROVIDER_UNAVAILABLE") from None
 
@@ -593,7 +594,9 @@ class GeminiProvider:
     ) -> dict[str, Any]:
         _check_request(task, content, response_schema)
         self._check_ready(context)
-        safe_content = _private_content(content, cast(Callable[[str], str], self._privacy_filter))
+        safe_content = prepare_text_content(
+            content, cast(Callable[[str], str], self._privacy_filter)
+        )
         return await self._generate(
             contents=json.dumps({"task": task, "data": safe_content}, ensure_ascii=False),
             response_schema=response_schema,

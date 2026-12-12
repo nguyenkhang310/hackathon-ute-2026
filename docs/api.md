@@ -14,6 +14,24 @@ Các mô tả audio dừng bên dưới là mốc trước yêu cầu mở lại
 
 `schemas/analysis.py` giữ interface nội bộ `PreparedInput`, `ModuleResult`, `Signal`; `schemas/http.py` giữ response public `AnalysisResponse` cùng optional `phishing_details`. Request text/URL/job và multipart được kiểm strict tại `api/analysis.py`. `AnalysisContext` inject mask/entity/provider/deadline, cùng budget tối đa ba attempts. Hard-rule allowlist do server quyết định, không nhận từ HTTP.
 
+**Bổ sung tiếp quản Scam Assistant — Nghĩa, 12/12/2026:** response có
+`receipt_assessment` nullable khi nội dung text/OCR có dấu hiệu biên lai hoặc hóa đơn.
+Không đổi `PreparedInput`/`ModuleResult` hoặc schema DB. Telegram là client riêng gọi cùng
+HTTP API, không có bộ phân loại, provider hoặc database riêng.
+
+| Field trong `receipt_assessment` | Contract |
+| --- | --- |
+| `document_type` | `transfer_receipt` hoặc `invoice` |
+| `observed_fields` | 2–8 tên nhãn đã thấy: `amount`, `transaction_reference`, `account`, `timestamp`, `bank`, `merchant`, `tax_code`, `invoice_reference`; không trả giá trị gốc |
+| `extraction_complete` | Độ đầy đủ của bước đọc nội dung, không phải xác nhận chứng từ thật |
+| `settlement`, `image_authenticity` | Luôn `UNVERIFIED`; không xác minh tiền vào, hóa đơn hợp lệ hoặc ảnh chỉnh sửa |
+
+Có report chứng từ thì không trả `SAFE`: không có dấu hiệu lừa đảo vẫn `UNKNOWN` và
+cần đối chiếu app ngân hàng/đơn vị phát hành. Dấu hiệu ép giao hàng hoặc xin OTP vẫn
+giữ mức cảnh báo từ fusion; OCR thiếu vẫn incomplete. Report này chỉ phân tích nội dung,
+không phải mô hình phát hiện ảnh biên lai giả. Xem cách chạy bot và giới hạn tại
+[Scam Assistant integration](../backend/app/modules/scam_assistant/INTEGRATION.md).
+
 **Cập nhật phạm vi 12/12/2026:** Voice/audio dừng, Trung Khang cùng Long làm Job Scam độc lập theo plan mục 3.4/8. Các enum/type `voice_scam`, `audio`, task `analyze_voice` và mô tả ASR bên dưới giữ cho tương thích/lịch sử; không có cam kết hỗ trợ hiện tại và không phải việc mới của TK. Routing/audio không bật cho tới quyết định mở lại và nghiệm thu riêng. Không đổi field/enum runtime trong đợt phân công này.
 
 ## Phạm vi HTTP local đã triển khai — 12/12/2026

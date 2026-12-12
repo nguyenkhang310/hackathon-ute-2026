@@ -1,10 +1,10 @@
-# ShipCODE SENTINAL — phần backend của Nguyên Khang (NK-02)
+# ShipCODE SENTINAL — Scam Assistant và OCR
 
-Đã nối web → API local → provider Gemini chung cho tin nhắn và ảnh PNG/JPEG. Model local: `gemini-3.5-flash-lite`. Đã thử thật bằng Chrome desktop/mobile và kiểm thử offline; không coi đây là nghiệm thu ba module/DB/triển khai production. [Cách chạy, file thay đổi, kiểm thử và phần bàn giao](INTEGRATION.md). [Lịch sử diagnostic riêng](LIVE_TESTS.md) được giữ để không trộn kết quả SDK cũ với HTTP thật.
+Nguyên Khang bàn giao phần Scam Assistant/OCR cho Trung Nghĩa; Voice optional do đồng đội phụ trách riêng. HTTP chung đã nối Assistant, Phishing, Job Scam và persistence. Module này dùng provider chung và dependency khóa trong `backend/uv.lock`, gồm `google-genai==2.34.0`; Gemini là dịch vụ ngoài, không phải model local. Cấu hình mẫu hiện dùng `gemini-3-flash-preview`, mặc định dev `AI_PROVIDER=mock`. [Cách chạy và giới hạn hiện hành](INTEGRATION.md); [LIVE_TESTS.md](LIVE_TESTS.md) chỉ lưu diagnostic lịch sử, không chứng minh cấu hình hiện tại đã chạy live.
 
 ## Đối chiếu và giải thích hiện hành
 
-Đã có bộ tham chiếu `knowledge.json`: 12 quy tắc, 8 mẫu hành vi, 8 nguồn công khai theo từng rule. Backend trả reason có quote + cơ chế; web cho mở điều kiện/counterexample/nguồn và phân biệt rule/AI. Không đổi API/risk_score hoặc kiểm blacklist. Cách cập nhật, demo, trade-off và test tại [REFERENCE_GUIDE.md](REFERENCE_GUIDE.md); nguồn/repo đã kiểm tại [SOURCES.md](SOURCES.md).
+`knowledge.json` có 12 quy tắc, 8 mẫu hành vi, 8 nguồn công khai (4 Việt Nam, 4 FTC). Backend trả reason có quote và cơ chế; web cho mở điều kiện/counterexample/nguồn và phân biệt rule/AI. Đây là hướng dẫn hành vi, không phải blacklist, xác minh người gửi hoặc bộ luật pháp lý. Cách cập nhật tại [REFERENCE_GUIDE.md](REFERENCE_GUIDE.md); provenance tại [SOURCES.md](SOURCES.md).
 
 ## 1. Module giúp người dùng làm gì?
 
@@ -40,7 +40,9 @@ flowchart LR
   R --> M[ModuleResult]
   C --> M
   M --> G[Gợi ý xác minh ngắn]
-  M --> F[Tổng hợp một module và HTTP response v1]
+  M --> F[API chung và Fusion với Phishing hoặc Job]
+  F --> D[Metadata đã che trong PostgreSQL]
+  F --> W[Web hoặc Telegram optional]
 ```
 
 - Rules chạy trước, có xử lý phủ định, lời cảnh báo, Unicode tiếng Việt và OTP viết `O.T.P`/ký tự ẩn. Các heuristic này có giới hạn, không hiểu hết tiếng Việt.
@@ -50,6 +52,7 @@ flowchart LR
 - Model chỉ chọn code trong catalog, quote và confidence. Schema sai, quote bịa, quote bỏ mất phủ định, field `hard/risk` do model tự thêm đều bị từ chối. Quote chỉ được chuẩn hóa hoa/thường, khoảng trắng và Unicode tương đương khi đối chiếu; không bỏ dấu tiếng Việt để “hợp thức hóa” bằng chứng.
 - Một lần phân tích text gọi provider tối đa một lần; module không retry. Ảnh có tối đa một lần extraction + một lần text analysis, timeout mỗi bước tối đa 30 giây. `provider_context` gốc được chuyển nguyên vẹn để provider/orchestrator quản lý deadline và tổng ngân sách chung.
 - Provider thiếu/lỗi/timeout → `PARTIAL`, `coverage_complete=false`, giữ dấu hiệu rule. Không có signal khi chưa đủ coverage không được coi là SAFE.
+- URL có scheme, `www.` hoặc bare domain công khai được helper nhận offline bằng PSL; bare domain nhận HTTPS nội bộ để parse, không chứng minh đích hỗ trợ HTTPS. Không mở link, sửa chữ OCR hoặc đoán `hxxp`. URL trong text/OCR được orchestrator đưa thêm qua Phishing, không để detector gọi nhau.
 - `build_guidance` trả tối đa 3 lý do, 3 hành động, 2 câu hỏi bổ sung. Tất cả câu chữ do server định sẵn. Nguồn đi kèm chỉ là hướng dẫn phòng tránh chung, không phải tra cứu/xác minh trường hợp vừa gửi.
 
 ## 3. File nào làm việc gì?
@@ -61,6 +64,7 @@ flowchart LR
 | `model_output.py`, `evidence.py` | JSON strict, loại field lạ/quote sai/phủ định, che quote trả ra |
 | `prompts.py` | Prompt có phiên bản và JSON schema cho task `scam_assistant` |
 | `catalog.py`, `guidance.py` | 12 nhóm dấu hiệu và hướng dẫn tiếng Việt kiểm soát được |
+| `receipt.py` | Nhận diện nội dung biên lai/hóa đơn, chỉ trả loại nhãn đã thấy và trạng thái chưa xác minh |
 | `contracts.py` | Protocol/TypedDict và adapter nội bộ cho dependency injection; không phải HTTP schema thứ hai |
 | `../../services/preprocessing/image.py` | Ảnh PNG/JPEG đã validate → gọi vision chung → kiểm tra extraction |
 | `fixtures/`, `tests/`, `evaluate.py` | Mẫu tự tạo, kiểm thử độc lập và đánh giá rule có nêu ca sai |
@@ -81,9 +85,11 @@ module_result = await analyze_shared(prepared_input, context)
 
 Adapter chuyển task nội bộ `scam_assistant` sang task chung `analyze_scam`, schema Pydantic Observation; key/client/retry vẫn ở provider chung. `analyze_shared` áp dụng allowlist hard server, validate ModuleResult và giới hạn 64 signals. Không nhận mode/budget/hard policy từ HTTP.
 
-Image helper phải chạy trong `validated_media`/vòng đời upload, gọi vision một lần và tái sử dụng text; không cho module tự resolve path client. Phần nối hiện tại ở `services/analysis.py`, chỉ tổng hợp một module. Long tiếp tục global routing/fusion; provider/entity helpers của Nghĩa đã được inject và kiểm thử. Không có field câu hỏi bổ sung/background links mới trong public response.
+Image helper chạy trong `validated_media`/vòng đời upload; HTTP thử QR local trước, OCR một lần khi được phép, rồi tái sử dụng text. `api/analysis.py` điều phối Assistant/Phishing/Job, ghép kết quả và lưu metadata đã che qua repository chung. Không có server, DB hoặc provider riêng cho Assistant. Long giữ phần tích hợp chung; Nghĩa phụ trách module và provider/data theo phân công mới.
 
-Ảnh chứa PII trong pixel vẫn có thể gửi ra Google dù đã bỏ metadata. Web thông báo trước thao tác; không log/lưu raw ảnh/OCR text. Schema hợp lệ không chứng minh ảnh được đọc chính xác. Chi tiết và giới hạn tại [INTEGRATION.md](INTEGRATION.md).
+OCR ngoài cần Gemini thật, `ALLOW_EXTERNAL_MEDIA=true` và quyền gửi ảnh; mặc định tắt. Bỏ metadata không che PII trong pixel. Web/Telegram nhắc người dùng che trước; không log/lưu raw ảnh/OCR text. Schema hợp lệ không chứng minh OCR chính xác.
+
+`receipt_assessment` chỉ xuất hiện khi có dấu hiệu tài liệu và ít nhất hai nhãn trường. `settlement` và `image_authenticity` luôn `UNVERIFIED`; không trả giá trị tiền/tài khoản/mã giao dịch từ helper này. Chưa xác minh tiền đã vào, hóa đơn hợp lệ hoặc ảnh bị chỉnh sửa. API không cho kết quả có assessment này thành `SAFE`, vẫn giữ cảnh báo OTP/thúc ép nếu có và giữ incomplete khi OCR thiếu. Chi tiết tại [INTEGRATION.md](INTEGRATION.md).
 
 ## 5. Chạy nhanh và kiểm tra
 
@@ -96,7 +102,7 @@ uv run --frozen pytest -q app/modules/scam_assistant/tests tests/test_http.py
 uv run --frozen python -m app.modules.scam_assistant.evaluate
 ```
 
-Dùng dependency đã khóa của team. Test offline không cần key, không tự gọi SDK thật. Bộ test đầy đủ và kết quả tại INTEGRATION.md; diagnostic opt-in cũ ở mục 6.
+Dùng dependency đã khóa của team. Test offline không cần key, không tự gọi SDK thật. Kết quả scoped và giới hạn tại INTEGRATION.md; diagnostic lịch sử không phải hướng dẫn cài runtime riêng.
 
 Thử rule-only, không cần key:
 
@@ -111,29 +117,31 @@ PY
 
 Đây là kiểm tra module trong terminal. Endpoint/web end-to-end text/ảnh hiện có; lệnh chạy và bằng chứng ở [INTEGRATION.md](INTEGRATION.md).
 
-## 6. Kiểm thử Gemini thật và model local
+## 6. Gemini và Telegram tùy chọn
 
-Đã xác thực key, lấy danh sách model của tài khoản và thử structured text/vision thật bằng Google SDK. Kết quả, lỗi 504/timeout và các ca PARTIAL được ghi ở [LIVE_TESTS.md](LIVE_TESTS.md). Không coi mọi lần gọi AI là thành công chỉ vì có kết nối.
+Runtime dùng provider chung với SDK khóa `2.34.0`. Phát triển ưu tiên mock để tiết kiệm quota; mock không chứng minh OCR hay Gemini live. Khi muốn thử thật, người phụ trách cấu hình root `.env` đã ignore, cấp quyền xử lý dữ liệu và kiểm model/quota của tài khoản.
 
-Cấu hình chỉ ở root `.env` đã ignore, quyền đọc/ghi `0600`. `.env.example` giữ key trống. Module runtime vẫn nhận provider qua context; **không có provider production thứ hai** trong module.
+Cấu hình mẫu an toàn, không có key:
 
 ```dotenv
-AI_PROVIDER=gemini
-GEMINI_MODEL=gemini-3.5-flash-lite
+AI_PROVIDER=mock
+GEMINI_MODEL=gemini-3-flash-preview
+ALLOW_EXTERNAL_MEDIA=false
 ```
 
-Không dán key vào terminal/chat, không đưa key vào `VITE_*`. SDK diagnostic dùng API `v1`, thinking `low`, output tối đa 2048 tokens, timeout 30 giây/call, deadline 60 giây/case, tối đa 3 call/case, không retry ngầm/tools/function calling. Đây là cấu hình diagnostic lịch sử; provider chung dùng SDK đã khóa và đã có smoke test HTTP/vision riêng ở INTEGRATION.md. Model có trong model list không tự chứng minh modality/quota đã chạy.
+Để OCR thật cần `AI_PROVIDER=gemini`, key hợp lệ và `ALLOW_EXTERNAL_MEDIA=true`. Không đưa key vào `VITE_*`, Git hoặc chat. Timeout/deadline và ngân sách dùng chung, tối đa ba attempts/case tính retry/rotation; không bật tools. Model có trong danh sách không chứng minh modality/quota đã hoạt động.
 
-Chạy lại **chỉ khi muốn gọi API thật**, từ repo root, venv test riêng ở mục 5:
+Telegram dùng cùng backend, không cần SDK bổ sung. Tạo bot với BotFather, lưu `TELEGRAM_BOT_TOKEN` trong root `.env`, gửi `/start` cho bot bằng chat private. Khi backend đã chạy, từ `backend/`:
 
 ```sh
-/tmp/sentinal-nk-tests/bin/python -m pip install google-genai==3.9.0 python-dotenv==1.2.4
-PYTHONPATH=backend /tmp/sentinal-nk-tests/bin/python -m app.modules.scam_assistant.tests.live_gemini --live --report /tmp/sentinal-gemini-report.json
+python -B -m app.bots.telegram --discover-chat
+# Điền ID vừa nhận vào TELEGRAM_ALLOWED_CHAT_IDS trong root .env, rồi:
+python -B -m app.bots.telegram --run
 ```
 
-Mặc định đọc model/key từ `.env`. `--quick` chỉ thử một text; `--case sa20 --case image-ordinary.png` chạy riêng các ca cần kiểm tra; `--model` thử model khác mà không sửa config; `--interval 4` giảm nhịp gọi giữa ca. Không truyền `--live` thì dừng trước khi tải credentials/gọi SDK. Suite pytest thường không chạy lệnh này.
+Python cần dùng môi trường `backend/.venv` đã sync; trên PowerShell có thể thay `python` bằng `.venv/Scripts/python.exe`. Discovery gọi Telegram một lần để in ID private pending, không in nội dung, gửi reply hoặc cập nhật offset. Chạy bot cần allowlist số; group/chat lạ bị bỏ qua, giới hạn 5 yêu cầu/phút/chat và xử lý tuần tự. `TELEGRAM_BACKEND_URL` chỉ cho HTTP loopback. Bot nhận text/ảnh-caption, không audio/Voice, không mở URL; output plain text đã che dữ liệu và tắt preview. Chưa kiểm Telegram live vì chưa có token bot.
 
-`tests/live_gemini.py` là **test transport**: gọi SDK thật, inject kết quả vào module/image helper thật và dùng upload/privacy chung. Nó không được app import, không đăng ký vào registry runtime, không thay thế adapter chung của Nghĩa. Chỉ gửi 8 text và 3 ảnh synthetic đã xác định; không đọc file người dùng tùy ý hoặc gọi URL từ tin nhắn. Report không chứa key, header, prompt đầy đủ hay SDK error message; snippets được mask. Model có thể trả PARTIAL hợp lệ khi thiếu ngữ cảnh; báo cáo giữ các expectation không đạt thay vì đổi test cho xanh.
+`tests/live_gemini.py` và [LIVE_TESTS.md](LIVE_TESTS.md) giữ diagnostic lịch sử của NK, không được app import và không thay adapter chung. Không cài SDK/venv riêng theo kết quả lịch sử để chạy sản phẩm hiện tại. Ngày 12/12/2026, Manager đã kiểm HTTP + Gemini thật với `gemini-3-flash-preview`: bốn ca tổng hợp đạt kỳ vọng, tổng năm attempts; gồm lời phòng tránh OTP, mạo danh xin OTP, ảnh biên lai và ảnh không đọc được. Lượt này tắt database, không kiểm Telegram; thời gian/kết quả cụ thể tại [INTEGRATION.md](INTEGRATION.md). Đây là smoke test, không phải số đo accuracy.
 
 ## 7. Hiểu và phản biện đúng thực tế
 

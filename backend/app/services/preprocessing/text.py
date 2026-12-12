@@ -1,14 +1,30 @@
 """Bounded, offline entity extraction. Raw URL candidates stay in process memory."""
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
+from urllib.parse import urlsplit
+
+from tldextract import TLDExtract
 
 from app.schemas.analysis import ExtractedEntities
 
 MAX_TEXT_CHARS = 10000
 MAX_URLS = 100
-_URL = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s<>\"']+", re.IGNORECASE)
+_HOST = r"(?:[^\W_](?:[\w-]{0,61}[^\W_])?\.)+(?:[^\W\d_][\w-]{1,62})"
+_URL = re.compile(
+    r"(?<![\w@./\\-])(?:[a-z][a-z0-9+.-]*://[^\s<>\"'`]+|"
+    + _HOST
+    + r"(?![\w.-])(?::\d{1,5})?(?:[/?#][^\s<>\"'`]+)?)",
+    re.IGNORECASE,
+)
+_TRAILING = ".,;!?:)]}\u3002"
+# Packaged PSL only: recognizing a link must never perform DNS/HTTP or create a cache.
+_PSL = TLDExtract(suffix_list_urls=(), cache_dir=None, include_psl_private_domains=True)
+_LABELLED_SECRET = re.compile(
+    r"(?i)\b(?:token|password|passwd|api[_-]?key|secret|authorization)"
+    r"\s*[:=]\s*(?:bearer\s+)?\S+"
+)
 _PHONE = re.compile(r"(?<!\w)(?:\+84|0)(?:[ .-]?\d){8,10}(?!\w)")
 _ACCOUNT = re.compile(
     r"(?:số\s*tài\s*khoản|tài\s*khoản|stk|account)\s*[:#-]?\s*([0-9][0-9 .-]{6,24}[0-9])",
@@ -33,6 +49,44 @@ def _masked_digits(value: str) -> str:
     return "[đã che số]" if digits else ""
 
 
+def redact_url_candidates(text: str, replace: Callable[[str], str]) -> str:
+    """Redact URL-shaped text, including unknown suffixes, before AI/output.
+
+    Privacy is deliberately broader than detection. This does not validate or
+    visit any candidate; callers decide which safe replacement to expose.
+    """
+
+    def substitute(match: re.Match[str]) -> str:
+        raw = match.group().rstrip(_TRAILING)
+        return replace(raw) + match.group()[len(raw) :]
+
+    return _URL.sub(substitute, text)
+
+
+def redact_labelled_secrets(text: str) -> str:
+    """Defense in depth for labelled secrets, including Authorization: Bearer."""
+    return _LABELLED_SECRET.sub("[SECRET_MASKED]", text)
+
+
+def _link_candidate(raw: str) -> str | None:
+    if "://" in raw:
+        return raw  # Existing detector remains responsible for strict validation.
+    candidate = "https://" + raw
+    try:
+        parts = urlsplit(candidate)
+        host = (parts.hostname or "").encode("idna").decode("ascii").lower()
+        if len(raw) > 2048 or (parts.port is not None and not 1 <= parts.port <= 65535):
+            return None
+        if any(
+            not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", x) for x in host.split(".")
+        ):
+            return None
+        domain = _PSL(host)
+        return candidate if domain.domain and domain.suffix else None
+    except (ValueError, UnicodeError):
+        return None
+
+
 def extract_entities(text: str) -> ExtractedEntities:
     """Extract bounded candidates; does not imply URL validity or account ownership.
 
@@ -41,8 +95,14 @@ def extract_entities(text: str) -> ExtractedEntities:
     """
     if not isinstance(text, str) or len(text) > MAX_TEXT_CHARS:
         raise ValueError("Nội dung phải là chuỗi tối đa 10000 ký tự.")
+    # Schemeless public domains receive an internal HTTPS default, not a claim
+    # that the site supports HTTPS. Explicit URL requests retain their strict API.
     urls = list(
-        dict.fromkeys(match.group().rstrip(".,;!?)\u3002") for match in _URL.finditer(text))
+        dict.fromkeys(
+            candidate
+            for match in _URL.finditer(text)
+            if (candidate := _link_candidate(match.group().rstrip(_TRAILING))) is not None
+        )
     )
     if len(urls) > MAX_URLS:
         raise ValueError("Nội dung vượt giới hạn số URL có thể phân tích.")

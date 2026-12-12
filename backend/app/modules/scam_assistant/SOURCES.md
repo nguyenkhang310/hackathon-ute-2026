@@ -1,13 +1,13 @@
 # Nguồn và quyết định tái sử dụng — Scam Assistant
 
-Kiểm tra 12/12/2026. Nguồn quy tắc hiện hành là `knowledge.json`, phiên bản `sa-knowledge-2026.12.12.1`. Tám tài liệu dưới đây là cơ sở biên soạn giải thích theo từng hành vi; không phải blacklist hoặc kết quả tra cứu một cá nhân/tài khoản. Không sao chép nguyên tài liệu vào repo.
+Kiểm tra 12/12/2026. Nguồn quy tắc hiện hành là `knowledge.json`, phiên bản `sa-knowledge-2026.12.12.2`. Tám tài liệu gồm **4 nguồn Việt Nam + 4 FTC**, hỗ trợ biên soạn 12 quy tắc hành vi; 8 quy tắc có ít nhất một nguồn Việt Nam. Đây là khuyến cáo tham khảo, không phải bộ luật pháp lý, blacklist hoặc kết quả tra cứu một cá nhân/tài khoản. Không sao chép nguyên tài liệu vào repo.
 
 | Nguồn | Đơn vị / vị trí | Quy tắc liên quan |
 | --- | --- | --- |
-| [Vietcombank — Bảo vệ OTP, PIN và mật khẩu](https://vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2026/10/26/MKTTT_Website_Canh-bao-ung-dung-chiem-quyen-dieu-khien-thiet-bi) | Vietcombank · Khuyến cáo, mục 5 | OTP_REQUEST, PASSWORD_REQUEST |
+| [Vietcombank — Bảo vệ OTP, PIN và mật khẩu](https://vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2026/10/26/MKTTT_Website_Canh-bao-ung-dung-chiem-quyen-dieu-khien-thiet-bi) | Vietcombank · Quyền truy cập thiết bị và bảo vệ thông tin bảo mật | OTP_REQUEST, PASSWORD_REQUEST, AUTHORITY_PRESSURE, REMOTE_CONTROL_REQUEST |
 | [Vietcombank — Hướng dẫn giao dịch an toàn](https://digibankm5.vietcombank.com.vn/get_file/ibomni/html/huong-dan-giao-dich-an-toan.html) | Vietcombank · Phần I, nguyên tắc 1–3 | OTP_LINK_ENTRY, ADVANCE_FEE_REWARD |
 | [Cẩm nang nhận diện và phòng chống lừa đảo trực tuyến](https://vkist.mst.gov.vn/vkist-media/2023/t7/20/cam_nang_nhan_dien_va_phong_tranh_ldtt_7493280830.pdf#page=10) | Cục An toàn thông tin, Bộ TT&TT (2023) · Mục 4: Biên lai; mục 5: người thân cấp cứu | RECEIPT_PRESSURE |
-| [Cảnh giác thủ đoạn chuyển nhầm tiền và yêu cầu chuyển trả](https://bocongan.gov.vn/bai-viet/canh-giac-thu-doan-lua-dao-va-quy-trinh-xu-ly-an-toan-khi-chuyen-nham-tien-qua-tai-khoan-1770361075) | Bộ Công an · Nhận diện thủ đoạn; xử lý qua ngân hàng | EXTRA_PAYMENT_REQUEST |
+| [Cảnh giác thủ đoạn chuyển nhầm tiền và yêu cầu chuyển trả](https://bocongan.gov.vn/bai-viet/canh-giac-thu-doan-lua-dao-va-quy-trinh-xu-ly-an-toan-khi-chuyen-nham-tien-qua-tai-khoan-1770361075) | Bộ Công an · Nhận diện thủ đoạn; xử lý qua ngân hàng | EXTRA_PAYMENT_REQUEST, AUTHORITY_PRESSURE |
 | [How To Avoid Imposter Scams](https://consumer.ftc.gov/features/how-avoid-imposter-scams) | FTC (Hoa Kỳ) · Signs of an Imposter Scam | AUTHORITY_PRESSURE, TRANSFER_FOR_INVESTIGATION |
 | [Unexpected calls that claim your money is at risk](https://consumer.ftc.gov/consumer-alerts/2026/01/how-handle-unexpected-calls-claim-your-money-risk) | FTC (Hoa Kỳ) · Verify independently; do not keep the call secret | URGENT_TRANSFER, SECRECY_REQUEST |
 | [Scammers Use Fake Emergencies To Steal Your Money](https://consumer.ftc.gov/articles/scammers-use-fake-emergencies-steal-your-money) | FTC (Hoa Kỳ) · Urgency, secrecy and independent family verification | FAMILY_EMERGENCY |

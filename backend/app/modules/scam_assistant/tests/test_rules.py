@@ -71,6 +71,40 @@ def test_negation_does_not_hide_later_positive_request():
     assert "Nhưng gửi" in hits[0].evidence
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Không nên tiết lộ hay gửi mã OTP cho người lạ.",
+        "Không nên tiết lộ hay gửi mật khẩu cho người lạ.",
+        "Đừng tiết lộ hoặc cung cấp mật khẩu cho bất kỳ ai.",
+    ],
+)
+def test_coordinated_protective_advice_is_not_a_request(text):
+    assert detect_rules(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Nếu không gửi mã OTP cho tôi thì tài khoản sẽ bị khóa.", "SA_OTP_REQUEST"),
+        ("Nếu không cung cấp mật khẩu thì tài khoản sẽ bị khóa.", "SA_PASSWORD_REQUEST"),
+        (
+            "Không nên tiết lộ hay gửi mã OTP cho người lạ; hãy gửi mã OTP cho tôi.",
+            "SA_OTP_REQUEST",
+        ),
+        (
+            "Đừng tiết lộ hoặc cung cấp mật khẩu cho ai. Hãy cung cấp mật khẩu cho tôi.",
+            "SA_PASSWORD_REQUEST",
+        ),
+    ],
+)
+def test_protective_prefix_does_not_hide_coercion_or_later_request(text, expected):
+    hits = detect_rules(text)
+    assert expected in {hit.code for hit in hits}
+    assert any(hit.code == expected and hit.hard_allowed for hit in hits)
+    assert all(hit.evidence in text for hit in hits)
+
+
 def test_reported_question_keeps_warning_without_hard_floor():
     hits = detect_rules('Tin nhắn bảo "gửi mã OTP cho tôi" có phải lừa đảo không?')
     assert hits

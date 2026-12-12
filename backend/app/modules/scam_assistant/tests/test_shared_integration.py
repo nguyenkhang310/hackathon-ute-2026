@@ -59,3 +59,58 @@ class SharedBindingTests(IsolatedAsyncioTestCase):
         )
         self.assertFalse(result.signals[0].hard)
         self.assertFalse(result.coverage_complete)
+
+    async def test_protective_advice_has_no_signals_in_shared_flow(self):
+        class Provider:
+            async def analyze_structured(self, task, content, response_schema, context):
+                return {"assessment": "no_clear_signals", "signals": [], "limitations": []}
+
+        for text in (
+            "Không nên tiết lộ hay gửi mã OTP cho người lạ.",
+            "Không nên tiết lộ hay gửi mật khẩu cho người lạ.",
+            "Đừng tiết lộ hoặc cung cấp mật khẩu cho bất kỳ ai.",
+        ):
+            with self.subTest(text=text):
+                context = AnalysisContext(
+                    mask_text=mask_text,
+                    extract_entities=extract_entities,
+                    provider=Provider(),
+                    analysis_mode="REAL",
+                    external_ai_allowed=True,
+                    reviewed_hard_rules=frozenset({"SA_OTP_REQUEST", "SA_PASSWORD_REQUEST"}),
+                )
+                result = await analyze_shared(
+                    PreparedInput(
+                        input_type="text",
+                        text=text,
+                        extraction_complete=True,
+                        extraction_source="user_text",
+                    ),
+                    context,
+                )
+                self.assertEqual(result.status, "SUCCEEDED")
+                self.assertTrue(result.coverage_complete)
+                self.assertEqual(result.signals, [])
+
+    async def test_rule_only_evidence_redacts_assigned_secrets_without_losing_warning(self):
+        for label in ("token", "api_key", "secret", "Authorization"):
+            with self.subTest(label=label):
+                secret = "synthetic-private-value"
+                context = AnalysisContext(
+                    mask_text=mask_text,
+                    extract_entities=extract_entities,
+                    reviewed_hard_rules=frozenset({"SA_OTP_REQUEST"}),
+                )
+                result = await analyze_shared(
+                    PreparedInput(
+                        input_type="text",
+                        text=f"Gửi mã OTP cho tôi, {label}={secret} để xác minh.",
+                        extraction_complete=True,
+                    ),
+                    context,
+                )
+                self.assertEqual(result.status, "PARTIAL")
+                self.assertEqual(result.error_code, "PROVIDER_UNAVAILABLE")
+                self.assertTrue(any(signal.hard for signal in result.signals))
+                self.assertNotIn(secret, result.model_dump_json())
+                self.assertTrue(all(secret not in signal.evidence for signal in result.signals))

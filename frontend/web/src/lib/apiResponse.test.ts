@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import PhishingDetails from "../components/PhishingDetails";
 import AnalysisForm from "../components/AnalysisForm";
+import ResultCard from "../components/ResultCard";
 import type { PhishingDetails as Details } from "./types";
 import { isPageId } from "./pages";
 import { EMPTY_DRAFT, SCREENS, screenById } from "./screens";
@@ -36,6 +37,29 @@ const result = () => ({
   modules_run: ["scam_assistant"],
   module_statuses: [{ module: "scam_assistant", status: "SUCCEEDED", error_code: null }],
   limitations_vi: [],
+});
+
+describe("Receipt content boundary", () => {
+  const receipt = () => ({
+    document_type: "transfer_receipt", observed_fields: ["amount", "account"],
+    extraction_complete: true, settlement: "UNVERIFIED", image_authenticity: "UNVERIFIED",
+  });
+  it("rejects invented settlement/authenticity and a SAFE document verdict", () => {
+    expect(() => parseApiResponse({ ...result(), receipt_assessment: { ...receipt(), settlement: "VERIFIED" } })).toThrow();
+    expect(() => parseApiResponse({ ...result(), receipt_assessment: { ...receipt(), image_authenticity: "GENUINE" } })).toThrow();
+    expect(() => parseApiResponse({ ...result(), risk_level: "SAFE", signals: [], receipt_assessment: receipt() })).toThrow();
+  });
+  it("renders a compact unverified receipt card with details collapsed", () => {
+    const response = parseApiResponse({ ...result(), receipt_assessment: { ...receipt(), extraction_complete: false } });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("message"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Biên lai chuyển tiền");
+    expect(html).toContain("chưa chứng minh tiền đã vào");
+    expect(html).toContain("Nhãn thông tin: Số tiền · Tài khoản");
+    expect(html).toContain("Nội dung còn thiếu");
+    expect(html).not.toContain("<details open");
+  });
 });
 
 describe("Phishing presentation", () => {

@@ -149,6 +149,14 @@ export interface AnalyzeResponse {
   phishing_details?: PhishingDetails;
   /** Job criteria index; risk_level stays the authoritative verdict (D-06). */
   job_details?: JobScorecard;
+  /** Document cues only, never proof that money arrived or an image is genuine. */
+  receipt_assessment?: {
+    document_type: "transfer_receipt" | "invoice";
+    observed_fields: ("amount" | "transaction_reference" | "account" | "timestamp" | "bank" | "merchant" | "tax_code" | "invoice_reference")[];
+    extraction_complete: boolean;
+    settlement: "UNVERIFIED";
+    image_authenticity: "UNVERIFIED";
+  };
   /** Optional, already-masked transcript for audio input. */
   transcript_masked_vi?: string;
   voice_assessment?: {

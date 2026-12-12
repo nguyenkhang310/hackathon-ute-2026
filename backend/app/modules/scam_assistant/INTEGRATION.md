@@ -1,6 +1,6 @@
-# Scam Assistant — bản nối web/API local
+# ShipCODE SENTINAL — Scam Assistant/OCR và tích hợp chung
 
-Ngày 12/12/2026, Nguyên Khang cho phép bổ sung API chung và vision tối thiểu để test phần của mình. Dùng một backend và provider đã có của Nghĩa; không mở server riêng cho từng module. Job/Phishing chưa ghép vào HTTP; Voice đã dừng.
+Nguyên Khang bàn giao Assistant/OCR cho Trung Nghĩa; Voice optional do đồng đội phụ trách riêng. HTTP chung hiện đã nối Assistant, Phishing, Job Scam và repository PostgreSQL. Detector không tự tạo server, database, SDK client hoặc quyết định risk cuối. Contract tại [docs/api.md](../../../../docs/api.md); hướng dẫn rule/nguồn tại [README.md](README.md), [REFERENCE_GUIDE.md](REFERENCE_GUIDE.md) và [SOURCES.md](SOURCES.md).
 
 ## Chạy và thử
 
@@ -20,23 +20,33 @@ npm ci
 npm run dev
 ```
 
-Mở **http://127.0.0.1:5173/#/message**. Vite proxy `/api` đến cổng 8000; có thể đổi `VITE_API_PROXY_TARGET` trong `.env.local` phía web. Root `.env` private phía backend cần `AI_PROVIDER=gemini`, `GEMINI_MODEL=gemini-3.5-flash-lite` và `GEMINI_API_KEY`; không copy key sang frontend, không commit `.env`.
+Mở **http://127.0.0.1:5173/#/message**. Vite proxy `/api` đến cổng 8000; có thể đổi `VITE_API_PROXY_TARGET` trong `.env.local` phía web. Backend dùng Python 3.12 và `backend/uv.lock`, gồm `google-genai==2.34.0`; không cài SDK/venv production riêng cho Assistant.
+
+Root `.env` private mặc định dev `AI_PROVIDER=mock`, cấu hình mẫu `GEMINI_MODEL=gemini-3-flash-preview`, `ALLOW_EXTERNAL_MEDIA=false`. Mock không chứng minh Gemini/OCR thật. Muốn gọi thật cần `AI_PROVIDER=gemini`, key hợp lệ và model/quota phù hợp; muốn OCR ngoài còn cần `ALLOW_EXTERNAL_MEDIA=true` và quyền gửi ảnh. Không copy key sang `VITE_*`, Git hoặc chat. Strip metadata không che thông tin trong pixel; người dùng cần che trước khi gửi.
 
 - Dán `Ngân hàng yêu cầu gửi mã OTP cho tôi để xác minh tài khoản.` → cảnh báo kèm quote và việc cần làm.
+- Dán `Không nên tiết lộ hay gửi mã OTP cho người lạ.` → kiểm tra phủ định/lời phòng tránh; không suy ra yêu cầu cung cấp OTP.
 - Tải `fixtures/images/otp_request.png` ở thư mục module → đọc ảnh rồi phân tích cùng pipeline.
 - Tải `fixtures/images/unreadable.png` → chưa đủ dữ liệu, không SAFE. Nhập thêm một yêu cầu OTP cạnh ảnh mờ vẫn được cảnh báo từ lời nhập nhưng trạng thái PARTIAL vì chưa đọc được ảnh.
 - Nội dung bình thường có thể nhận “Chưa thấy dấu hiệu rõ ràng”; AI thiếu ngữ cảnh thì NEED_REVIEW, không ép chuyển thành SAFE.
-- Các form URL/QR/tuyển dụng vẫn mở cho team nối phần của mình. API local hiện trả 415 cho modality/hint chưa ghép; không fallback mock. Các trang quản lý/dashboard khác là prototype. Voice/video không được bật lại phía server.
+- Ảnh QR được thử giải mã local trước, URL giải được đi qua Phishing; không cần Gemini để đọc QR. Text/OCR có URL scheme, `www.` hoặc bare domain công khai được helper nhận offline bằng PSL rồi chạy thêm Phishing. Không mở link/DNS/redirect; bare domain được thêm HTTPS nội bộ để parse, không chứng minh đích hỗ trợ HTTPS.
+- Input/hint tuyển dụng chạy Job Scam; ảnh gợi ý Job vẫn giữ Assistant và dùng chung text đã trích xuất. Voice optional có luồng riêng do đồng đội phụ trách, nằm ngoài phạm vi tài liệu này.
 
 Kiểm tra backend không gọi AI: **http://127.0.0.1:8000/api/v1/health**. API này là liveness, không xác nhận model/quota/DB ready.
 
 ## Luồng input → output
 
-Text → validate → quy tắc trên nội dung → mask → Gemini structured → validate schema/quote/phủ định → ModuleResult → tổng hợp một module theo D-06 → validate AnalysisResponse → UI.
+Text → validate → trích entity trong RAM → Assistant/Job/Phishing theo nội dung và hint → provider structured khi phù hợp → kiểm schema/quote/phủ định → ghép ModuleResult theo policy server → validate AnalysisResponse → lưu metadata đã che → UI/Telegram optional.
 
-Ảnh → kiểm bytes/đuôi/MIME/size/pixels bằng helper TK → bind handle đúng case → bỏ metadata ảnh trong RAM → Gemini chép chữ → ghép lời nhập kèm có nhãn nguồn nếu có → cùng detector text. OCR chưa đủ vẫn giữ incomplete; tổng nội dung sau ghép vượt 10.000 ký tự thì cắt và báo giới hạn. Tệp tạm bị xóa khi thoát scope, kể cả lỗi/cancel; worker đọc ảnh được join trước cleanup. Không tạo file public, không mở URL, không ghi DB hoặc tự xác minh biên lai.
+Ảnh → kiểm bytes/đuôi/MIME/size/pixels bằng helper TK → bind handle đúng case → QR local trước → OCR tối đa một lần khi được phép → ghép lời nhập kèm có nhãn nguồn → cùng pipeline text. OCR chưa đủ vẫn giữ incomplete; tổng nội dung sau ghép vượt 10.000 ký tự thì cắt và báo giới hạn. Tệp tạm được cleanup kể cả lỗi/cancel; không lưu raw ảnh/OCR text/prompt vào repository.
 
-Hard floor chỉ từ ba rule server đã chọn: OTP, mật khẩu/PIN, phí nhận thưởng/mở khóa. Model luôn hard=false. Có URL nhưng chưa có Phishing: không SAFE. Provider lỗi vẫn giữ rule có chứng cứ; ảnh không đọc được không được suy thành tin bình thường.
+Hard floor chỉ từ rule nằm trong allowlist server; model luôn `hard=false`, không tự set risk/score. Provider lỗi/timeout vẫn giữ rule có chứng cứ, đánh `PARTIAL`/`UNKNOWN` theo coverage; thiếu bước cần thiết không được coi là `SAFE`. Repository lưu case/signals/executions trong transaction chung. Database đã cấu hình mà lưu thất bại → `PARTIAL`, hạ `SAFE` thành `UNKNOWN`; chưa cấu hình database thì trả giới hạn chưa lưu, không giả có lịch sử.
+
+### Biên lai/hóa đơn: chỉ đánh giá nội dung
+
+`receipt.py` yêu cầu dấu hiệu loại chứng từ và ít nhất hai nhãn trường, như số tiền/mã giao dịch/tài khoản/thời gian/ngân hàng. `receipt_assessment` chỉ trả tên nhãn đã thấy và cờ extraction; không trả các giá trị của trường. `settlement` và `image_authenticity` luôn `UNVERIFIED`.
+
+Chức năng này không nối ngân hàng, xác nhận tiền đã vào, kiểm hóa đơn hợp pháp hay nhận diện ảnh chỉnh sửa. API/schema không cho assessment này nhận `SAFE`; cảnh báo OTP/thúc ép vẫn được giữ, OCR thiếu vẫn incomplete. Người dùng phải tự kiểm tra tiền trong ứng dụng ngân hàng và đối chiếu đơn vị phát hành qua kênh chính thức.
 
 ## File và chỗ bàn giao
 
@@ -44,32 +54,71 @@ Hard floor chỉ từ ba rule server đã chọn: OTP, mật khẩu/PIN, phí nh
 | --- | --- |
 | `backend/app/main.py` | Entrypoint FastAPI, cấu hình env ở startup, health/analyze, validation/error/body/origin/rate/concurrency limits |
 | `backend/app/schemas/http.py` | Request/response v1 strict; PreparedInput chung tiếp tục là kiểu nội bộ |
-| `backend/app/services/analysis.py` | Chuẩn bị text/ảnh, gọi Scam Assistant và tổng hợp tạm một module; Long mở rộng routing/fusion tại đây khi tích hợp |
+| `backend/app/api/analysis.py` | HTTP JSON/multipart, QR/OCR một lần, routing, ghép kết quả và persistence |
 | `backend/app/modules/scam_assistant/integration.py` | Chuyển context/schema sang provider chung; cùng budget, không thêm SDK/client |
+| `backend/app/modules/scam_assistant/receipt.py` | Nhận diện nhãn chứng từ, trả trạng thái chưa xác minh |
 | `backend/app/services/ai_provider/provider.py`, `vision.py` | Cùng transport/key pool/retry/budget cho text và ảnh; vision chỉ nhận active ValidatedFile với external_ai_allowed |
 | `backend/app/services/preprocessing/image.py` | Kiểm kết quả chép chữ, mode và giới hạn; hỗ trợ ExtractionResult chung |
+| `backend/app/services/preprocessing/text.py` | Trích entity/URL bằng PSL offline; không fetch URL |
+| `backend/app/database/repository.py` | Lưu metadata case/signals/executions bằng transaction |
+| `backend/app/bots/telegram.py` | Client tùy chọn gọi lại HTTP chung, không nhân bản detector/risk logic |
 | `backend/tests/test_http.py` | Kiểm API, upload, privacy, lỗi, ngân sách, cleanup/cancel; fake provider được ghi rõ, không phải bằng chứng Gemini thật |
-| `backend/pyproject.toml`, `uv.lock` | Thêm FastAPI/Uvicorn/multipart/Pillow; giữ python-dotenv và dependency của đồng đội |
+| `backend/pyproject.toml`, `backend/uv.lock` | Dependency chung đã khóa; không có SDK production riêng cho Assistant |
 | `frontend/web/src/lib/analysisClient.ts`, `apiResponse.ts` | JSON/multipart, module hint, timeout/cancel, validate và map response; không tính risk tại client |
 
-Long giữ ownership tích hợp tiếp theo; Nghĩa tiếp tục provider/Phishing/data. Các file chung đã sửa được liệt kê ở bảng trên theo quyền bổ sung của người dùng; không sửa module Job/Phishing hoặc status của các bạn. Chưa triển khai global fusion ba module, persistence, auth riêng, bot hoặc deploy. Không suy ra đã có luồng Job/Phishing → web từ việc các form đã mở.
+Shared API/schema/fusion/dependency vẫn theo ownership tích hợp của team. Nội dung này mô tả source đang có, không cấp quyền sửa file chung cho agent.
+
+## Telegram tùy chọn
+
+Tạo bot qua BotFather, lưu `TELEGRAM_BOT_TOKEN` trong root `.env`, gửi `/start` bằng chat private. Dùng Python của `backend/.venv` đã sync; từ `backend/`:
+
+```sh
+python -B -m app.bots.telegram --discover-chat
+# Điền ID private vừa nhận vào TELEGRAM_ALLOWED_CHAT_IDS trong root .env.
+python -B -m app.bots.telegram --run
+```
+
+Trên PowerShell có thể thay `python` bằng `.venv/Scripts/python.exe`. `--discover-chat` gọi Telegram một lần để in ID private pending; không in nội dung/username, gửi reply hoặc cập nhật offset. `--run` yêu cầu allowlist ID số; `TELEGRAM_BACKEND_URL` mặc định `http://127.0.0.1:8000`, chỉ cho HTTP loopback.
+
+Bot chỉ nhận text hoặc ảnh/caption trong chat private được cho phép, tối đa 5 yêu cầu/phút/chat và xử lý tuần tự; không audio/Voice. Group/chat lạ bị bỏ qua. Ảnh có giới hạn 10 MiB, không tự mở URL. Output plain text đã che dữ liệu và tắt link preview. Telegram nhận nội dung người dùng; nếu bật OCR ngoài thì Google có thể nhận pixel ảnh. Chỉ thử bằng dữ liệu tổng hợp hoặc đã được phép. **Chưa test Telegram live vì chưa có token bot; test MockTransport không thay thế lượt chạy thật.**
 
 ## Kiểm chứng thực tế
 
-- `cd backend && uv sync --frozen && .venv/bin/pytest -q`: **1252 passed, 2 skipped**, sau khi pull Job Scam mới nhất `ec78f8b`. Hai skip cần optional QR extra, không phải test text/ảnh. Có một deprecation warning của Starlette TestClient/httpx; không che hoặc lọc warning.
-- Ruff trên toàn bộ Scam Assistant/image helper/các file API/provider mới: PASS; `ruff format --check`: 34 file đúng định dạng. Mypy strict trên 18 file runtime của phần NK/API/provider đã qua; chạy lại 6 file tích hợp sau sửa context cũng qua.
-- `cd frontend/web && npm test`: **20 passed**; `npm run build`: PASS (gồm TypeScript). Chart Tổng quan mới cũng build qua, giữ contract tests.
-- HTTP thật với provider chung google-genai **2.34.0** và model **gemini-3.5-flash-lite**: text OTP DANGEROUS/ANALYZED/REAL; tin phòng tránh OTP SAFE/ANALYZED/REAL; ảnh OTP DANGEROUS/ANALYZED/REAL; ảnh mờ NEED_REVIEW/UNKNOWN/REAL. Lượt API đầu text ~0,98–1,40 giây, ảnh rõ ~1,98 giây, ảnh mờ ~1,05 giây. Mẫu synthetic nhỏ, không là SLA/accuracy benchmark.
-- Chrome thật qua Vite proxy: gửi text và ảnh OTP, xem quote/actions, tin sinh hoạt trên viewport 390×844; không JS error/tràn ngang. Lỗi mạng giữ input, không nhảy sang mock; Hủy trở về form. 14 trang mở được; form Job/URL gửi đúng module_hint. Test UI dùng interception để thử lỗi/hint được tách khỏi bằng chứng live AI. Lượt cuối sau hỗ trợ lời nhập kèm: ảnh mờ + lời nhập OTP trả DANGEROUS/PARTIAL/REAL, giữ error EXTRACTION_FAILED; layout desktop nằm đúng cạnh sidebar, mobile không tràn.
-- Một số tin bình thường từng nhận ambiguous_context/UNKNOWN; đã làm rõ prompt v2 rằng chưa xác minh danh tính không tự đồng nghĩa thiếu nội dung. Vẫn cho phép NEED_REVIEW nếu AI chưa đủ căn cứ, không đổi expected của unit test để ép SAFE. Lịch sử diagnostic SDK trước đó ở [LIVE_TESTS.md](LIVE_TESTS.md), không trộn số đo với transport mới.
+Các kết quả dưới đây do QA/Manager chạy và bàn giao ngày 12/12/2026; người cập nhật tài liệu không tự chạy lại toàn bộ suite hoặc tự nhận nghiệm thu độc lập.
 
-Tất cả dữ liệu gửi AI trong kiểm thử là synthetic. Không thử PostgreSQL, QR decoder, audio, Telegram, tải thật từ website lạ hay production. Chrome headless responsive không thay thế thử trên điện thoại vật lý.
+| Phạm vi | Kết quả quan sát | Giới hạn |
+| --- | --- | --- |
+| Bot/receipt/HTTP | 62 passed + 34 subtests | Unit/integration giả lập provider/Telegram; không phải bot live |
+| Hồi quy scoped backend | 183 passed + 63 subtests | Chỉ nhóm test được giao; không phải toàn backend |
+| Web | 63 passed; build thành công | Không thay thế thử camera/điện thoại vật lý |
+| HTTP + Gemini thật, model `gemini-3-flash-preview` | 4/4 ca đạt kỳ vọng, tổng 5 attempts | Dữ liệu tổng hợp, database tắt trong lượt này; không phải accuracy benchmark |
+
+Lượt Gemini hiện hành:
+
+| Ca | Kết quả HTTP 200 / REAL | Attempts | Thời gian |
+| --- | --- | --- | --- |
+| Lời phòng tránh OTP | `SAFE / ANALYZED` | 1 | 11.050 ms |
+| Mạo danh cơ quan, xin OTP | `DANGEROUS / PARTIAL`, giữ hai rule OTP và mạo danh | 1 | 9.677 ms |
+| Ảnh biên lai kèm thúc ép | `SUSPICIOUS / ANALYZED`, năm nhãn trường, hai cờ `UNVERIFIED` | 2 | 19.280 ms |
+| Ảnh không đọc được | `UNKNOWN / NEED_REVIEW`, `EXTRACTION_FAILED` | 1 | 3.292 ms |
+
+Số đo chỉ là bốn ca smoke, không chứng minh độ chính xác thực tế hay SLA. Artifact local của Manager: `docs-nghia/evaluation/assistant-shared-live.json` (không cần đưa dữ liệu/key lên Git). [LIVE_TESTS.md](LIVE_TESTS.md) và `tests/live_gemini.py` là diagnostic lịch sử, không phải hướng dẫn cài SDK/model khác cho sản phẩm hiện hành.
+
+Lệnh có thể dùng để chạy lại nhóm chức năng liên quan, từ `backend/` với môi trường đã sync:
+
+```sh
+uv run --frozen pytest -q app/bots/test_telegram.py app/modules/scam_assistant/tests/test_receipt.py tests/test_http.py
+uv run --frozen pytest -q app/modules/scam_assistant/tests
+uv run --frozen python -m app.modules.scam_assistant.evaluate
+```
+
+`evaluate` dùng 44 tình huống tự tạo để kiểm tín hiệu rule; không đo chất lượng OCR/Gemini hay độ chính xác trên người dùng thực. Không gộp số này với đánh giá URL/ML của Phishing. Chưa có bằng chứng Telegram live, chứng từ tài chính được xác minh hoặc triển khai public từ những lượt test trên.
 
 ## Giới hạn và trade-off
 
-Chọn thêm phần nối mỏng trên backend chung để có luồng test được ngay; Long còn cần ghép detector/routing/persistence đầy đủ. Không sao chép AI adapter riêng trong Scam Assistant. Core module vẫn có protocol để unit test, `integration.py` là chỗ chuyển sang contract production chung.
+Core module vẫn có protocol để unit test; `integration.py` chuyển sang contract production chung. Việc nối HTTP/routing/persistence không tự chứng minh mọi dependency ngoài đã ready; test phải ghi riêng DB thật, fake provider và Gemini thật.
 
-API local giới hạn 20 request/phút/process, 2 phân tích đồng thời, body 11 MiB trước parser; upload tối đa 10 MiB/20 MP. Text tối đa 10.000 ký tự, 60 giây/case, 30 giây/call, tối đa 3 attempts gồm retry. Chưa có quota theo tài khoản hoặc chống DDoS toàn hệ thống. Mặc định bind loopback và origin 5173; không dùng cấu hình này làm bản triển khai public.
+API local giới hạn mặc định 20 request/phút/process, 4 phân tích đồng thời, body 10 MiB + 128 KiB trước parser; upload tối đa 10 MiB/20 MP. Text tối đa 10.000 ký tự, 60 giây/case, 30 giây/call, tối đa 3 attempts gồm retry/rotation. Chưa có quota theo tài khoản hoặc bằng chứng chống DDoS toàn hệ thống. Mặc định bind loopback và origin dev; không dùng cấu hình này làm bản triển khai public.
 
 Text được mask trước AI và output nhưng không bảo đảm lọc được mọi dạng PII. Strip EXIF/metadata không che số điện thoại/tài khoản nằm trong pixel; web thông báo ảnh/nội dung sẽ gửi Google và nhắc che trước. AI có thể đọc sai/chưa hiểu ngữ cảnh; quote khớp chỉ giảm bịa dẫn chứng, không chứng minh suy luận đúng. Biên lai không xác nhận tiền đã vào. Hủy ở browser dừng chờ/kết nối phía client; không bảo đảm hủy tác vụ đã tới Google hay hoàn quota.
 

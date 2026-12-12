@@ -1,5 +1,5 @@
 {
-  "version": "sa-knowledge-2026.12.12.1",
+  "version": "sa-knowledge-2026.12.12.2",
   "reviewed_at": "2026-12-12",
   "scope_vi": "Đối chiếu hành vi với quy tắc/kịch bản đã biên soạn; không tra cứu danh tính, blacklist hoặc xác nhận giao dịch.",
   "sources": {
@@ -7,7 +7,7 @@
       "title": "Vietcombank — Bảo vệ OTP, PIN và mật khẩu",
       "publisher": "Vietcombank",
       "url": "https://vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2026/10/26/MKTTT_Website_Canh-bao-ung-dung-chiem-quyen-dieu-khien-thiet-bi",
-      "locator": "Khuyến cáo, mục 5",
+      "locator": "Khuyến cáo: quyền truy cập thiết bị và bảo vệ thông tin bảo mật",
       "checked_at": "2026-12-12"
     },
     "vcb-transactions": {
@@ -101,6 +101,8 @@
       "unverified_vi": "Chưa kết luận người gửi thực sự giả danh.",
       "verify_vi": "Tự tìm kênh chính thức và liên hệ lại để đối chiếu.",
       "source_ids": [
+        "bca-mistaken-transfer",
+        "vcb-credentials",
         "ftc-impersonation"
       ],
       "insufficient_alone_vi": "Chỉ nhắc tên ngân hàng/cơ quan, không có yêu cầu nhạy cảm, chưa đủ."
@@ -145,6 +147,7 @@
       "unverified_vi": "Tên ứng dụng tự nó không chứng minh mã độc.",
       "verify_vi": "Không cấp quyền cho người chưa xác minh; ngắt phiên chia sẻ đáng ngờ.",
       "source_ids": [
+        "vcb-credentials",
         "ftc-remote"
       ],
       "insufficient_alone_vi": "Chỉ nhắc tên công cụ hoặc mô tả cách gỡ công cụ chưa đủ."

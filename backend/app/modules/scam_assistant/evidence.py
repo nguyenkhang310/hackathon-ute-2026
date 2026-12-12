@@ -12,9 +12,10 @@ import unicodedata
 from collections.abc import Callable
 from urllib.parse import urlsplit, urlunsplit
 
+from app.services.preprocessing.text import redact_labelled_secrets, redact_url_candidates
+
 from .normalization import quote_key
 
-_URL = re.compile(r"(?:https?://|www\.)[^\s<>\"']+", re.IGNORECASE)
 _SECRET = re.compile(
     r"(?i)((?:otp|password|mật\s*khẩu|mat\s*khau|mã\s*pin|ma\s*pin)\s*[:=]\s*)[^\s,;.!?]+"
 )
@@ -25,7 +26,7 @@ _EMAIL = re.compile(r"(?i)\b[\w.+-]+@[\w.-]+\.[a-z]{2,}\b")
 
 def sanitize_url(value: str) -> str:
     try:
-        parsed = urlsplit("https://" + value if value.lower().startswith("www.") else value)
+        parsed = urlsplit(value if "://" in value else "https://" + value)
         if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
             return "[LIÊN KẾT ĐÃ CHE]"
         host = parsed.hostname
@@ -43,10 +44,11 @@ def sanitize_url(value: str) -> str:
 def safety_redact(text: str) -> str:
     text = unicodedata.normalize("NFKC", text)
     text = "".join(c for c in text if c not in "\u200b\u200c\u200d\u2060\ufeff\u00ad")
-    text = _URL.sub(lambda match: sanitize_url(match.group()), text)
+    text = redact_url_candidates(text, sanitize_url)
     text = _EMAIL.sub("[EMAIL ĐÃ CHE]", text)
     text = _LONG_ALPHANUMERIC.sub("[BÍ MẬT ĐÃ CHE]", text)
     text = _SECRET.sub(lambda match: match.group(1) + "[ĐÃ CHE]", text)
+    text = redact_labelled_secrets(text)
     return _NUMBERS.sub("[SỐ ĐÃ CHE]", text)
 
 

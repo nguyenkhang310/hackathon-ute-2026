@@ -23,6 +23,12 @@ interface Props {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+const receiptFields = {
+  amount: 'Số tiền', transaction_reference: 'Mã giao dịch', account: 'Tài khoản',
+  timestamp: 'Thời gian', bank: 'Ngân hàng', merchant: 'Đơn vị bán',
+  tax_code: 'Mã số thuế', invoice_reference: 'Số hóa đơn',
+}
+
 function Highlighted({ text, terms = [] }: { text: string; terms?: string[] }) {
   if (!terms.length) return <>{text}</>
   const parts = text.split(new RegExp(`(${terms.map(escapeRe).join('|')})`, 'gi'))
@@ -56,6 +62,7 @@ function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
   const verdict = jobHeadline(r)?.label ?? RISK[r.risk_level].label
   const lines = [`ShipCODE SENTINAL · ${screen.nav}`, `Kết quả: ${verdict}`]
   if (r.status === 'PARTIAL') lines.push('Lưu ý: Một phần nội dung chưa được kiểm tra.')
+  if (r.receipt_assessment) lines.push('Chứng từ: chưa xác minh tiền vào hoặc tính xác thực của ảnh.')
   if (r.reasons_vi.length) lines.push('', warn ? 'Điểm đáng ngờ:' : 'Nhận xét:', ...r.reasons_vi.slice(0, 3).map((x) => `• ${x}`))
   if (r.recommendations_vi.length) lines.push('', 'Nên làm gì:', ...r.recommendations_vi.slice(0, 3).map((x) => `• ${x}`))
   const { urls, phones_masked, bank_accounts_masked } = r.entities
@@ -155,6 +162,16 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
             <p>{r.voice_assessment.duration_seconds.toFixed(1)} giây · {r.voice_assessment.elapsed_seconds.toFixed(2)} giây xử lý</p>
             {r.voice_assessment.acoustic_summary && <p>Chênh điểm thô spoof − bonafide: {r.voice_assessment.acoustic_summary.spoof_margin.toFixed(3)} (không phải xác suất).</p>}
             {r.voice_assessment.limitations_vi.map(line => <p key={line} className="mt-1">{line}</p>)}
+          </details>
+        </div>}
+        {r.receipt_assessment && <div className="rise-in mt-4 rounded-[14px] border border-amber/30 bg-warn-bg p-4 text-[14px]">
+          <h3 className="font-medium text-warn-ink">{r.receipt_assessment.document_type === 'invoice' ? 'Hóa đơn' : 'Biên lai chuyển tiền'} · Cần đối chiếu</h3>
+          <p className="mt-1 text-ink">Ảnh biên lai chưa chứng minh tiền đã vào.</p>
+          <details className="mt-2 text-[13px] text-muted">
+            <summary className="cursor-pointer">Đã đọc được gì?</summary>
+            <p className="mt-2">Nhãn thông tin: {r.receipt_assessment.observed_fields.map(f => receiptFields[f]).join(' · ')}.</p>
+            {!r.receipt_assessment.extraction_complete && <p className="mt-1">Nội dung còn thiếu hoặc chưa đọc rõ.</p>}
+            <p className="mt-1">Tự kiểm tra giao dịch trong app ngân hàng; hóa đơn cần đối chiếu đơn vị phát hành. Chưa xác minh ảnh có bị chỉnh sửa.</p>
           </details>
         </div>}
         {hasExplanation && <ScamExplanation explanation={explanation} />}

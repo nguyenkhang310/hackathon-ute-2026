@@ -7,6 +7,7 @@ import struct
 import tempfile
 import threading
 import time
+import unicodedata
 import unittest
 import wave
 from concurrent.futures import ThreadPoolExecutor
@@ -211,6 +212,87 @@ class ProviderBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(configuration.automatic_function_calling.disable)
         self.assertFalse(configuration.automatic_continuation)
         self.assertEqual(1, configuration.http_options.retry_options.attempts)
+
+    async def test_scam_quote_from_actual_sdk_message_stays_grounded_after_privacy(self):
+        from app.modules.scam_assistant.integration import analyze_shared
+        from app.schemas.analysis import PreparedInput
+        from app.services.preprocessing.privacy import mask_text
+
+        original_url = "https://example.com/private-path?token=private-query"
+        variants = {
+            "ascii": original_url,
+            "fullwidth": "".join(chr(ord(char) + 0xFEE0) for char in original_url),
+            "zero_width": (
+                "https:\u200b//exa\u200dmple.com/private-\u2060path?token=private-\ufeffquery"
+            ),
+        }
+        for style, url in variants.items():
+            with self.subTest(style=style):
+                received = []
+
+                async def grounded_response(*, received=received, **kwargs):
+                    message = json.loads(kwargs["contents"])["data"]
+                    received.append(message)
+                    return SimpleNamespace(
+                        text=json.dumps(
+                            {
+                                "assessment": "has_signals",
+                                "signals": [
+                                    {
+                                        "code": "SA_OTP_REQUEST",
+                                        "quote": message,
+                                        "confidence": "high",
+                                    }
+                                ],
+                                "limitations": [],
+                            },
+                            ensure_ascii=False,
+                        )
+                    )
+
+                adapter, generate = fake_provider(
+                    side_effect=grounded_response, privacy_filter=mask_text
+                )
+                shared = AnalysisContext(
+                    provider=adapter,
+                    mask_text=mask_text,
+                    extract_entities=extract_entities,
+                    analysis_mode="REAL",
+                    external_ai_allowed=True,
+                    reviewed_hard_rules=frozenset({"SA_OTP_REQUEST"}),
+                )
+                result = await analyze_shared(
+                    PreparedInput(
+                        input_type="text",
+                        text=f"Gửi mã OTP cho tôi tại {url}",
+                        extraction_complete=True,
+                        extraction_source="user_text",
+                    ),
+                    shared,
+                )
+                self.assertEqual(generate.await_count, 1)
+                self.assertEqual(shared.budget.calls_used, 1)
+                self.assertTrue(received)
+                sent_text = unicodedata.normalize("NFKC", received[0])
+                result_text = unicodedata.normalize("NFKC", result.model_dump_json())
+                for char in "\u200b\u200c\u200d\u2060\ufeff\u00ad":
+                    sent_text = sent_text.replace(char, "")
+                    result_text = result_text.replace(char, "")
+                self.assertNotIn("example.com", sent_text)
+                self.assertNotIn("https://", sent_text)
+                for private in (original_url, "private-path", "private-query"):
+                    self.assertNotIn(private, sent_text)
+                    self.assertNotIn(private, result_text)
+                self.assertEqual(result.status, "SUCCEEDED")
+                self.assertTrue(result.coverage_complete)
+                self.assertIsNone(result.error_code)
+                self.assertTrue(
+                    any(
+                        contributor.source == "model"
+                        for signal in result.signals
+                        for contributor in signal.contributors
+                    )
+                )
 
     async def test_invalid_json_duplicate_nonfinite_and_extra_fields_fail_closed(self):
         payloads = [

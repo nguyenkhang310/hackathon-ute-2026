@@ -252,6 +252,26 @@ async def _finish(
     extraction: ExtractionResult | None = None,
 ) -> dict[str, Any]:
     result = await _analyze(prepared, context)
+    if "scam_assistant" in result.get("modules_run", ()):
+        from app.modules.scam_assistant.receipt import assess_receipt
+
+        receipt = assess_receipt(
+            prepared.text or "", extraction_complete=prepared.extraction_complete
+        )
+        if receipt is not None:
+            result["receipt_assessment"] = receipt.model_dump()
+            if result["risk_level"] == "SAFE":
+                result["risk_level"] = "UNKNOWN"
+                result["status"] = "NEED_REVIEW"
+            result["recommendations_vi"] = [
+                "Tự mở ứng dụng ngân hàng để kiểm tra tiền vào; "
+                "với hóa đơn, đối chiếu đơn vị phát hành qua kênh chính thức.",
+                *result["recommendations_vi"],
+            ][:3]
+            result["limitations_vi"].append(
+                "Chỉ nhận diện nội dung chứng từ; chưa xác minh tiền đã vào, "
+                "hóa đơn hợp lệ hoặc ảnh có bị chỉnh sửa."
+            )
     if extraction is not None:
         result["limitations_vi"].extend(extraction.limitations_vi)
         if extraction.analysis_mode == "MOCK":

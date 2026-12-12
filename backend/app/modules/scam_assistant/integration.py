@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import Field
 
 from app.schemas.analysis import ContractModel, ModuleResult, PreparedInput
+from app.services.ai_provider.provider import prepare_text_content
 from app.services.context import AnalysisContext
 
 from .catalog import PATTERNS
@@ -76,10 +77,15 @@ class SharedProviderAdapter:
 
 
 def module_context(context: AnalysisContext) -> AssistantContext:
+    def model_mask(text: str) -> str:
+        # Must be identical to the provider's idempotent text projection. Model
+        # quotes are checked against the actual redacted message, never raw input.
+        return prepare_text_content(text, context.mask_text)
+
     return AssistantContext(
         provider=SharedProviderAdapter(context) if context.provider is not None else None,
         analysis_mode=context.analysis_mode,
-        mask_text=context.mask_text,
+        mask_text=model_mask,
         extract_entities=context.extract_entities,
         provider_context=context,
         timeout_seconds=context.provider_timeout_seconds,

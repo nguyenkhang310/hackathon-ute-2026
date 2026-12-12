@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from pydantic import Field, JsonValue, model_validator
 
+from app.modules.scam_assistant.receipt import ReceiptAssessment
 from app.modules.voice_scam.contracts import VoiceReport
 from app.schemas.analysis import (
     AnalysisMode,
@@ -64,6 +65,7 @@ class AnalysisResponse(ContractModel):
     module_statuses: list[ModuleExecution]
     limitations_vi: list[str]
     voice_assessment: VoiceReport | None = None
+    receipt_assessment: ReceiptAssessment | None = None
     phishing_details: dict[str, JsonValue] | None = None
     # Job Scam scorecard (TK): explainable criteria index 0-100, not a probability; risk_score
     # stays null per D-06.
@@ -71,6 +73,8 @@ class AnalysisResponse(ContractModel):
 
     @model_validator(mode="after")
     def validate_safe(self) -> Self:
+        if self.receipt_assessment is not None and self.risk_level == "SAFE":
+            raise ValueError("Document content cannot certify payment or authenticity")
         if self.voice_assessment is not None and self.risk_level == "SAFE":
             raise ValueError("Unvalidated acoustic assessment cannot certify safe audio")
         if self.risk_level == "SAFE" and (
