@@ -22,6 +22,8 @@ Cập nhật 12/12/2026, múi giờ Việt Nam. Repo `D:/hackathon`, `main`, bas
 
 Reviewer custom đọc độc lập final diff: chưa phát hiện blocker mới được xác nhận; chạy riêng assertion trong RAM cho 7 URL boundary và 4 ma trận, exit 0, không network. Không chạy lại thay suite Manager và không phải verdict Gatekeeper. Voice Windows vẫn BLOCKED theo baseline.
 
+Đồng bộ cuối: merge app/recovery `dd7b964` và benchmark Voice `dea1f7d` tại `785f135`, không conflict; giữ nguyên phần team. Sau merge, chạy lại hai file HTTP/visual contract: **54 passed trong 3,48 giây, exit 0**. Phần được gộp không đổi runtime Phishing/web. Pilot Voice của owner tại `backend/app/modules/voice_scam/VSASV_PILOT.md`: raw bắt 5/44 spoof, bỏ sót 39/44; đây là số owner báo trên Mac, Manager chưa đo độc lập. AASIST-L hiện chưa đạt để kết luận giọng Việt thật/giả; giữ UNKNOWN, không triển khai ngưỡng từ pilot.
+
 Sau kiểm thử đã merge thêm tài liệu Job của Long và app Expo của Khang tới `e6e6df3` (merge `e9b248f`); không thay backend/web runtime đã kiểm. `frontend/app/` giữ nguyên từ team, đã đọc luồng QR/ảnh → API chung và thấy nút **Chụp mã QR**. Kết quả test app trong `frontend/app/VERIFICATION.md` do owner báo, Manager chưa cài dependency/chạy native app trên máy này; camera điện thoại thật vẫn NOT TESTED.
 
 ## 1. Giá trị và trạng thái task
