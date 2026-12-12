@@ -21,13 +21,17 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
   const isCollapsed = variant === 'rail' && collapsed
   const rootRef = useRef<HTMLDivElement>(null)
   const navRef = useRef<HTMLElement>(null)
-  const [selection, setSelection] = useState({ top: 0, height: 48 })
+  const [selection, setSelection] = useState({ top: 0, height: 0 })
   const [tip, setTip] = useState<{ label: string; x: number; y: number } | null>(null)
 
   useLayoutEffect(() => {
     const nav = navRef.current
     const selected = nav?.querySelector<HTMLElement>('[aria-current="page"]')
-    if (!nav || !selected) return
+    if (!nav) return
+    if (!selected) {
+      setSelection(current => ({ ...current, height: 0 }))
+      return
+    }
     const update = () => {
       const parent = nav.getBoundingClientRect()
       const child = selected.getBoundingClientRect()
@@ -71,7 +75,7 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
         onBlur={() => setTip(null)}
         className={`sidebar-item ${sel ? 'sidebar-item-active' : ''}`}
       >
-        <span className="relative grid size-5 shrink-0 place-items-center">
+        <span className="relative grid size-6 shrink-0 place-items-center">
           <Icon className={`size-[22px] ${sel ? 'text-orange' : ''}`} />
           {isCollapsed && p.id === 'agents' && !!badge && (
             <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-flag ring-2 ring-canvas" />
@@ -115,7 +119,7 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
         )}
       </div>
       <nav ref={navRef} aria-label="Điều hướng chính" className="sidebar-nav no-scrollbar">
-        <span className="sidebar-selection" aria-hidden="true" style={{ height: selection.height, transform: `translateY(${selection.top}px)` }} />
+        <span className="sidebar-selection" aria-hidden="true" style={{ height: selection.height, opacity: selection.height ? 1 : 0, transform: `translateY(${selection.top}px)` }} />
         <div className="flex min-h-full flex-col">
           {NAV_GROUPS.map((g) => (
             <Fragment key={g.id}>
@@ -130,8 +134,10 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
               <div className="space-y-0.5">{PAGES.filter((p) => p.group === g.id).map(item)}</div>
             </Fragment>
           ))}
-          <div className="mt-auto space-y-0.5 pt-6">{PAGES.filter((p) => p.group === 'personal').map(item)}</div>
         </div>
+      </nav>
+      <nav className="sidebar-bottom" aria-label="Trợ giúp và cài đặt">
+        {PAGES.filter(p => p.group === 'personal').map(item)}
       </nav>
 
       <div className="sidebar-account flex h-14 shrink-0 items-center gap-2.5 pr-3 pl-[18px]">

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../lib/app'
 import { GRAPH_NODES } from '../lib/demoData'
 import { fold, initials, timeAgo } from '../lib/format'
@@ -293,24 +293,45 @@ function Account() {
 }
 
 interface Props {
-  title: string
-  tag?: string
   onMenu: () => void
 }
 
-export default function Toolbar({ title, tag, onMenu }: Props) {
+export function greetingAt(date: Date): string {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', {
+    hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(date))
+  if (hour >= 5 && hour < 11) return 'Chào buổi sáng'
+  if (hour >= 11 && hour < 14) return 'Chào buổi trưa'
+  if (hour >= 14 && hour < 18) return 'Chào buổi chiều'
+  return 'Chào buổi tối'
+}
+
+export default function Toolbar({ onMenu }: Props) {
   const { openReport } = useApp()
+  const { profile } = useStore()
   const [mobileSearch, setMobileSearch] = useState(false)
+  const [greeting, setGreeting] = useState(() => greetingAt(new Date()))
+
+  useEffect(() => {
+    const update = () => setGreeting(greetingAt(new Date()))
+    const timer = window.setInterval(update, 30_000)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
 
   return (
-    <header className="toolbar-glass sticky top-0 z-30">
-      <div className="flex h-16 items-center gap-2 px-3 sm:px-6">
+    <header className="toolbar-glass relative z-30">
+      <div className="flex min-h-20 items-center gap-2 px-3 py-3 sm:px-6">
         <button type="button" onClick={onMenu} aria-label="Mở menu" className="icon-btn lg:hidden">
           <I.LineHorizontal3 className="size-[22px]" />
         </button>
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <h1 className="truncate text-[20px] font-medium tracking-[-0.01em] text-ink sm:text-[22px]">{title}</h1>
-          {tag && <span className="chip hidden shrink-0 bg-hover text-subtle sm:inline-flex">{tag}</span>}
+        <div className="min-w-0 flex-1">
+          <p className="text-[16px] leading-snug font-medium text-ink sm:text-[22px]" data-greeting>
+            {greeting}<span className="hidden sm:inline">, <span className="text-orange">{profile.name}</span></span>
+          </p>
         </div>
         <div className="hidden lg:block">
           <GlobalSearch />

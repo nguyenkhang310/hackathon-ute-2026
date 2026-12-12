@@ -6,10 +6,24 @@ import { renderToStaticMarkup } from "react-dom/server";
 import PhishingDetails from "../components/PhishingDetails";
 import AnalysisForm from "../components/AnalysisForm";
 import ResultCard from "../components/ResultCard";
+import { greetingAt } from "../components/Toolbar";
 import type { PhishingDetails as Details } from "./types";
 import { isPageId } from "./pages";
 import { EMPTY_DRAFT, SCREENS, screenById } from "./screens";
 import { validateMedia } from "./files";
+
+describe("Vietnam time greeting", () => {
+  it.each([
+    ["2026-12-11T21:59:00Z", "Chào buổi tối"],
+    ["2026-12-11T22:00:00Z", "Chào buổi sáng"],
+    ["2026-12-12T03:59:00Z", "Chào buổi sáng"],
+    ["2026-12-12T04:00:00Z", "Chào buổi trưa"],
+    ["2026-12-12T07:00:00Z", "Chào buổi chiều"],
+    ["2026-12-12T11:00:00Z", "Chào buổi tối"],
+  ])("uses Vietnam time for %s", (timestamp, expected) => {
+    expect(greetingAt(new Date(timestamp))).toBe(expected);
+  });
+});
 
 const result = () => ({
   case_id: "test",

@@ -157,8 +157,12 @@ function Shell() {
       </Modal>
 
       <main id="main" tabIndex={-1} className={`main-shell min-h-dvh pb-20 outline-none ${collapsed ? 'shell-compact' : ''}`}>
-        <Toolbar title={def.label} tag={def.tag} onMenu={() => setDrawerOpen(true)} />
+        <Toolbar onMenu={() => setDrawerOpen(true)} />
         <div className="page-content min-w-0 w-full px-4 pt-6 sm:px-6 lg:px-8 lg:pt-7 2xl:px-10">
+          <div className="mb-5 flex items-center gap-3">
+            <h1 className="text-[25px] leading-tight font-semibold tracking-[-0.025em] text-ink sm:text-[28px]">{def.label}</h1>
+            {def.tag && <span className="chip">{def.tag}</span>}
+          </div>
           {SCREENS.map((s) => (
             <AnalysisScreen key={s.id} config={s} active={s.id === page} />
           ))}

@@ -173,3 +173,25 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
   trong phạm vi thay đổi qua. Web 66 test qua và build thành công.
 - Đọc URL có giới hạn và có thể thay đổi theo quyền truy cập, model hoặc hạn mức.
   Chưa có benchmark độ chính xác trên tập tin tuyển dụng tiếng Việt đã gán nhãn.
+
+## Web — Giao diện cam và sidebar kính mờ (12/12/2026)
+
+- DONE trong web. Đổi accent sang cam #F77A0B, chữ Sentinal dùng Arial Black đậm nghiêng
+  theo mẫu người dùng. Sidebar nổi dùng CSS backdrop-filter, vùng chọn chuyển vị trí
+  theo tab, nút thu gọn nằm ngoài logo. Đo trục giữa logo/icon/sidebar khi thu gọn đều
+  58,03 px. Ghim Hướng dẫn/Cài đặt ở cuối, menu điện thoại vẫn có đủ mục.
+- Thanh đầu trong suốt, lời chào theo Asia/Ho_Chi_Minh cập nhật mỗi 30 giây và khi quay
+  lại tab. Tiêu đề trang chuyển xuống nội dung. Profile mặc định là Astra.ShipCODE.
+- AnalysisForm tự tính chiều cao theo chữ và chiều rộng, từ 88 px đến tối đa 440 px rồi
+  cuộn trong ô. Xóa nội dung thì thu nhỏ. UrlPreview chia màu giao thức, hostname, cổng,
+  đường dẫn, query và fragment ngay khi nhập, ẩn giá trị query/fragment trong phần minh họa.
+- ResultCard/JobDetails/ScamExplanation/UrlFindings dùng dòng, bằng chứng và đường phân cách.
+  Thông tin kỹ thuật và nguồn mở theo nhu cầu. Thông báo trạng thái chưa đọc/thiếu dữ liệu,
+  nguồn tham chiếu và hướng xử lý vẫn có tại các mục liên quan.
+- Đã ghép cập nhật Phishing/ScamGraph của Nghĩa, giữ camera ở chế độ QR theo bản mới.
+  Web 79 test qua, typecheck/build qua. Sau merge, 102 test Job HTTP/Phishing HTTP qua.
+  Chrome đã thử 14 tab ở 390/768/1024/1440 px, không tràn ngang và không có pageerror.
+  Test trình duyệt chuyển 10:59:50 sang 11:00:21 giờ Việt Nam khi browser ở múi giờ Mỹ,
+  lời chào đổi từ sáng sang trưa. Job fixture ở cổng 8012 vẫn hiện 60/100 và nguồn Điều 17.
+- Giới hạn kiểm tra ở Chrome desktop với viewport mobile. Chưa kiểm trực tiếp Safari/iOS.
+  Build còn cảnh báo JS chunk 502,15 kB (gzip 149,14 kB). Hiệu ứng kính của web dùng CSS.

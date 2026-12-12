@@ -183,7 +183,7 @@ export const SEED_NOTIFICATIONS: AppNotification[] = [
   { id: 'n4', title: 'Liên kết bank-login.invalid có thêm 12 báo cáo', createdAt: at(2, 8, 0), unread: false, kind: 'community', target: { page: 'graph', params: { graphFocus: 'd1' } } },
 ]
 
-export const SEED_PROFILE: Profile = { name: 'Lê Minh Anh', email: 'shipcode@gmail.com', phone: '09•• ••• 368' }
+export const SEED_PROFILE: Profile = { name: 'Astra.ShipCODE', email: 'shipcode@gmail.com', phone: '09•• ••• 368' }
 
 export const SEED_SETTINGS: Settings = {
   notifyHighRisk: true,
