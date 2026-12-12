@@ -6,11 +6,12 @@ Chỉ **Long/agent của người này** cập nhật file. Task/acceptance ở 
 và callable tích hợp chuẩn; xem mốc mới nhất ở cuối file. Giữ schema/context chung và phần
 bàn giao Nghĩa tại commit **67df1a2 đã push main**. Bản bàn giao này gồm code độc lập và
 phân công Long–Trung Khang; đã đồng bộ main **bc81960** trước khi xuất bản theo duyệt user.
-**Chưa nghiệm thu API/web/Gemini/OCR/PostgreSQL end-to-end thật.**
+**Gemini/OCR đã smoke thật trên 3 case synthetic; chưa benchmark/AI quality hoặc nghiệm thu
+API/web/PostgreSQL end-to-end.**
 
 **Phạm vi Long vừa nhắc lại:** đợt này chỉ Job Scam độc lập, tương thích contract để ghép sau.
 Không triển khai startup/API/orchestrator/Fusion/persistence chung trong đợt này. Kiểm tra mới
-nhất trên nền main `3688954`: **818 passed, 67 subtests passed in16.96s** (modules, integration,
+nhất sau ghép TK `bd4d114`: **835 passed, 67 subtests passed in16.45s** (modules, integration,
 security, provider và repository offline). Ruff/format23 files, mypy21 files phần Job/context
 PASS. Test chặn runtime đồng đội vẫn chạy thành công; không chứng minh AI thật/toàn hệ thống.
 
@@ -18,7 +19,7 @@ PASS. Test chặn runtime đồng đội vẫn chạy thành công; không chứ
 | --- | --- | --- |
 | L-01 | PARTIAL | Shared schema/context/budget, deps SDK/DB, session factory async + Alembic root config đã có; chưa FastAPI/health/config đầy đủ |
 | L-02 | TODO | Để đợt tích hợp riêng; user yêu cầu đợt hiện tại chỉ phát triển Job Scam độc lập |
-| L-03 | PARTIAL | Code độc lập + config .env/check-config + kiểm JSON/SDK đã có; còn khóa và nghiệm thu Gemini/OCR thật, review nhãn/hard; API/web để đợt tích hợp |
+| L-03 | PARTIAL | Phần Long core/AI/CLI đã kiểm offline + smoke Gemini/OCR thật, sẵn review; nhãn/hard và TK-J01/02/03 chưa nghiệm thu; API/web để đợt tích hợp |
 | L-04 | PARTIAL | Binding file lifecycle/masker TK-01 đã kiểm. Đã nhận source Nghĩa 8b61beb; ghép hệ thống/persistence để đợt riêng, không chặn Job độc lập |
 | L-05 | TODO | Chưa bắt đầu triển khai |
 
@@ -250,14 +251,38 @@ Gemini cần `--provider gemini --allow-external-ai`, nguồn live cần `--veri
    | `uv run --frozen ruff check app/modules/job_scam app/services/context.py` | All checks passed |
    | `uv run --frozen ruff format --check app/modules/job_scam app/services/context.py` | 23 files already formatted |
    | `uv run --frozen mypy app/modules/job_scam app/services/context.py` | Success21 source files |
-   | `uv run --frozen python -m app.modules.job_scam --check-config` | JSON presence không khóa, GEMINI_API_KEY=false; không gọi mạng |
+   | `uv run --frozen python -m app.modules.job_scam --check-config` | Trước cấu hình false; sau cấu hình true/exit0. Chỉ JSON presence/model, không in khóa/gọi mạng |
 
-6. **Giới hạn/bàn giao:** code/test offline hoàn tất đợt này; Gemini/OCR thật **NOT_TESTED**
-   vì chưa có khóa khi kiểm tra. Long điền GEMINI_API_KEY trực tiếp trong ignored root.env,
-   báo đã điền để chạy synthetic smoke. Không gửi khóa qua chat. Fixtures/hard vẫn cần review;
+6. **Giới hạn/bàn giao:** code/test phần Long đã hoàn tất đợt này. Sau khi người dùng cấu hình,
+   đã chạy Gemini/OCR thật theo mốc dưới; chưa benchmark/chất lượng trên tập nhãn đã review.
+   Key chỉ ignored root.env, không gửi vào chat/Git. Fixtures/hard vẫn cần review;
    catalog/source/privacy/ảnh tiếp tục do TK kiểm ở TK-J01/02/03, không chặn Long code.
    API/web/global fusion/persistence và release không thuộc đợt này. Không ghi task TK DONE.
 7. **Phản biện:** có khóa trong config chứng minh AI chạy? Chưa, cần request thật. Vì sao
    JSON hợp lệ chưa đủ? Model vẫn có thể hiểu sai; kiểm evidence literal, provenance và
    coverage, không cho model tự hard/risk. Làm song song thế nào? Plan3.4 một writer/file,
    giữ nguyên interface, fetch main trước push và không ghi đè file TK.
+
+### L-03 — Smoke Gemini/OCR thật + đồng bộ TK-J01 — 12/12/2026
+
+- Commit Long **f16e1a2**: config/AI hardening. TK đã push **bd4d114** trong lúc Long làm,
+  sửa verification +17 regression đúng file được giao. Merge main không conflict, giữ toàn bộ
+  source/status TK; không sửa implementation người khác. Sự lệch số test trước đó do lệnh
+  chạy: Long chọn thêm provider/test_provider.py và database/test_repository.py ngoài pytest
+  testpaths mặc định, không phải cùng suite/không dùng số test để so chất lượng thành viên.
+- Người dùng điền key vào file mẫu; đã chuyển sang root.env ignored và trả GEMINI_API_KEY
+  trong .env.example về trống **trước commit/push**, không in giá trị, không đưa vào Git.
+- Model **gemini-3.5-flash-lite**, SDK google-genai2.34.0, adapter thực tế, không mock response.
+
+  | Case tự soạn | Kết quả quan sát được | Budget |
+  | --- | --- | --- |
+  | Text yêu cầu nạp tiền rồi nhận nhiệm vụ và giao OTP | REAL/PARTIAL/SUSPICIOUS, JOB_TASK_TOPUP + JOB_CREDENTIAL_REQUEST từ rule và model; error=null | 1 attempt |
+  | Text tuyển kiểm thử, không thu phí và khuyên không giao OTP | REAL/PARTIAL/UNKNOWN, không signals, error=null | 1 attempt |
+  | PNG tự tạo có yêu cầu nạp tiền/giao OTP | OCR complete=true/text có OTP; semantic thành công; REAL/PARTIAL/SUSPICIOUS, cả rule/model; error=null | 2 attempts cùng case |
+
+- Cả ba coverage=false vì không có doanh nghiệp/bài đăng đủ nguồn xác minh; không đổi thành
+  SAFE khi model không có signal. Tổng4 attempts/3cases, không retry; mỗi case <=3. Không lưu
+  prompt/response hay key vào repo; ảnh synthetic chỉ ignored local. Đây là smoke, chưa accuracy.
+- Sau merge: cùng lệnh suite chọn ở bảng trên → **835 passed, 67 subtests passed in16.45s**;
+  Ruff/format23 files/mypy21 files phần Job/context PASS. Vòng config + secret scanner cuối
+  → **14 passed in3.46s** trước merge. Không sửa gate/test TK để báo xanh.

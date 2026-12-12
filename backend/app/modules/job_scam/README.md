@@ -9,7 +9,8 @@ không phải thay thế provider/helper của các module khác.
 Startup/API/orchestrator/global Fusion/persistence của hệ thống thuộc đợt tích hợp riêng,
 không phải dependency để tiếp tục phát triển hoặc kiểm thử module này.
 
-**Trạng thái:** đã có code và kiểm thử offline; chưa nghiệm thu Gemini/OCR thật hoặc API/web.
+**Trạng thái:** đã kiểm thử offline và smoke Gemini/OCR thật bằng dữ liệu tự soạn ngày
+12/12/2026; chưa benchmark chất lượng hoặc nghiệm thu API/web.
 Danh mục hiện chỉ có **FPT và Vietcombank**, ở mức tham chiếu kênh chính thức; chưa tra cứu
 đăng ký pháp lý, mã số thuế hoặc xác thực danh tính người tuyển. Doanh nghiệp ngoài danh mục
 trả `UNKNOWN`. Không hứa xác minh được mọi doanh nghiệp/tin tuyển dụng.
@@ -69,7 +70,8 @@ metadata trước khi gửi. **Nội dung nhìn thấy trong ảnh chưa che PII
 gửi ảnh ra AI. Không đọc được chữ thì lỗi/UNKNOWN, không trả text mẫu. OCR một phần giữ
 cảnh báo quan sát được, nhưng coverage=false. Ảnh dùng cùng budget với semantic, tối đa
 3 network attempts/case gồm retry. Không có model/key/quyền phù hợp thì typed failure,
-không âm thầm dùng mock. Chưa có model ID nào được nghiệm thu với tài khoản thật.
+không âm thầm dùng mock. `gemini-3.5-flash-lite` đã smoke thật text/ảnh; khả năng khác và
+quota dài hạn chưa kiểm chứng, không tự đổi model.
 
 ### Đối chiếu nguồn chính thức
 
@@ -195,6 +197,13 @@ uv run --frozen mypy app/modules/job_scam app/services/context.py
 
 Kết quả/lệnh đã chạy và phần chưa nghiệm thu ở status Long. Mocks kiểm contract/failure,
 không chứng minh AI/OCR chất lượng thật. Không ghi PASS Gemini khi chỉ test SDK bằng mock.
+
+Smoke thật ngày 12/12/2026 với `gemini-3.5-flash-lite`, tổng **4 attempts/3 case synthetic**:
+text yêu cầu nạp tiền/OTP → SUSPICIOUS (1 call); text tuyển dụng kèm lời khuyên không đưa
+OTP → UNKNOWN, không signal (1 call); ảnh tự tạo có yêu cầu nạp tiền/OTP → OCR complete và
+semantic → SUSPICIOUS (2 calls cùng budget). Cả ba REAL, error_code=null, coverage=false vì
+chưa có nguồn công ty/bài đăng tương ứng. Đây là smoke đường chạy, không phải accuracy,
+không xác thực tin thật. Không lưu key/prompt/response vào repo; ảnh thử chỉ giữ local ignored.
 
 - **Không cảnh báo có an toàn không?** Thiếu semantic/nguồn thì UNKNOWN/PARTIAL, không SAFE.
 - **Công ty thật thì tin thật?** Không; check chỉ rõ kênh/role nào có bằng chứng, chưa xác thực

@@ -113,7 +113,7 @@ Các mức này là chính sách MVP để test, không phải xác suất lừa
 
 Khi đóng điểm mở, ghi ngày, người quyết định, bằng chứng/config an toàn, ảnh hưởng contract và trade-off. Không đưa key hoặc payload thật vào đây.
 
-## D-10 — Job Scam độc lập theo yêu cầu Long — TRIỂN KHAI MODULE, CHƯA NGHIỆM THU AI THẬT
+## D-10 — Job Scam độc lập theo yêu cầu Long — ĐÃ SMOKE AI THẬT, CHƯA NGHIỆM THU SẢN PHẨM
 
 Ngày 12/12/2026, Long yêu cầu tự chủ các phần AI và phần còn thiếu của Job Scam, không chờ
 thành viên khác, giữ tương thích repo. Cho phép adapter Gemini/OCR/privacy/entities và nguồn
@@ -130,8 +130,9 @@ response. Các task API/orchestrator/Fusion/persistence chung vẫn theo plan, c
   [python-dotenv chính thức](https://bbc2.github.io/python-dotenv/).
 - Model mặc định Job CLI là `gemini-3.5-flash-lite`, stable có text/image/structured output theo
   [Google model docs](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite), kiểm
-  12/12/2026; override bằng GEMINI_MODEL, không fallback model tự động. Chưa có key để kiểm
-  tài khoản/quota và inference thật. Shared provider Nghĩa vẫn giữ cấu hình riêng của nó.
+  12/12/2026; override bằng GEMINI_MODEL, không fallback model tự động. Đã smoke inference
+  thật 2 text +1 ảnh synthetic, 4 attempts; chưa benchmark/quota dài hạn. Key chỉ root.env
+  ignored, không commit. Shared provider Nghĩa vẫn giữ cấu hình riêng của nó.
 - Gửi `response_json_schema` giữ `additionalProperties=false`; system policy từ code, tools
   và automatic continuation tắt. Kiểm JSON object <=128 KiB, không key trùng/NaN/Infinity;
   generation báo chưa hoàn tất/tool call bị loại. Test SDK serialization qua HTTPX MockTransport
