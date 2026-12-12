@@ -1,5 +1,5 @@
 {
-  "version": "job-criteria-2026-12-12",
+  "version": "job-criteria-2026-12-12.2",
   "checked_at": "2026-12-12",
   "index_note_vi": "Chỉ số theo bộ tiêu chí công khai, không phải xác suất lừa đảo.",
   "bands": [
@@ -25,9 +25,17 @@
     }
   ],
   "sources": {
+    "BLLD_D11": {
+      "title": "Công báo: Bộ luật Lao động, Điều 11 khoản 2 về chi phí tuyển dụng",
+      "url": "https://congbao.chinhphu.vn/tai-ve-van-ban-so-125-vbhn-vpqh-46084-58727?format=pdf#page=7"
+    },
     "BLLD_D17": {
-      "title": "Bộ luật Lao động 2019, Điều 17",
-      "url": "https://hethongphapluat.com/bo-luat-lao-dong-2019/dieu-17"
+      "title": "Công báo: Bộ luật Lao động, Điều 17 về giao kết và thực hiện hợp đồng",
+      "url": "https://congbao.chinhphu.vn/tai-ve-van-ban-so-125-vbhn-vpqh-46084-58727?format=pdf#page=8"
+    },
+    "CAVL_TASK": {
+      "title": "Công an tỉnh Vĩnh Long: Cảnh giác lừa đảo tuyển cộng tác viên online",
+      "url": "https://congan.vinhlong.gov.vn/canh-bao-phuong-thuc-thu-doan-cua-toi-pham/canh-giac-voi-thu-doan-lua-dao-tuyen-cong-tac-vien-online-7497.html"
     },
     "ND283_D15": {
       "title": "Nghị định 283/2026/NĐ-CP, Điều 15 khoản 2 điểm a (theo LuatVietnam)",
@@ -39,7 +47,7 @@
     },
     "FTC_TASK": {
       "title": "FTC (Mỹ): Cách nhận biết lừa đảo làm nhiệm vụ (task scams)",
-      "url": "https://consumer.ftc.gov/consumer-alerts/2025/08/how-spot-and-avoid-task-scams"
+      "url": "https://consumer.ftc.gov/consumer-alerts/2025/08/how-spot-avoid-task-scams"
     },
     "BCA_ACCOUNT": {
       "title": "Bộ Công an cảnh báo lôi kéo mở/cho thuê tài khoản ngân hàng (VOH, 3/2026)",
@@ -160,9 +168,10 @@
       "group": "A",
       "points": 35,
       "label_vi": "Đòi phí, tiền cọc hoặc tiền đồng phục/hồ sơ trước khi nhận việc",
-      "why_vi": "Bộ luật Lao động 2019, Điều 17 khoản 2 cấm người sử dụng lao động yêu cầu người lao động bảo đảm bằng tiền hoặc tài sản; tin tuyển dụng thật không bắt bạn trả tiền để được nhận việc.",
+      "why_vi": "Điều 11 khoản 2 Bộ luật Lao động quy định người lao động không phải trả chi phí tuyển dụng. Điều 17 khoản 2 cấm yêu cầu bảo đảm bằng tiền hoặc tài sản để thực hiện hợp đồng lao động.",
       "advice_vi": "Không chuyển bất kỳ khoản phí, tiền cọc hay tiền đồng phục nào để được nhận việc.",
       "sources": [
+        "BLLD_D11",
         "BLLD_D17",
         "FTC_JOB"
       ]
@@ -171,9 +180,10 @@
       "group": "A",
       "points": 35,
       "label_vi": "Bắt nạp/ứng tiền để làm nhiệm vụ, nhận hoa hồng hoặc rút tiền",
-      "why_vi": "Đây là kịch bản \"làm nhiệm vụ\": trả thưởng nhỏ lúc đầu rồi bắt nạp số tiền lớn hơn và không cho rút; FTC ghi nhận đây là dạng lừa việc làm gây thiệt hại lớn.",
-      "advice_vi": "Dừng ngay, không nạp thêm để \"rút tiền\" hay \"mở khóa nhiệm vụ\"; công việc thật không bắt bạn nạp tiền.",
+      "why_vi": "Yêu cầu ứng tiền để làm nhiệm vụ hoặc chuyển thêm tiền trước khi được rút hoa hồng khớp thủ đoạn được Công an tỉnh Vĩnh Long cảnh báo.",
+      "advice_vi": "Dừng chuyển tiền. Nếu đã chuyển, lưu tin nhắn và chứng từ rồi liên hệ ngân hàng và cơ quan Công an.",
       "sources": [
+        "CAVL_TASK",
         "FTC_TASK"
       ]
     },

@@ -4,14 +4,11 @@ import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { dark, light } from '@/theme/tokens';
 import type { Analysis, CheckKind, Submission } from '@/lib/analysis';
-import { useWorkspaceState } from './workspace-state';
 import { releaseMedia } from '@/lib/media';
-import { makeSampleHistory } from '@/lib/sample-history';
 
 export type RecentResult = { analysis: Analysis; kind: CheckKind; createdAt: number };
 type ThemeMode = 'system' | 'light' | 'dark';
 function useAppValue() {
-  const workspace = useWorkspaceState();
   const systemTheme = useColorScheme();
   const [theme, setTheme] = useState<ThemeMode>('system');
   const isDark = theme === 'dark' || (theme === 'system' && systemTheme === 'dark');
@@ -22,8 +19,7 @@ function useAppValue() {
   const [ready, setReady] = useState(false);
   const [results, setResults] = useState<RecentResult[]>([]);
   const [historyIds, setHistoryIds] = useState<string[]>([]);
-  const [showSamples, setShowSamples] = useState(false);
-  const [sampleHistory, setSampleHistory] = useState(makeSampleHistory);
+  const [saveHistory, setSaveHistory] = useState(true);
   // Drafts are snapshots for reopening a form, not data displayed by other pages.
   // Saving a keystroke should not rerender the dashboard and every inactive tab.
   const draftRef = useRef<Partial<Record<CheckKind, Submission>>>({});
@@ -72,13 +68,16 @@ function useAppValue() {
   }, [haptics]);
   const addResult = useCallback((analysis: Analysis, kind: CheckKind) => {
     setResults(previous => [{ analysis, kind, createdAt: Date.now() }, ...previous.filter(item => item.analysis.case_id !== analysis.case_id)].slice(0, 100));
-    if (workspace.preferences.saveHistory) setHistoryIds(all => [analysis.case_id, ...all.filter(id => id !== analysis.case_id)].slice(0, 100));
-  }, [workspace.preferences.saveHistory]);
-  const clearResults = useCallback(() => { setResults([]); setHistoryIds([]); setSampleHistory([]); }, []);
-  const removeResult = useCallback((id: string) => { setResults(all => all.filter(row => row.analysis.case_id !== id)); setHistoryIds(all => all.filter(value => value !== id)); setSampleHistory(all => all.filter(row => row.analysis.case_id !== id)); }, []);
-  const history = showSamples ? sampleHistory : results.filter(item => historyIds.includes(item.analysis.case_id));
+    if (saveHistory) setHistoryIds(all => [analysis.case_id, ...all.filter(id => id !== analysis.case_id)].slice(0, 100));
+  }, [saveHistory]);
+  const clearResults = useCallback(() => { setResults([]); setHistoryIds([]); }, []);
+  const removeResult = useCallback((id: string) => {
+    setResults(all => all.filter(row => row.analysis.case_id !== id));
+    setHistoryIds(all => all.filter(value => value !== id));
+  }, []);
+  const history = results.filter(item => historyIds.includes(item.analysis.case_id));
   return { ready, theme, setTheme, isDark, colors, reduceMotion, reduceTransparency, haptics, setHaptics,
-    ...workspace, showSamples, setShowSamples, sampleHistory, readDraft, saveDraft, history, results, addResult, removeResult, clearResults, notice, setNotice, notify, haptic };
+    saveHistory, setSaveHistory, readDraft, saveDraft, history, results, addResult, removeResult, clearResults, notice, setNotice, notify, haptic };
 }
 const AppContext = createContext<ReturnType<typeof useAppValue> | null>(null);
 export function AppProvider({ children }: PropsWithChildren) {

@@ -1,3 +1,4 @@
+import { checkRoute } from '../src/lib/routes';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -119,4 +120,24 @@ test('app evidence catalog stays identical to web and source links use https', (
   const web = JSON.parse(readFileSync(new URL('../../web/src/lib/scamKnowledge.generated.json', import.meta.url), 'utf8'));
   assert.deepEqual(app, web);
   for (const article of ARTICLES) for (const source of sourcesForArticle(article.id)) assert.ok(source.url.startsWith('https://'));
+});
+
+test('invalid, repeated or prototype-named deep-link input never resolves to executable values', () => {
+  for (const input of [undefined, '', 'toString', '__proto__', 'constructor', 'https://evil.invalid', ['job', 'link']]) {
+    assert.equal(checkRoute(input as string), '/');
+  }
+  assert.equal(checkRoute('message'), '/message');
+});
+test('new Job criteria and masked URL observations survive validation without changing the backend verdict', () => {
+  const response = fixture();
+  const result = analysisSchema.parse({ ...response, risk_level: 'DANGEROUS', job_details: { risk_index: 5, band: 'LOW', band_vi: 'Thấp', headline_vi: 'Mẫu', index_note_vi: 'Không phải xác suất.' } });
+  assert.equal(result.risk_level, 'DANGEROUS'); assert.equal(result.job_details?.risk_index, 5);
+  assert.equal(analysisSchema.safeParse({ ...result, job_details: { ...result.job_details, risk_index: 101 } }).success, false);
+  const phishing = analysisSchema.parse({ ...response, phishing_details: {
+    ml: { status: 'unavailable', probability_phishing: null, threshold: null, predicted_phishing: null, model_id: null },
+    rules: { status: 'ok', signal_count: 1 }, threat_intelligence: { status: 'SKIPPED_SENSITIVE', provider: null, checked_at: null, threat_types: [], limitations_vi: [] }, stages: [],
+    url_findings: [{ display_url: 'https://bank-login.invalid', ascii_hostname: 'bank-login.invalid', unicode_hostname: 'bank-login.invalid',
+      observations: [{ code: 'SYNTHETIC', severity: 'low', start: 8, end: 18, message_vi: 'Mẫu đã che query.', example_vi: 'bank-login.invalid' }] }],
+  } });
+  assert.equal(phishing.phishing_details?.url_findings?.[0].observations[0].example_vi, 'bank-login.invalid');
 });

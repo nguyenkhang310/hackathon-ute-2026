@@ -97,9 +97,8 @@ try {
   const message = page.getByTestId('message-screen');
   await message.getByTestId('analysis-input').fill('Bản nháp tin nhắn.');
   async function openFromHome(from, kind) {
-    // Use the visible logo to reach the overview, then its actual quick action.
-    await page.getByTestId(`${from}-screen`).getByRole('button', { name: 'ShipCODE SENTINAL · Tổng quan', exact: true }).click();
-    await page.getByTestId('overview-screen').getByRole('button', { name: `Kiểm tra ${kind === 'job' ? 'việc làm' : kind === 'link' ? 'liên kết' : 'tin nhắn'}`, exact: true }).click();
+    await page.getByTestId(`${from}-screen`).getByRole('button', { name: 'Về trang Kiểm tra', exact: true }).click();
+    await page.getByTestId(`start-${kind}`).click();
   }
   await openFromHome('message', 'job');
   await page.getByTestId('job-screen').getByTestId('analysis-input').fill('Bản nháp tuyển dụng.');
@@ -107,8 +106,7 @@ try {
   await page.getByTestId('link-screen').getByTestId('analysis-input').fill('https://example.invalid/');
   await openFromHome('link', 'message');
   assert.equal(await message.getByTestId('analysis-input').inputValue(), 'Bản nháp tin nhắn.');
-  await message.getByRole('button', { name: 'ShipCODE SENTINAL · Tổng quan', exact: true }).click();
-  await page.getByTestId('overview-screen').getByRole('button', { name: 'Kiểm tra việc làm', exact: true }).click();
+  await openFromHome('message', 'job');
   assert.equal(await page.getByTestId('job-screen').getByTestId('analysis-input').inputValue(), 'Bản nháp tuyển dụng.');
   checks.push('drafts-stay-with-their-own-module-tab');
   for (const [kind, id] of [['message', 'message-screen'], ['link', 'link-screen'], ['job', 'job-screen'], ['voice', 'voice-screen']]) {
@@ -117,7 +115,7 @@ try {
   }
   for (const query of ['kind=unknown', 'kind=toString', 'kind=__proto__', 'kind=job&kind=link']) {
     await visit(`/check?${query}`);
-    await page.getByTestId('scan-screen').waitFor();
+    await page.getByTestId('overview-screen').waitFor();
   }
   checks.push('legacy-check-deep-links-reach-the-correct-module');
 

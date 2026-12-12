@@ -101,6 +101,16 @@ const jobDetails = z
     band_vi: z.string().max(80),
     index_note_vi: z.string().max(500),
     headline_vi: z.string().max(1000),
+    criteria: z.array(z.object({
+      code: z.string().max(100),
+      label_vi: z.string().max(300),
+      status: z.enum(["HIT", "CLEAR"]),
+      evidence: z.string().max(320).nullable(),
+      basis: z.array(z.object({
+        title: z.string().max(350),
+        url: z.string().url().startsWith("https://").max(2048),
+      })).max(10),
+    })).max(60).optional().catch(undefined),
   })
   .nullish()
   .catch(undefined);

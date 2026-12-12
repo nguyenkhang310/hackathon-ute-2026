@@ -42,8 +42,8 @@ function PhishingEvidence({ details }: { details: NonNullable<Analysis['phishing
 }
 export default function Result() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { colors, results, sampleHistory, notify } = useApp();
-  const item = [...results, ...sampleHistory].find(result => result.analysis.case_id === id);
+  const { colors, results, notify } = useApp();
+  const item = results.find(result => result.analysis.case_id === id);
   if (!item) return <Screen footer={false}><Empty icon="clock" title="Kết quả không còn trong phiên này" detail="Thực hiện kiểm tra mới để xem kết quả."><Button title="Kiểm tra nội dung" onPress={() => router.replace('/check')} /></Empty></Screen>;
   const result = item.analysis;
   const risk = result.risk_level;
@@ -77,6 +77,12 @@ export default function Result() {
       {result.status === 'NEED_REVIEW' && <Note text="Cần thêm thông tin hoặc xác minh qua kênh khác." />}
       {result.status === 'ERROR' && <Note tone="danger" text="Chưa kiểm tra được nội dung này. Hãy thử lại sau." />}
     </View>
+    {result.recommendations_vi.length > 0 && <View style={{ gap: 16 }}><Section title="Nên làm gì" />
+      <Panel>{result.recommendations_vi.map((action, index) => <View key={index} style={{ flexDirection: 'row', gap: 12 }}>
+        <Label size={17} muted style={{ width: 20 }}>{index + 1}.</Label>
+        <Label size={16} selectable style={{ flex: 1 }}>{action}</Label>
+      </View>)}</Panel>
+    </View>}
     {result.job_details && <Panel><Section title="Đánh giá tuyển dụng" />
       <Label size={26} weight="600">{result.job_details.risk_index === null ? 'Chưa đủ nội dung để chấm' : `${result.job_details.band === 'LOW' ? 'Rủi ro thấp' : result.job_details.band_vi} · ${result.job_details.risk_index}/100`}</Label>
       <Note text={result.job_details.index_note_vi} /><Label size={16}>{result.job_details.headline_vi}</Label>
@@ -104,12 +110,6 @@ export default function Result() {
           </Disclosure></> : <Label size={15} selectable muted>{signal.message_vi}</Label>}
         </Panel>;
       })}
-    </View>}
-    {result.recommendations_vi.length > 0 && <View style={{ gap: 16 }}><Section title="Nên làm gì" />
-      <Panel>{result.recommendations_vi.map((action, index) => <View key={index} style={{ flexDirection: 'row', gap: 12 }}>
-        <Label size={17} muted style={{ width: 20 }}>{index + 1}.</Label>
-        <Label size={16} selectable style={{ flex: 1 }}>{action}</Label>
-      </View>)}</Panel>
     </View>}
     {result.voice_assessment && <Panel>
       <Label size={21} weight="600">Âm thanh</Label>

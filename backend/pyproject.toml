@@ -16,6 +16,7 @@ dependencies = [
     "uvicorn>=0.34,<1",
     "python-multipart>=0.0.20,<1",
     "pillow>=12,<13",
+    "trafilatura==2.4.0",
 ]
 
 [project.optional-dependencies]

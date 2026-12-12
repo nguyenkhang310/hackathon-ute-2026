@@ -15,6 +15,29 @@ Danh mục hiện chỉ có **FPT và Vietcombank**, ở mức tham chiếu kên
 đăng ký pháp lý, mã số thuế hoặc xác thực danh tính người tuyển. Doanh nghiệp ngoài danh mục
 trả `UNKNOWN`. Không hứa xác minh được mọi doanh nghiệp/tin tuyển dụng.
 
+## Dán link bài tuyển dụng trên web
+
+Trong tab **Tuyển dụng**, dán một link HTTPS tới bài cụ thể rồi bấm **Kiểm tra**. Backend lấy
+HTML công khai và dùng [Trafilatura](https://github.com/adbar/trafilatura) tách bài đăng khỏi
+menu/bình luận. Nội dung đọc được và nút ứng tuyển trích từ bài đi qua rule/scorecard hiện có.
+Kết quả có đoạn trích và nguồn căn cứ. Link bài và link ứng tuyển là hai dữ kiện riêng.
+
+- Yêu cầu trả chi phí tuyển dụng hoặc đặt cọc để thực hiện hợp đồng có căn cứ từ Điều 11
+  khoản 2 và Điều 17 khoản 2 [Bộ luật Lao động trên Công báo](https://congbao.chinhphu.vn/tai-ve-van-ban-so-125-vbhn-vpqh-46084-58727?format=pdf).
+- Yêu cầu bù tiền hoặc thanh toán trước để rút hoa hồng là dấu hiệu theo [cảnh báo Công an Vĩnh Long](https://congan.vinhlong.gov.vn/canh-bao-phuong-thuc-thu-doan-cua-toi-pham/canh-giac-voi-thu-doan-lua-dao-tuyen-cong-tac-vien-online-7497.html).
+  Rule kiểm câu yêu cầu chi tiền và mục đích nhận/rút tiền. Câu phủ định và khấu trừ thuế trong
+  thu nhập có ca kiểm thử riêng. Mức cảnh báo là căn cứ để dừng và xác minh người tuyển.
+- Đọc tối đa 2 MiB, 8 giây, hai chuyển hướng được kiểm tra và 10.000 ký tự nội dung. Chỉ
+  kết nối IPv4 công khai đã phân giải, vẫn kiểm chứng TLS theo tên miền. Các nút ứng tuyển
+  được trích dưới dạng dữ liệu. Trang mạng xã hội, trang bắt đăng nhập, trang chỉ có JavaScript
+  hoặc từ chối request cần dán chữ/ảnh. Kết quả còn `UNKNOWN` khi thiếu bằng chứng.
+- Nội dung tải từ URL được chấm rule local. Phishing vẫn kiểm tra link bài đã dán, trong khi
+  đối chiếu kênh ứng tuyển trong nội dung dùng danh mục doanh nghiệp hiện có.
+
+EMSCAD trên [job-scam-detector](https://github.com/aaronanish-t/job-scam-detector/blob/main/MODEL_CARD.md)
+chủ yếu là tin tiếng Anh ở Mỹ, thu thập 2012–2014. Tham khảo cách ghi lỗi bỏ sót/báo nhầm.
+Chưa có số đo model đó trên bẫy tuyển CTV tiếng Việt.
+
 ## Long + Trung Khang làm song song
 
 Đọc [plan mục 3.4/8](../../../../plan.md) để nhận file/task đúng writer. Long giữ AI/rule/core/CLI/contract; TK giữ nguồn/verification/privacy/image/fixtures và test tương ứng. Muốn sửa file của nhau phải bàn giao writer trước. Status mỗi người giữ riêng; Voice dừng. Đợt được duyệt thì kiểm tra, commit và push main luôn, không tạo branch riêng; bàn giao SHA đã xác nhận trên remote.

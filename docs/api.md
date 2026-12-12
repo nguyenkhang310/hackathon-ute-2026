@@ -47,6 +47,11 @@ không phải mô hình phát hiện ảnh biên lai giả. Xem cách chạy bot
 
 - `GET /api/v1/health`: liveness; không gọi Gemini, không trả secrets hoặc hứa DB đã ready.
 - `POST /api/v1/analyze`: entrypoint duy nhất; nhận JSON hoặc multipart tùy input, trả `AnalysisResponse` khi phân tích có kết quả/trạng thái nghiệp vụ.
+
+Với JSON `input_type=job`, `text` có thể là một link HTTPS duy nhất tới bài đăng công khai.
+Backend thử đọc HTML trước khi chạy Job Scam, rồi trả bằng chứng và `job_details` như khi dán chữ.
+`limitations_vi` ghi tên miền đã đọc hoặc lý do cần dán chữ/ảnh. Bài tải từ URL chạy rule,
+vẫn cần người dùng xác minh nhà tuyển dụng. Đọc [phạm vi và cách thử](../backend/app/modules/job_scam/README.md#dán-link-bài-tuyển-dụng-trên-web).
 - P0 chưa có upload endpoint riêng, public history, tải file hay đọc case bằng ID. `file_id` là handle nội bộ sau khi server kiểm file; client không tự truyền đường dẫn/handle.
 - UI công khai chưa cần account. Thêm history/private case sau này phải có auth + ownership, không dùng case ID khó đoán thay phân quyền.
 

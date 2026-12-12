@@ -124,6 +124,13 @@ export interface JobScorecard {
   band_vi: string;
   index_note_vi: string;
   headline_vi: string;
+  criteria?: {
+    code: string;
+    label_vi: string;
+    status: "HIT" | "CLEAR";
+    evidence: string | null;
+    basis: { title: string; url: string }[];
+  }[];
 }
 
 export interface AnalyzeResponse {

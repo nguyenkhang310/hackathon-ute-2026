@@ -6,12 +6,14 @@ import { Empty, IconButton, Panel, Row, Screen, Section } from '@/components/ui'
 import { searchArticles } from '@/lib/guide-data';
 import { useApp } from '@/state/app-state';
 import { radius } from '@/theme/tokens';
+import { ModuleHeader } from '@/components/tab-stack';
 
 export default function Guide() {
   const { colors } = useApp();
   const [query, setQuery] = useState('');
   const articles = searchArticles(query);
   return <Screen testID="guide-screen">
+    <ModuleHeader title="Cẩm nang" />
     <View style={{ minHeight: 48, borderRadius: radius.medium, backgroundColor: colors.raised,
       flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10 }}>
       <Icon name="search" size={20} color={colors.faint} />

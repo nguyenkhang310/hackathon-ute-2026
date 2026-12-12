@@ -305,8 +305,9 @@ export default function AnalysisForm(p: Props) {
 
         {config.kind === "textImage" && (
           <p className="px-2 pt-2 text-[14px] text-muted">
-            Khi kiểm tra, nội dung và ảnh được gửi đến Google Gemini. Hãy che thông tin riêng tư
-            trước.
+            {config.id === "job" && !draft.file && /^https?:\/\/\S+$/i.test(draft.text.trim())
+              ? "Hệ thống đọc bài công khai và kiểm tra bằng bộ tiêu chí tuyển dụng. Trang cần đăng nhập có thể kiểm tra bằng ảnh chụp."
+              : "Nội dung và ảnh có thể được gửi đến Google Gemini. Hãy che thông tin riêng tư trước."}
           </p>
         )}
 

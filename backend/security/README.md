@@ -24,7 +24,9 @@ Trên `main` hiện đã có schema (`app/schemas/analysis.py`), provider (`app/
 
 Một FastAPI backend, một endpoint phân tích `POST /api/v1/analyze` + `GET /api/v1/health`. Web responsive gọi API. Các detector chạy trong cùng process. AI gọi qua một adapter chung (Nghĩa, N-01) tới Gemini hoặc mock. PostgreSQL chỉ lưu metadata đã che.
 
-Giả định P0: không có tài khoản người dùng, không có history/download/đọc case theo ID, không fetch URL người dùng gửi, không video, không phân tích lời thoại/giọng nói. Nếu một giả định này thay đổi thì phải viết lại phần threat model liên quan.
+Luồng kiểm tra URL/QR chỉ phân tích liên kết. Tab Tuyển dụng có thêm trường hợp dán đúng một
+URL bài đăng công khai để đọc HTML giới hạn. Xem API7 bên dưới và [phạm vi đọc trang](../app/modules/job_scam/README.md#dán-link-bài-tuyển-dụng-trên-web).
+Giả định P0: không có tài khoản người dùng, không có history/download/đọc case theo ID, không video, không phân tích lời thoại/giọng nói. Nếu một giả định này thay đổi thì phải viết lại phần threat model liên quan.
 
 ## 2. Tài sản cần bảo vệ
 
@@ -93,7 +95,7 @@ Cột "Test chứng minh" chỉ ghi test **đã có trên main**. Ô "—" nghĩ
 | API4 | Tiêu thụ tài nguyên không giới hạn | File 1 GB, audio dài, ảnh pixel bomb, regex chậm, text dài, gọi AI lặp | Size đếm khi stream (10 MiB), pixel từ header (20 MP), duration audio (60 s) khi contract còn audio, regex có test thời gian; text ≤ 10.000 ký tự, tối đa 3 call AI/case, rate limit 30/phút/IP | TK (file, regex); Long (rate, text); Nghĩa (budget) | File + regex: CODE+TEST. Rate: THIẾT KẾ. Text/budget: CODE, TK CHƯA REVIEW | `test_oversized_upload_stops_reading_early`, `test_pixel_bomb_header_is_refused_before_decoding`, `test_audio_longer_than_limit_is_refused`, `test_size_limit_is_inclusive`, `test_duration_limit_is_inclusive`, `test_regexes_stay_fast_on_hostile_input`, `test_concurrent_uploads_get_unique_files_and_all_are_cleaned` | Rate limit in-memory chỉ một process; **không chống được DDoS** |
 | API5 | BFLA | Endpoint debug/admin lọt vào bản demo | P0 không có chức năng admin; chỉ 2 endpoint trong contract | Long | THIẾT KẾ | — | Kiểm lại khi review PR có route mới |
 | API6 | Lạm dụng luồng nghiệp vụ nhạy cảm | Script gọi analyze liên tục để làm cạn hạn mức AI (A4) | Rate limit + budget/case; dev dùng mock; giữ hạn mức cho demo | Long + Nghĩa | THIẾT KẾ | — | Free tier 20 request/ngày/model: hết rất nhanh, kể cả khi không bị tấn công |
-| API7 | SSRF | URL/QR người dùng gửi khiến server truy cập mạng nội bộ | Không fetch URL, không theo redirect, không mở QR; chỉ phân tích chuỗi | Nghĩa | THIẾT KẾ | — (PH-03, PH-05 chờ N-02) | Nếu sau này thêm reputation service phải review lại |
+| API7 | SSRF | Link bài tuyển dụng khiến server truy cập mạng nội bộ | HTTPS 443, kết nối đúng IPv4 công khai đã kiểm, kiểm TLS theo hostname, kiểm lại từng redirect, timeout và giới hạn body. URL/QR thường chỉ phân tích chuỗi. | Job Scam / Phishing | TEST LOCAL | `job_scam/tests/test_posting_page.py` | Chưa kiểm cấu hình egress môi trường triển khai |
 | API8 | Cấu hình sai | CORS `*`, lỗi trả stack trace, debug bật, key trong bundle frontend | CORS allowlist, envelope lỗi chung, secret chỉ ở `.env` backend, quét secret và `VITE_*KEY` | Long (CORS/lỗi); NK (frontend env); TK (quét) | Quét secret: CODE+TEST. CORS/lỗi: THIẾT KẾ | `test_no_secret_in_publishable_files`, `test_no_real_env_file_is_published`, `test_env_examples_keep_secret_values_empty`, `test_local_secret_files_stay_ignored` | Quét theo mẫu regex, không bắt được mọi loại secret; chưa quét bundle build |
 | API9 | Quản lý inventory kém | Endpoint thử nghiệm không có trong contract, health lộ config | `docs/api.md` là nguồn duy nhất; health không gọi Gemini, không trả config | Long | THIẾT KẾ | — | Contract còn nhắc Voice/audio cho tới khi Long gỡ (đợt 2) |
 | API10 | Tiêu thụ API bên thứ ba không an toàn | OCR bịa chữ cho ảnh mờ; model bịa bằng chứng, tự đặt `hard`/critical, trả JSON hỏng | Adapter: timeout, retry hữu hạn, typed error, schema validation. Module: mã/severity theo allowlist, `hard=False` do code đặt, bằng chứng đối chiếu input, câu hiển thị cố định; output hỏng → `INVALID_PROVIDER_OUTPUT`, không SAFE | Nghĩa (adapter); owner từng module | Adapter: CODE, TK CHƯA REVIEW. Module: THIẾT KẾ | — | Mẫu kiểm output AI của Voice đã xóa cùng module (còn trong lịch sử git, PR #2); mỗi module phải tự có test tương đương |
@@ -121,7 +123,7 @@ Người review đánh dấu từng mục bằng **OK / LỖI / N/A** kèm file:
 - [ ] File upload đi qua `prepare_file` **trước** OCR/model; không đọc toàn bộ upload trước khi kiểm size; không dùng filename client làm path.
 - [ ] Không thêm định dạng mới (ogg, m4a, mp4, pdf…) khi chưa có decoder + test + thống nhất dependency.
 - [ ] Không gọi `subprocess`/shell với dữ liệu người dùng; không `eval`/`exec`/`pickle` dữ liệu ngoài.
-- [ ] Không fetch URL người dùng gửi, không theo redirect, không mở QR.
+- [x] URL/QR thường chỉ phân tích chuỗi. Luồng đọc bài tuyển dụng có test chặn địa chỉ nội bộ, chuyển hướng không hợp lệ và quá giới hạn tải.
 
 **AI provider**
 - [ ] Gọi AI chỉ qua adapter chung (N-01); không tạo client/key riêng trong module.

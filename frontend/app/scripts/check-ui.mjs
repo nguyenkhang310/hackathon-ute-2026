@@ -40,8 +40,9 @@ async function layout(label) {
   checks.push(label);
 }
 try {
-  const routes = [['/', 'overview-screen'], ['/scan', 'scan-screen'], ['/message', 'message-screen'], ['/community', 'community-screen'], ['/library', 'library-screen'], ['/graph', 'graph-screen'], ['/contacts', 'contacts-screen'], ['/gateway', 'gateway-screen'], ['/agents', 'agents-screen'], ['/logs', 'logs-screen'], ['/notifications', 'notifications-screen'], ['/profile', 'profile-screen'], ['/report', 'report-screen'], ['/contact-edit', 'contact-edit-screen'], ['/link', 'link-screen'], ['/job', 'job-screen'], ['/voice', 'voice-screen'],
-    ['/guide', 'guide-screen'], ['/settings', 'settings-screen'], ['/recent', 'recent-screen'], ['/article?id=otp', 'article-screen']];
+  const routes = [['/', 'overview-screen'], ['/message', 'message-screen'], ['/link', 'link-screen'],
+    ['/job', 'job-screen'], ['/voice', 'voice-screen'], ['/guide', 'guide-screen'], ['/settings', 'settings-screen'],
+    ['/recent', 'recent-screen'], ['/article?id=otp', 'article-screen']];
   for (const width of [320, 360, 390, 430, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [path, testID] of routes) {
@@ -51,12 +52,12 @@ try {
     }
     await visit('/', 'overview-screen');
     const dock = page.getByTestId('module-dock');
-    assert.equal(await dock.getByRole('tab').count(), 4);
+    assert.equal(await dock.getByRole('tab').count(), 3);
     assert.deepEqual(await dock.getByRole('tab').allTextContents().then(texts => texts.map(text => text.replace(/[^\p{L}\p{N} &]/gu, '').trim())),
-      ['Tổng quan', 'Kiểm tra', 'Cộng đồng', 'Thư viện']);
+      ['Kiểm tra', 'Lịch sử', 'Cẩm nang']);
     assert.equal(await page.locator('[data-testid^="kind-"]').count(), 0);
-    checks.push(`four-bottom-tabs-only-${width}`);
-    for (const [kind, screenId] of [['scan', 'scan-screen'], ['community', 'community-screen'], ['library', 'library-screen'], ['home', 'overview-screen']]) {
+    checks.push(`three-task-tabs-${width}`);
+    for (const [kind, screenId] of [['history', 'recent-screen'], ['guide', 'guide-screen'], ['home', 'overview-screen']]) {
       await page.getByTestId(`tab-${kind}`).click();
       await page.getByTestId(screenId).waitFor();
       await page.waitForFunction(id => {
@@ -92,7 +93,7 @@ try {
   await page.getByTestId('submit-analysis').click();
   await page.getByTestId('result-screen').waitFor();
   assert.equal(hits, 2);
-  await page.getByText('Dữ liệu giả lập', { exact: true }).waitFor();
+  await page.getByTestId('result-screen').getByText('Dữ liệu giả lập', { exact: true }).waitFor();
   await page.getByText('Một phần nội dung chưa được kiểm tra.', { exact: true }).waitFor();
   for (const width of [320, 390, 430, 768]) {
     await page.setViewportSize({ width, height: 900 });
@@ -107,7 +108,8 @@ try {
   await page.getByText('Dữ liệu tự soạn dành riêng cho kiểm thử giao diện.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Đóng kết quả', exact: true }).click();
   await page.getByTestId('message-screen').waitFor();
-  await page.getByTestId('message-screen').getByRole('button', { name: 'Hồ sơ và cài đặt', exact: true }).click();
+  await page.getByRole('button', { name: 'Về trang Kiểm tra', exact: true }).click();
+  await page.getByTestId('overview-screen').getByRole('button', { name: 'Cài đặt', exact: true }).click();
   await page.getByTestId('settings-screen').waitFor();
   const picker = page.getByRole('combobox', { name: 'Chế độ hiển thị' });
   await picker.selectOption('dark');

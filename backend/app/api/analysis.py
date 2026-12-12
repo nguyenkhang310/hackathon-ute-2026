@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from typing import Any, Literal, Self, cast
 from uuid import UUID
 
@@ -250,6 +251,8 @@ async def _finish(
     prepared: PreparedInput,
     context: AnalysisContext,
     extraction: ExtractionResult | None = None,
+    *,
+    posting_note: str | None = None,
 ) -> dict[str, Any]:
     result = await _analyze(prepared, context)
     if "scam_assistant" in result.get("modules_run", ()):
@@ -331,12 +334,77 @@ async def _finish(
                     [*result["reasons_vi"][:2], reason] if result["signals"] else [reason]
                 )[:3]
                 result["recommendations_vi"] = [advice, *result["recommendations_vi"]][:3]
+    if posting_note and extraction:
+        reasons = result["reasons_vi"]
+        if (
+            extraction.text
+            or result["signals"]
+            or any("kênh tuyển dụng chính thức đã đối chiếu" in r for r in reasons)
+        ):
+            result["reasons_vi"] = [*reasons[:2], posting_note]
+        else:
+            result["reasons_vi"] = [
+                posting_note,
+                "Dán nội dung hoặc chụp màn hình rõ chữ để kiểm tra lại.",
+            ]
+        if not extraction.text:
+            result["recommendations_vi"] = [
+                *result["recommendations_vi"][:2],
+                "Dán nội dung hoặc chụp màn hình rõ chữ để kiểm tra lại.",
+            ]
+            if result["risk_level"] == "UNKNOWN":
+                result["status"] = "NEED_REVIEW"
     for field in ("reasons_vi", "recommendations_vi", "limitations_vi"):
         result[field] = list(dict.fromkeys(public_text(v, context) for v in result[field]))
     await _persist(request, prepared, result)
     validated = AnalysisResponse.model_validate(result)
     return validated.model_dump(
         exclude={"phishing_details"} if validated.phishing_details is None else set()
+    )
+
+
+async def _job_posting_link(
+    request: Request, fields: TextRequest, context: AnalysisContext, url: str
+) -> dict[str, Any]:
+    from app.modules.job_scam.posting_page import read_posting
+    from app.modules.job_scam.sources import SourceFailure
+
+    context.analysis_mode = "RULES_ONLY"
+    context.provider = None  # Do not send text from the fetched site to Gemini.
+    try:
+        page = await read_posting(url, context.budget.seconds_remaining())
+        extracted = page.text
+        note = f"Đã đọc nội dung bài đăng công khai từ {page.host}."
+        if page.truncated:
+            note += " Chỉ kiểm tra 10.000 ký tự đầu."
+    except SourceFailure as exc:
+        extracted = None
+        note = (
+            "Trang mạng xã hội này cần dán nội dung hoặc ảnh chụp bài đăng."
+            if str(exc) == "SOURCE_RESTRICTED"
+            else "Chưa đọc được nội dung tuyển dụng từ link này. Hãy dán nội dung hoặc ảnh chụp."
+        )
+    return await _finish(
+        request,
+        PreparedInput(
+            input_type="job",
+            text=extracted or url,  # Keep existing official-channel checks when extraction fails.
+            urls=[url] if len(url) <= 2048 else [],
+            extraction_source="url",
+            extraction_complete=False,
+            module_hint="job_scam",
+            source=fields.source,
+            language=fields.language,
+        ),
+        context,
+        ExtractionResult(
+            text=extracted,
+            complete=False,  # Extracted HTML does not verify all content or the sender.
+            analysis_mode="RULES_ONLY",
+            error_code=None if extracted else "EXTRACTION_FAILED",
+            limitations_vi=[note],
+        ),
+        posting_note=note,
     )
 
 
@@ -517,6 +585,12 @@ async def analyze(request: Request) -> dict[str, Any]:
                 )
             except (ValidationError, ValueError, UnicodeDecodeError):
                 raise _failure(422, "INVALID_INPUT", "Nội dung đầu vào không hợp lệ.") from None
+            if (
+                fields.input_type == "job"
+                and text
+                and re.fullmatch(r"https?://\S+", text.strip(), re.I)
+            ):
+                return await _job_posting_link(request, fields, context, text.strip())
             return await _finish(request, prepared, context)
     except HTTPException:
         raise
