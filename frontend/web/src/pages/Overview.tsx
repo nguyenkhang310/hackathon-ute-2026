@@ -24,8 +24,17 @@ export default function Overview() {
       clear: 0,
     }));
     const totals: Record<RiskLevel, number> = { DANGEROUS: 0, SUSPICIOUS: 0, SAFE: 0, UNKNOWN: 0 };
+    const previous: Record<RiskLevel, number> = {
+      DANGEROUS: 0,
+      SUSPICIOUS: 0,
+      SAFE: 0,
+      UNKNOWN: 0,
+    };
     let all = 0;
     for (const e of history) {
+      if (e.createdAt >= days[0].start - period * DAY && e.createdAt < days[0].start) {
+        previous[e.response.risk_level] += 1;
+      }
       const d = days.find((x) => e.createdAt >= x.start && e.createdAt < x.start + DAY);
       if (!d) continue;
       d.total += 1;
@@ -34,18 +43,66 @@ export default function Overview() {
       totals[e.response.risk_level] += 1;
       all += 1;
     }
-    return { days, totals, all };
+    return { days, totals, all, previous };
   }, [history, period]);
 
-  const stats = [
-    { label: "Lượt kiểm tra", value: week.all },
-    { label: RISK.DANGEROUS.short, value: week.totals.DANGEROUS },
-    { label: RISK.SUSPICIOUS.short, value: week.totals.SUSPICIOUS },
-    { label: RISK.SAFE.short, value: week.totals.SAFE },
-  ];
   const perScreen = (id: string) =>
     history.filter((e) => e.screen === id && e.createdAt >= week.days[0].start).length;
   const pct = (n: number) => (week.all ? Math.round((n / week.all) * 100) : 0);
+  const previousAll = Object.values(week.previous).reduce((sum, value) => sum + value, 0);
+  const change = (value: number, previous: number, betterWhen: "up" | "down") => {
+    if (!previous) return null;
+    const delta = Math.round(((value - previous) / previous) * 100);
+    return {
+      label: `${delta > 0 ? "+" : ""}${delta}%`,
+      color: delta === 0 ? "#8b929b" : delta > 0 === (betterWhen === "up") ? "#51a18b" : "#df6c82",
+    };
+  };
+  const alerts = week.totals.DANGEROUS + week.totals.SUSPICIOUS;
+  const stats = [
+    {
+      label: "Lượt kiểm tra",
+      value: String(week.all),
+      note: `${period} ngày`,
+      color: "#8b929b",
+      delta: change(week.all, previousAll, "up"),
+    },
+    {
+      label: RISK.DANGEROUS.short,
+      value: String(week.totals.DANGEROUS),
+      note: `${pct(week.totals.DANGEROUS)}%`,
+      color: "#df6c82",
+      delta: change(week.totals.DANGEROUS, week.previous.DANGEROUS, "down"),
+    },
+    {
+      label: RISK.SUSPICIOUS.short,
+      value: String(week.totals.SUSPICIOUS),
+      note: `${pct(week.totals.SUSPICIOUS)}%`,
+      color: "#d59a33",
+      delta: change(week.totals.SUSPICIOUS, week.previous.SUSPICIOUS, "down"),
+    },
+    {
+      label: RISK.SAFE.short,
+      value: String(week.totals.SAFE),
+      note: `${pct(week.totals.SAFE)}%`,
+      color: "#51a18b",
+      delta: change(week.totals.SAFE, week.previous.SAFE, "up"),
+    },
+    {
+      label: RISK.UNKNOWN.short,
+      value: String(week.totals.UNKNOWN),
+      note: `${pct(week.totals.UNKNOWN)}%`,
+      color: "#8b929b",
+      delta: change(week.totals.UNKNOWN, week.previous.UNKNOWN, "down"),
+    },
+    {
+      label: "Tỷ lệ cảnh báo",
+      value: `${pct(alerts)}%`,
+      note: `${alerts} lượt`,
+      color: "#d59a33",
+      delta: null,
+    },
+  ];
   const sharingWith = contacts.filter((c) => c.status === "accepted" && c.alerts).length;
 
   const row =
@@ -54,18 +111,49 @@ export default function Overview() {
   return (
     <div className="space-y-5">
       {/* Stats strip */}
-      <section aria-label={`${period} ngày qua`} className="card grid grid-cols-2 lg:grid-cols-4">
-        {stats.map((s, i) => (
-          <div
-            key={s.label}
-            className={`px-6 py-5 ${i % 2 === 1 ? "border-l border-line" : ""} ${i >= 2 ? "border-t border-line lg:border-t-0 lg:border-l" : ""}`}
-          >
-            <p className="text-[13px] text-muted">{s.label}</p>
-            <p className="mt-1.5 text-[28px] leading-none font-normal tracking-[-0.02em] text-ink tabular-nums">
-              {s.value}
-            </p>
-          </div>
-        ))}
+      <section
+        aria-label={`Chỉ số ${period} ngày qua`}
+        className="rounded-[25px] bg-[#f1f2f4] p-1.5 shadow-[inset_0_1px_3px_rgb(16_24_40/0.04),0_8px_28px_rgb(16_24_40/0.025)]"
+      >
+        <div className="grid grid-cols-2 overflow-hidden rounded-[19px] border border-white bg-gradient-to-b from-white to-[#fdfdfe] shadow-[0_7px_20px_rgb(16_24_40/0.065)] sm:grid-cols-3 xl:grid-cols-6">
+          {stats.map((s, i) => (
+            <div
+              key={s.label}
+              data-metric={s.label}
+              className="relative min-w-0 px-4 py-[19px] transition-colors hover:bg-[#fafbfc] sm:px-5"
+            >
+              <p className="truncate text-[12px] leading-5 text-[#91969e]" title={s.label}>
+                {s.label}
+              </p>
+              <div className="mt-1 flex min-h-7 flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="text-[23px] leading-none font-semibold tracking-[-0.045em] text-[#252932] tabular-nums">
+                  {s.value}
+                </span>
+                <span
+                  className="text-[11px] leading-none font-medium tabular-nums"
+                  style={{ color: s.delta?.color ?? s.color }}
+                  title={
+                    s.delta
+                      ? `Thay đổi so với ${period} ngày trước, trong lịch sử phiên này`
+                      : i === 0
+                        ? "Khoảng thời gian đang chọn"
+                        : i === 5
+                          ? "Số lượt có cảnh báo trong tổng lượt kiểm tra"
+                          : "Tỷ trọng trong tổng lượt kiểm tra"
+                  }
+                >
+                  {s.delta?.label ?? s.note}
+                </span>
+              </div>
+              {i < stats.length - 1 && (
+                <span
+                  aria-hidden
+                  className={`pointer-events-none absolute top-5 right-0 bottom-5 w-px bg-gradient-to-b from-transparent via-[#e4e6e9] to-transparent ${i % 2 === 1 ? "hidden sm:block" : ""} ${i % 3 === 2 ? "sm:hidden xl:block" : ""}`}
+                />
+              )}
+            </div>
+          ))}
+        </div>
       </section>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
