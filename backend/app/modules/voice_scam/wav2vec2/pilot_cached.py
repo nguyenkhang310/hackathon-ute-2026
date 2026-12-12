@@ -64,7 +64,20 @@ def save_snapshot(folder, state, commit):
     commit()
 
 
-def fit(head, features, targets, valid_x, valid_y, config, folder, progress, commit, check_time):
+def fit(
+    head,
+    features,
+    targets,
+    valid_x,
+    valid_y,
+    config,
+    folder,
+    progress,
+    commit,
+    check_time,
+    *,
+    training_stage="PILOT_TRAINING",
+):
     optimizer = torch.optim.AdamW(head.parameters(), lr=config["learning_rate"], weight_decay=0.01)
     folder.mkdir(exist_ok=True)
     previous = load_snapshot(folder, config)
@@ -107,7 +120,7 @@ def fit(head, features, targets, valid_x, valid_y, config, folder, progress, com
             total += float(loss.detach()) * len(indices)
             elapsed = time.perf_counter() - start
             progress.emit(
-                "PILOT_TRAINING",
+                training_stage,
                 force=False,
                 epoch=epoch,
                 global_step=state["step"],
