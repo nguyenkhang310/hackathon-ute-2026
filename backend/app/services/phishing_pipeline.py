@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
-from app.modules.phishing.presentation import url_finding
+from app.modules.phishing.presentation import model_evaluation, url_finding
 from app.modules.phishing.rules import URLValidationError, analyze_url, validate_url
 from app.schemas.analysis import PreparedInput, Signal
 from app.services.context import AnalysisContext
@@ -291,6 +291,9 @@ async def analyze_phishing(prepared: PreparedInput, context: AnalysisContext) ->
             {"name": "gemini", "status": "disabled", "detail_vi": "Giải thích AI đang tắt."},
         ],
     }
+    evaluation = model_evaluation(ml["model_id"])
+    if evaluation is not None:
+        details["evaluation"] = evaluation
     if os.getenv("PHISHING_GEMINI_EXPLANATIONS", "false").lower() == "true":
         stage = details["stages"][-1]
         if context.provider is None or not context.external_ai_allowed or not signals:

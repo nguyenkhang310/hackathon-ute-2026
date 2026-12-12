@@ -264,6 +264,167 @@ def test_image_does_not_call_external_ocr_without_server_permission(app, monkeyp
     assert result["risk_level"] == "UNKNOWN"
 
 
+@pytest.mark.parametrize("complete", [True, False])
+def test_permitted_ocr_routes_text_and_url_without_losing_hard_floor(app, monkeypatch, complete):
+    """Real upload/transport/routing, synthetic OCR and model/TI responses."""
+    paths, contexts, prompts = [], [], []
+
+    async def unreadable(*args):
+        return ExtractionResult(
+            complete=False, analysis_mode="RULES_ONLY", error_code="QR_UNREADABLE"
+        )
+
+    class Provider:
+        async def extract_image_text(self, file, context):
+            assert context.get_validated_file(file.file_id) is file
+            assert file.path.is_file()
+            paths.append(file.path)
+            contexts.append(context)
+            context.budget.reserve_call()
+            return {
+                "text": (
+                    "Ngân hàng yêu cầu gửi mã OTP cho tôi để xác minh tài khoản. "
+                    "OTP: 123456. SĐT 0912345678. "
+                    "https://private-user:private-password@ordinary.example/"
+                    "private-path?token=private-url-token#private-fragment"
+                ),
+                "complete": complete,
+                "analysis_mode": "REAL",
+                # Provider-authored limits must not echo private input to the user.
+                "limitations_vi": ["private-provider-detail"],
+                "error_code": None,
+            }
+
+        async def analyze_structured(self, task, content, schema, context):
+            assert task == "analyze_scam"
+            contexts.append(context)
+            prompts.append(content)
+            context.budget.reserve_call()
+            # A model's negative output cannot erase the deterministic OTP rule.
+            return {"assessment": "no_clear_signals", "signals": [], "limitations": []}
+
+    monkeypatch.setattr(analysis, "decode_qr", unreadable)
+    app.state.provider = Provider()
+    app.state.external_ai_allowed = True
+    app.state.allow_external_media = True
+    response = call(
+        app,
+        data={"input_type": "image", "source": "web", "language": "vi"},
+        files={"file": ("screenshot.png", _tiny_png(), "image/png")},
+    )
+    result = response.json()
+    assert response.status_code == 200
+    assert result["category"] == "MULTI"
+    assert set(result["modules_run"]) == {"scam_assistant", "phishing"}
+    assert result["risk_level"] == "DANGEROUS"
+    assert result["status"] == ("ANALYZED" if complete else "PARTIAL")
+    assert result["analysis_mode"] == "REAL"
+    assert result["entities"]["urls"] == ["https://ordinary.example"]
+    otp = next(signal for signal in result["signals"] if signal["code"] == "SA_OTP_REQUEST")
+    assert otp["hard"] and otp["source"] == "rule"
+    assert result["phishing_details"]["ml"]["predicted_phishing"] is False
+    assert len(prompts) == 1 and "gửi mã OTP" in prompts[0]
+    assert len(contexts) == 2 and contexts[0] is contexts[1]
+    assert contexts[0].budget.calls_used == 2
+    assert contexts[0].validated_file is None
+    assert paths and all(not path.exists() for path in paths)
+    visible = response.text + str(prompts)
+    for secret in (
+        "123456", "0912345678", "private-user", "private-password", "private-path",
+        "private-url-token", "private-fragment", "private-provider-detail",
+    ):
+        assert secret not in visible
+
+
+@pytest.mark.parametrize("typed_context", [False, True])
+def test_ocr_failure_does_not_invent_text_and_keeps_typed_evidence(
+    app, monkeypatch, typed_context
+):
+    paths, prompts = [], []
+
+    async def unreadable(*args):
+        return ExtractionResult(
+            complete=False, analysis_mode="RULES_ONLY", error_code="QR_UNREADABLE"
+        )
+
+    class Provider:
+        async def extract_image_text(self, file, context):
+            assert context.get_validated_file(file.file_id) is file
+            paths.append(file.path)
+            context.budget.reserve_call()
+            raise RuntimeError("private-ocr-error")
+
+        async def analyze_structured(self, task, content, schema, context):
+            prompts.append(content)
+            context.budget.reserve_call()
+            return {"assessment": "no_clear_signals", "signals": [], "limitations": []}
+
+    monkeypatch.setattr(analysis, "decode_qr", unreadable)
+    app.state.provider = Provider()
+    app.state.external_ai_allowed = True
+    app.state.allow_external_media = True
+    fields = {"input_type": "image"}
+    if typed_context:
+        fields["text"] = "Gửi mã OTP cho tôi. https://ordinary.example/?token=private-typed-token"
+    response = call(
+        app,
+        data=fields,
+        files={"file": ("screenshot.png", _tiny_png(), "image/png")},
+    )
+    result = response.json()
+    assert response.status_code == 200
+    assert result["status"] == ("PARTIAL" if typed_context else "NEED_REVIEW")
+    assert result["risk_level"] == ("DANGEROUS" if typed_context else "UNKNOWN")
+    assert len(prompts) == int(typed_context)
+    assert bool(result.get("phishing_details")) is typed_context
+    assert all(item["status"] != "SUCCEEDED" for item in result["module_statuses"])
+    if not typed_context:
+        assert result["signals"] == [] and result["entities"]["urls"] == []
+    assert "private-ocr-error" not in response.text
+    assert "private-typed-token" not in response.text + str(prompts)
+    assert paths and all(not path.exists() for path in paths)
+
+
+def test_partial_benign_ocr_cannot_become_safe_after_successful_semantic_analysis(app, monkeypatch):
+    paths = []
+
+    async def unreadable(*args):
+        return ExtractionResult(
+            complete=False, analysis_mode="RULES_ONLY", error_code="QR_UNREADABLE"
+        )
+
+    class Provider:
+        async def extract_image_text(self, file, context):
+            paths.append(file.path)
+            return {
+                "text": "Chiều nay mình hẹn nhau uống cà phê nhé.",
+                "complete": False,
+                "analysis_mode": "REAL",
+                "limitations_vi": [],
+                "error_code": None,
+            }
+
+        async def analyze_structured(self, task, content, schema, context):
+            return {"assessment": "no_clear_signals", "signals": [], "limitations": []}
+
+    monkeypatch.setattr(analysis, "decode_qr", unreadable)
+    app.state.provider = Provider()
+    app.state.external_ai_allowed = True
+    app.state.allow_external_media = True
+    response = call(
+        app,
+        data={"input_type": "image"},
+        files={"file": ("cropped.png", _tiny_png(), "image/png")},
+    )
+    result = response.json()
+    assert response.status_code == 200
+    assert result["status"] == "PARTIAL" and result["risk_level"] == "UNKNOWN"
+    assert result["modules_run"] == ["scam_assistant"]
+    assert result["signals"] == []
+    assert result["module_statuses"][0]["status"] == "PARTIAL"
+    assert paths and all(not path.exists() for path in paths)
+
+
 @pytest.mark.parametrize("kind", ["image", "qr"])
 @pytest.mark.parametrize("decoded", [False, True])
 def test_typed_otp_and_url_keep_assistant_hard_floor_when_ocr_is_off(

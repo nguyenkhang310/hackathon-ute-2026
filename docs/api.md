@@ -346,13 +346,23 @@ nội dung trong link, hay tính thật của bài đăng.
 | threat_intelligence | `status: MATCH/NO_MATCH/UNAVAILABLE/SKIPPED_SENSITIVE/NOT_CONFIGURED`, `provider`, `checked_at`, `threat_types[]`, `limitations_vi[]` |
 | stages | Mảng `{name: rules/ml/threat_intelligence/gemini, status, detail_vi}` |
 | explanation_vi | Chuỗi tùy chọn, chỉ có khi Gemini giải thích thành công |
-| url_findings | Mảng tùy chọn, tối đa 10 phần tử `{display_url, ascii_hostname, unicode_hostname, observations[]}`; chỉ origin đã che, không raw URL |
+| url_findings | Mảng tùy chọn, tối đa 10 phần tử `{display_url, ascii_hostname, unicode_hostname, parts[], observations[]}`; chỉ origin đã che, không raw URL |
+| evaluation | Snapshot aggregate tùy chọn, chỉ trả khi `model_id` khớp model đang chạy: dataset/provenance, trạng thái `EXPLORATORY_REUSED_TEST_SPLIT`, số URL/domain chưa gặp, threshold, 21 feature names, methods và limitations; không chứa mẫu URL/weights |
 
 Mỗi observation gồm `{code, severity, start, end, message_vi, example_vi}`; tối đa 12/URL.
 `start/end` là khoảng `[start,end)` trên chuỗi **ASCII display_url**, có thể chồng lấp; không áp
 tọa độ lên Unicode hostname. UI gạch đỏ cho medium trở lên, vàng cho low, nối số tới giải thích.
 `example_vi` là minh họa, không phải nguồn cảnh báo hoặc bằng chứng đang quan sát. Control chars
 không được hiển thị; Unicode mixed-script/confusable là heuristic hữu hạn, chưa đầy đủ UTS #39.
+
+`parts` tùy chọn gồm `{kind: scheme|subdomain|domain|host|port, start, end}` liên tiếp, phủ hết
+`display_url` đã che theo cùng quy ước ASCII `[start,end)`. Domain chính theo PSL offline có
+private suffix; host bị mask hoặc không có suffix xác định giữ một phần `host`. Không trả lại
+path/query/fragment để phục vụ animation. Web hỗ trợ hover, chạm và focus bàn phím; tôn trọng
+reduced motion. `evaluation.methods[]` có precision/recall/F1, p95 CPU ấm (null nếu chưa đo),
+matrix `[[TN,FP],[FN,TP]]`; hàng thực tế, cột dự đoán, nhãn dương phishing. Web đóng mặc định
+“Chi tiết mô hình”; benchmark chỉ là thăm dò, không gồm TI/Gemini/network và không chứng minh
+RF OR rule tốt hơn RF. Không tự dùng snapshot của model khác khi chưa có report tương ứng.
 
 Với nhiều URL, ML hiển thị ước lượng lớn nhất; không phải xác suất rủi ro toàn case và chưa hiệu chuẩn. Model hiện dùng hostname-only; rules vẫn đọc toàn URL trong RAM. Tối đa 10 URL/case; vượt hoặc thiếu ML/TI/extraction → PARTIAL. Không tự truy cập website/redirect.
 

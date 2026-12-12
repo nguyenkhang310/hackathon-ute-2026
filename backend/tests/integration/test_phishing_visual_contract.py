@@ -10,7 +10,7 @@ import pytest
 
 from app.api import analysis
 from app.main import create_app
-from app.modules.phishing.presentation import url_finding
+from app.modules.phishing.presentation import model_evaluation, url_finding
 from app.modules.phishing.rules import analyze_url
 from app.schemas.analysis import ExtractionResult, PreparedInput
 from app.services.context import AnalysisContext
@@ -47,6 +47,45 @@ def test_visual_coordinates_do_not_expose_sensitive_url_components():
     assert "а" in result["unicode_hostname"]
     masked = url_finding("https://session123456789.example.com/")
     assert "123456789" not in json.dumps(masked)
+
+
+@pytest.mark.parametrize(
+    "url,expected",
+    [
+        ("https://bank.login.example.co.uk:8443/path?secret=hidden", [
+            ("scheme", "https://"), ("subdomain", "bank.login."),
+            ("domain", "example.co.uk"), ("port", ":8443"),
+        ]),
+        ("https://alice.github.io/", [("scheme", "https://"), ("domain", "alice.github.io")]),
+        ("https://[::1]:8443/", [("scheme", "https://"), ("host", "[::1]"), ("port", ":8443")]),
+        ("https://session123456789.example.com/", [
+            ("scheme", "https://"), ("host", "session[redacted].example.com"),
+        ]),
+    ],
+)
+def test_exploded_url_parts_cover_masked_origin_only(url, expected):
+    finding = url_finding(url)
+    display = finding["display_url"]
+    assert [(p["kind"], display[p["start"]:p["end"]]) for p in finding["parts"]] == expected
+    assert "".join(display[p["start"]:p["end"]] for p in finding["parts"]) == display
+    assert all(p["start"] < p["end"] for p in finding["parts"])
+
+
+def test_evaluation_snapshot_matches_model_and_measured_counts():
+    assert model_evaluation(None) is None
+    assert model_evaluation("another-model") is None
+    report = model_evaluation("url-forest-5ee35dac41990f02")
+    assert report is not None
+    assert report["status"] == "EXPLORATORY_REUSED_TEST_SPLIT"
+    assert report["test_urls"] == 33957 and report["unseen_domains"] == 29770
+    assert len(report["feature_names"]) == 21
+    for method in report["methods"]:
+        (tn, fp), (fn, tp) = method["matrix"]
+        assert tn + fp + fn + tp == report["test_urls"]
+        assert method["precision"] == pytest.approx(tp / (tp + fp))
+        assert method["recall"] == pytest.approx(tp / (tp + fn))
+        assert method["f1"] == pytest.approx(2 * tp / (2 * tp + fp + fn))
+    assert report["methods"][2]["matrix"] == [[18334, 2070], [4344, 9209]]
 
 
 def test_only_configured_extension_origin_allowed():
