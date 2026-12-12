@@ -8,6 +8,7 @@ import AnalysisForm from "../components/AnalysisForm";
 import type { PhishingDetails as Details } from "./types";
 import { isPageId } from "./pages";
 import { EMPTY_DRAFT, SCREENS, screenById } from "./screens";
+import { validateMedia } from "./files";
 
 const result = () => ({
   case_id: "test",
@@ -64,10 +65,11 @@ describe("Phishing presentation", () => {
     expect(html).not.toContain("<img");
     expect(html).not.toContain("href=");
   });
-  it("removes Voice entry points while keeping legacy history readable", () => {
-    expect(SCREENS.map((screen) => screen.id)).toEqual(["message", "link", "job"]);
-    expect(isPageId("voice")).toBe(false);
-    expect(screenById("voice").nav).toContain("đã dừng");
+  it("restores Voice entry points with explicit experimental audio support", () => {
+    expect(SCREENS.map((screen) => screen.id)).toEqual(["message", "link", "job", "voice"]);
+    expect(isPageId("voice")).toBe(true);
+    expect(screenById("voice").kind).toBe("media");
+    expect(validateMedia(new File(["test"], "test.mp4", { type: "video/mp4" }))).toContain("WAV hoặc MP3");
   });
 });
 const request = {
@@ -108,6 +110,19 @@ const urlFinding = () => ({
 });
 
 describe("URL visual evidence", () => {
+  it("keeps annotated URL parts interactive, accessible and in server order", () => {
+    const finding = { ...urlFinding(), parts: [
+      { kind: "scheme", start: 0, end: 8 }, { kind: "domain", start: 8, end: urlFinding().display_url.length },
+    ] };
+    const details = parseApiResponse({ ...result(), phishing_details: { ...phishingDetails(), url_findings: [finding] } }).phishing_details!;
+    const html = renderToStaticMarkup(createElement(PhishingDetails, { details }));
+    expect(html).toContain('class="url-explode"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain("Tên miền chính");
+    expect(html).toContain("Tách các phần của liên kết");
+    const broken = { ...finding, parts: [{ kind: "host", start: 1, end: 23 }] };
+    expect(() => parseApiResponse({ ...result(), phishing_details: { ...phishingDetails(), url_findings: [broken] } })).toThrow();
+  });
   it("retains backend annotations, marks overlapping spans and shows numbered explanations", () => {
     const details = parseApiResponse({ ...result(), phishing_details: { ...phishingDetails(), url_findings: [urlFinding()] } }).phishing_details!;
     const html = renderToStaticMarkup(createElement(PhishingDetails, { details }));
@@ -173,6 +188,42 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe("API boundary", () => {
+  it("retains aggregate benchmark only for the matching model and valid sample counts", () => {
+    const evaluation = {
+      model_id: "test-model", dataset: "Synthetic contract fixture", status: "EXPLORATORY_REUSED_TEST_SPLIT",
+      test_urls: 10, unseen_domains: 8, threshold: 0.5, feature_names: ["is_idn"],
+      methods: [{ name: "RF", precision: 0.8, recall: 0.8, f1: 0.8, p95_ms: 2, matrix: [[4, 1], [1, 4]] }],
+      limitations_vi: ["Synthetic UI contract test, not a model benchmark."],
+    };
+    const details = { ...phishingDetails(), evaluation };
+    const parsed = parseApiResponse({ ...result(), phishing_details: details });
+    const html = renderToStaticMarkup(createElement(PhishingDetails, { details: parsed.phishing_details! }));
+    expect(html).toContain("Chi tiết mô hình");
+    expect(html).toContain("FN 1");
+    expect(html).toContain("FP 1");
+    expect(html).not.toMatch(/<details[^>]*\sopen(?:\s|=|>)/u);
+    for (const invalid of [{ ...evaluation, model_id: "wrong-model" }, { ...evaluation, test_urls: 11 }, { ...evaluation, methods: [{ ...evaluation.methods[0], f1: Infinity }] }])
+      expect(() => parseApiResponse({ ...result(), phishing_details: { ...details, evaluation: invalid } })).toThrow();
+  });
+  it("preserves experimental Voice diagnostics without turning them into authenticity", () => {
+    const voice = { model: "AASIST-L", status: "NEED_REVIEW", authenticity: "UNKNOWN", vietnamese_validated: false,
+      duration_seconds: 0, elapsed_seconds: 0.1, error_code: "MODEL_ENV_UNAVAILABLE", acoustic_summary: null, limitations_vi: ["Chưa chạy model."] };
+    expect(parseApiResponse({ ...result(), voice_assessment: voice }).voice_assessment?.error_code).toBe("MODEL_ENV_UNAVAILABLE");
+    expect(parseApiResponse({ ...result(), voice_assessment: null }).voice_assessment).toBeUndefined();
+    for (const invalid of [{ ...voice, authenticity: "FAKE" }, { ...voice, vietnamese_validated: true }, { ...voice, elapsed_seconds: NaN }])
+      expect(() => parseApiResponse({ ...result(), voice_assessment: invalid })).toThrow();
+    expect(() => parseApiResponse({ ...result(), signals: [], risk_level: "SAFE", voice_assessment: voice })).toThrow();
+  });
+  it.each([undefined, "external_ai"] as const)("sends explicit Voice processing consent: %s", async (consent) => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify(result()), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+    await createHttpClient("/api/v1").analyze({ ...request, input_type: "audio", module_hint: "voice_scam", audio_processing: consent,
+      file: new File(["synthetic"], "sample.wav", { type: "audio/wav" }) }, new AbortController().signal);
+    const body = fetcher.mock.calls[0][1].body as FormData;
+    expect(body.get("audio_processing")).toBe(consent ?? "local_only");
+    expect(body.get("module_hint")).toBe("voice_scam");
+    expect(body.has("fixtureId")).toBe(false);
+  });
   it("maps evidence, severity, mode and contributors without inventing a score", () => {
     const parsed = parseApiResponse(result());
     expect(parsed.signals[0].evidence).toEqual([{ kind: "quote", text: "Gửi mã OTP" }]);

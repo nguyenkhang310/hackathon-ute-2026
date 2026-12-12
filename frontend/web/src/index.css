@@ -438,3 +438,44 @@
     transition: none;
   }
 }
+/* URL inspection is the only prominent motion in the result. */
+.url-inspector { border: 1px solid var(--color-line); border-radius: 14px; background: white; }
+.url-explode { display: flex; flex-wrap: wrap; align-items: center; width: 100%; padding: 28px 16px 36px; gap: 2px 0; text-align: left; cursor: pointer; border-radius: 14px; }
+.url-explode:focus-visible { outline: 2px solid var(--color-sky); outline-offset: 3px; }
+.url-part { position: relative; display: inline-block; min-width: 0; max-width: 100%; overflow-wrap: anywhere; color: var(--color-navy); font-size: clamp(18px, 3vw, 24px); line-height: 1.6; transition: transform 380ms cubic-bezier(.2,.8,.2,1), margin 380ms, background-color 380ms; }
+.url-part-domain { font-weight: 600; }
+.url-part-label { position: absolute; left: 0; bottom: -24px; white-space: nowrap; font-size: 11px; line-height: 20px; font-weight: 500; opacity: 0; color: var(--color-muted); transition: opacity 220ms, transform 300ms; transform: translateY(-4px); }
+.url-part-label::before { content: ''; display: block; position: absolute; left: 8px; top: -6px; height: 6px; border-left: 1px solid var(--color-muted); }
+.url-reference { margin-left: 2px; font-size: 10px; color: var(--color-danger-ink); }
+.url-explode[aria-expanded="true"] .url-part, .url-explode:focus-visible .url-part { transform: translateY(-5px); margin: 0 12px 7px 0; background: var(--color-canvas); border-radius: 5px; }
+.url-explode[aria-expanded="true"] .url-part-label, .url-explode:focus-visible .url-part-label { opacity: 1; transform: translateY(0); }
+@media (hover: hover) {
+  .url-explode:hover .url-part { transform: translateY(-5px); margin: 0 12px 7px 0; background: var(--color-canvas); border-radius: 5px; }
+  .url-explode:hover .url-part-label { opacity: 1; transform: translateY(0); }
+}
+.phishing-evidence-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--color-line); border-radius: 14px; overflow: hidden; }
+.phishing-evidence-summary > div { min-width: 0; padding: 14px; background: white; }
+.phishing-evidence-summary > div + div { border-left: 1px solid var(--color-line); }
+.phishing-evidence-summary span, .phishing-evidence-summary small { display: block; font-size: 12px; line-height: 1.5; color: var(--color-muted); }
+.phishing-evidence-summary strong { display: block; margin: 5px 0; font-size: 16px; font-weight: 500; line-height: 1.4; }
+.benchmark-table { width: 100%; text-align: left; border-collapse: collapse; font-size: 12px; }
+.benchmark-table th, .benchmark-table td { padding: 10px 8px; border-bottom: 1px solid var(--color-line); white-space: nowrap; }
+.benchmark-table th { font-weight: 500; }
+.benchmark-table thead { background: var(--color-canvas); color: var(--color-muted); }
+.confusion-table small { display: block; font-size: 11px; margin-top: 3px; }
+.matrix-correct { background: var(--color-info-bg); }
+.matrix-error { background: var(--color-warn-bg); }
+.model-details[open] > div { animation: result-detail-in 220ms ease-out; }
+@keyframes result-detail-in { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 600px) {
+  .phishing-evidence-summary { grid-template-columns: 1fr; }
+  .phishing-evidence-summary > div { display: grid; grid-template-columns: 100px 1fr; gap: 2px 10px; padding: 10px 12px; }
+  .phishing-evidence-summary > div + div { border-left: 0; border-top: 1px solid var(--color-line); }
+  .phishing-evidence-summary small { grid-column: 2; }
+  .phishing-evidence-summary strong { margin: 0; font-size: 14px; }
+  .url-explode { padding-bottom: 40px; row-gap: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .url-part, .url-part-label { transition: none; transform: none !important; }
+  .model-details[open] > div { animation: none; }
+}

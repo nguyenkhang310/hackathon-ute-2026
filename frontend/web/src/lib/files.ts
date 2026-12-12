@@ -25,9 +25,8 @@ export const isVideo = (file: File) =>
 
 export function validateMedia(file: File): string | null {
   const audio = AUDIO_TYPES.includes(file.type) || ['wav', 'mp3'].includes(ext(file.name))
-  const video = isVideo(file)
-  if (!audio && !video) return 'Chọn tệp WAV, MP3, MP4 hoặc MOV.'
-  if (file.size > (video ? MAX_VIDEO_BYTES : MAX_FILE_BYTES)) return 'Tệp vượt quá dung lượng cho phép.'
+  if (!audio || isVideo(file)) return 'Chọn tệp WAV hoặc MP3.'
+  if (file.size > MAX_FILE_BYTES) return 'Tệp vượt quá dung lượng cho phép.'
   return null
 }
 

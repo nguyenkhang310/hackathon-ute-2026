@@ -57,7 +57,7 @@ export default function AnalysisScreen({
   const errorRef = useRef<HTMLDivElement>(null);
   const liveUrls = useRef(new Set<string>());
 
-  const samples = SAMPLES.filter((s) => s.screen === config.id);
+  const samples = SAMPLES.filter((s) => s.screen === config.id && config.id !== "voice");
   const busy = phase === "loading";
 
   // Revoke object URLs no longer shown by the form or the result.
@@ -115,13 +115,13 @@ export default function AnalysisScreen({
     const url = URL.createObjectURL(file);
     if (media) {
       const duration = await readMediaDuration(url, isVideo(file));
-      if (duration && duration > MAX_AUDIO_SECONDS + 0.5) {
+      if (duration !== null && (duration < 2 || duration > MAX_AUDIO_SECONDS)) {
         URL.revokeObjectURL(url);
-        setFieldError("Chọn tệp tối đa 60 giây.");
+        setFieldError("Chọn bản ghi từ 2 đến 60 giây.");
         return;
       }
       liveUrls.current.add(url);
-      setDraft((d) => ({ ...d, file: { file, url, duration }, fixtureId: null }));
+      setDraft((d) => ({ ...d, file: { file, url, duration }, fixtureId: null, audioExternalAi: false }));
     } else {
       if (!(await canDecodeImage(url))) {
         URL.revokeObjectURL(url);
@@ -144,6 +144,8 @@ export default function AnalysisScreen({
           ? ("job_scam" as const)
           : config.id === "link"
             ? ("phishing" as const)
+            : config.id === "voice"
+              ? ("voice_scam" as const)
             : undefined,
       fixtureId: draft.fixtureId,
       simulateFailure: draft.failOnce,
@@ -171,7 +173,8 @@ export default function AnalysisScreen({
     if (!draft.file) return null;
     return {
       ...common,
-      input_type: isVideo(draft.file.file) ? "video" : "audio",
+      input_type: "audio",
+      audio_processing: draft.audioExternalAi ? "external_ai" : "local_only",
       file: draft.file.file,
     };
   };
@@ -315,6 +318,13 @@ export default function AnalysisScreen({
         onCancel={() => abortRef.current?.abort()}
         onPickSample={pickSample}
       />
+
+      {config.kind === "media" && <div className="mt-3 px-2 text-[13px] text-muted">
+        <p>Phân tích âm thanh thử nghiệm; chưa xác minh giọng thật/giả tiếng Việt.</p>
+        <label className="mt-2 flex cursor-pointer items-start gap-2"><input type="checkbox" className="mt-1" checked={!!draft.audioExternalAi} disabled={busy}
+          onChange={e => setDraft(d => ({ ...d, audioExternalAi: e.target.checked }))} />
+          Đồng ý gửi bản ghi tới Gemini để đọc lời nói và tìm dấu hiệu lừa đảo.</label>
+      </div>}
 
       <div aria-live="polite" className="sr-only">
         {announce}

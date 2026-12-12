@@ -38,7 +38,7 @@ export default function AnalysisForm(p: Props) {
 
   const media = config.kind === "media";
   const accept = media
-    ? ".wav,.mp3,.mp4,.mov,.webm,audio/wav,audio/mpeg,video/mp4,video/quicktime,video/webm"
+    ? ".wav,.mp3,audio/wav,audio/mpeg"
     : ".png,.jpg,.jpeg,image/png,image/jpeg";
   const isEmpty = !draft.text && !draft.url && !draft.file;
   const ids = { field: `${config.id}-field`, error: `${config.id}-field-error` };
@@ -176,7 +176,7 @@ export default function AnalysisForm(p: Props) {
     body = draft.file ? (
       <div className="rounded-[14px] bg-canvas p-2.5">{filePreview("media")}</div>
     ) : (
-      dropzone("Chọn ghi âm hoặc video", "WAV, MP3, MP4, MOV · tối đa 60 giây", I.Waveform)
+      dropzone("Chọn bản ghi giọng nói", "WAV, MP3 · 2–60 giây · tối đa 10 MB", I.Waveform)
     );
   }
 

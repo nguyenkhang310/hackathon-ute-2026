@@ -1,6 +1,26 @@
 # ShipCODE SENTINAL — Status Trung Nghĩa
 
-Cập nhật 12/12/2026, múi giờ Việt Nam. Repo `D:/hackathon`, nhánh `main`; suite phạm vi 1.568 tests chạy sau `069010d`, sau đó merge Job `01ac0b6` và Voice `90b0d58` tại `9c2a318`. Kiểm tra lại 114 tests Job/HTTP Phishing sau merge đạt; Ruff/mypy 3 runtime files Job/API đạt. SHA nhóm commit mới được Manager báo sau khi push và đối chiếu remote. Không dùng SHA cũ làm bằng chứng đợt mới đã lên GitHub. Báo cáo thực thi này không phải Gatekeeper PASS.
+Cập nhật 12/12/2026, múi giờ Việt Nam. Repo `D:/hackathon`, `main`, baseline đợt hiện tại `d47bba7` đã có Job mới của Long và Voice AASIST-L của Nguyên Khang. Đợt này hoàn thiện URL animation, benchmark thu gọn, kiểm OCR dual-routing và mở lại tab Voice. Manager báo SHA sau push và đối chiếu remote; báo cáo này không phải Gatekeeper PASS.
+
+## Nghiệm thu đợt URL animation / model details / Voice UI
+
+- Web Phishing rút gọn: URL gạch chân + animation tách scheme/subdomain/registrable domain/port theo PSL offline, hỗ trợ hover/chạm/focus và reduced motion. Không hiển thị lại path/query/userinfo. Ba dòng bằng chứng ML/rule/TI; benchmark/matrix/21 features nằm trong **Chi tiết mô hình**, đóng mặc định.
+- `phishing/evaluation.json` là aggregate công khai, gắn model ID; thiếu report/model khác thì không hiển thị benchmark cũ. Không chứa URL mẫu, dataset hoặc weights. Đây là file sản phẩm mới duy nhất; UI dùng lại component hiện có.
+- Ảnh OCR complete/partial có URL → Scam Assistant + Phishing, dùng context/budget chung; ML âm không hạ hard rule OTP. Kiểm privacy/cleanup/error bằng fake OCR/SDK, không nhận là đo OCR accuracy live.
+- Mở lại tab Giọng nói WAV/MP3, opt-in Gemini mặc định tắt; giữ backend Voice mới của Nguyên Khang, không phục hồi source TK đã xóa. HTTP thật trên Windows trả NEED_REVIEW/MODEL_ENV_UNAVAILABLE, UI hiển thị đúng. Model Voice chưa chạy: thiếu optional worker/weights và còn Unix API trong local.py; benchmark Voice lỗi import `resource`. Không kết luận giọng thật/giả hoặc chất lượng tiếng Việt.
+
+| Kiểm tra đợt hiện tại | Kết quả quan sát |
+| --- | --- |
+| Backend scoped: cùng target Phishing/Job/Assistant/provider/database/tests ở bảng lệnh bên dưới; DSN local nạp kín vào PHISHING_TEST_DATABASE_URL, key TI tắt trong process | **1.611 passed +154 subtests, 66,47 giây, exit 0**; có 9 PostgreSQL tests thật; 1 Starlette/httpx deprecation warning. Không gồm optional Voice suite. |
+| Focused HTTP/visual contract, gồm 5 OCR dual-route cases mới | **54 passed**, exit 0; OCR/model/TI được mock theo fixture. |
+| Web `npm test`; `npm run build` | **61 passed**; TypeScript + Vite build exit 0. |
+| Extension `node --test frontend/extension/contract.test.mjs` | **8 passed**, exit 0. |
+| Ruff 4 file Python thay đổi; mypy presentation.py/phishing_pipeline.py | Không lỗi, exit 0. |
+| Chrome headless HTTP thật | Tin nhắn, Job, URL và Voice HTTP 200; mixed modules giữ evidence, Unicode/Punycode/camera hiển thị. Hover dịch URL -5px + nhãn hiện; Tab/Shift+Tab focus-visible, chạm và reduced motion đạt. Benchmark đóng mặc định, selector đổi matrix. Desktop 1440/mobile 390px không tràn. Voice trả lỗi môi trường, không chạy model. |
+
+`GUIDE.md` riêng tại root đã được `.git/info/exclude` loại khỏi Git; có 21 features, học công nghệ/metrics, checklist test và bài thuyết trình. Rà lifecycle giữ dataset, model RF và LR baseline vì còn consumer/benchmark; không xóa dữ liệu để làm repo gọn. Log/screenshot/dashboard/model và handoff cá nhân vẫn ignored. Chưa test camera/Expo Go trên điện thoại thật, live OCR sau bản mới hoặc external temporal ML. Các số liệu lịch sử bên dưới không thay kết quả đợt hiện tại.
+
+Reviewer custom đọc độc lập final diff: chưa phát hiện blocker mới được xác nhận; chạy riêng assertion trong RAM cho 7 URL boundary và 4 ma trận, exit 0, không network. Không chạy lại thay suite Manager và không phải verdict Gatekeeper. Voice Windows vẫn BLOCKED theo baseline.
 
 Sau kiểm thử đã merge thêm tài liệu Job của Long và app Expo của Khang tới `e6e6df3` (merge `e9b248f`); không thay backend/web runtime đã kiểm. `frontend/app/` giữ nguyên từ team, đã đọc luồng QR/ảnh → API chung và thấy nút **Chụp mã QR**. Kết quả test app trong `frontend/app/VERIFICATION.md` do owner báo, Manager chưa cài dependency/chạy native app trên máy này; camera điện thoại thật vẫn NOT TESTED.
 

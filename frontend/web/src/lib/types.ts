@@ -1,6 +1,6 @@
 export type ScreenId = "message" | "link" | "job" | "voice";
 
-/** Audio/video remain in the type for legacy compatibility; active support is discontinued. */
+/** Video is retained in the type for old history; new uploads support WAV/MP3 only. */
 export type InputType = "text" | "url" | "job" | "image" | "qr" | "audio" | "video";
 
 export interface AnalyzeRequest {
@@ -11,6 +11,7 @@ export interface AnalyzeRequest {
   file?: File;
   source: "web";
   language: "vi";
+  audio_processing?: "local_only" | "external_ai";
   /** Preview only: id of a known sample. Never sent to the backend. */
   fixtureId?: string | null;
   /** Preview only: makes the mock client fail once to demo the error state. */
@@ -78,12 +79,34 @@ export interface PhishingDetails {
     detail_vi: string;
   }[];
   explanation_vi?: string;
+  evaluation?: ModelEvaluation;
+}
+
+export interface ModelEvaluation {
+  model_id: string;
+  dataset: string;
+  status: "EXPLORATORY_REUSED_TEST_SPLIT";
+  test_urls: number;
+  unseen_domains: number;
+  threshold: number;
+  feature_names: string[];
+  methods: {
+    name: string;
+    precision: number;
+    recall: number;
+    f1: number;
+    p95_ms: number | null;
+    /** Actual rows [benign, phishing], predicted columns [benign, phishing]. */
+    matrix: [[number, number], [number, number]];
+  }[];
+  limitations_vi: string[];
 }
 
 export interface UrlFinding {
   display_url: string;
   ascii_hostname: string;
   unicode_hostname: string;
+  parts?: { kind: "scheme" | "subdomain" | "domain" | "host" | "port"; start: number; end: number }[];
   observations: {
     code: string;
     severity: "low" | "medium" | "high" | "critical";
@@ -128,6 +151,17 @@ export interface AnalyzeResponse {
   job_details?: JobScorecard;
   /** Optional, already-masked transcript for audio input. */
   transcript_masked_vi?: string;
+  voice_assessment?: {
+    model: "AASIST-L";
+    status: "NEED_REVIEW" | "SCORED_UNVALIDATED";
+    authenticity: "UNKNOWN";
+    vietnamese_validated: false;
+    duration_seconds: number;
+    elapsed_seconds: number;
+    error_code: string | null;
+    acoustic_summary?: { spoof_margin: number; conflicting_segments: boolean } | null;
+    limitations_vi: string[];
+  };
 }
 
 export class AnalysisError extends Error {

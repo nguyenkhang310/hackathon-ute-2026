@@ -28,13 +28,10 @@ export const SCREENS: ScreenConfig[] = [
     fieldLabel: 'Nội dung tuyển dụng',
     placeholder: 'Dán nội dung tuyển dụng tại đây…',
   },
+  { id: 'voice', nav: 'Giọng nói', kind: 'media', fieldLabel: 'Bản ghi WAV hoặc MP3' },
 ]
 
-// Keep old history readable without advertising the discontinued module.
-const LEGACY_VOICE_SCREEN: ScreenConfig = {
-  id: 'voice', nav: 'Giọng nói (đã dừng)', kind: 'media', fieldLabel: 'Nội dung cũ',
-}
-export const screenById = (id: ScreenId) => id === 'voice' ? LEGACY_VOICE_SCREEN : SCREENS.find((s) => s.id === id)!
+export const screenById = (id: ScreenId) => SCREENS.find((s) => s.id === id)!
 
 export interface Draft {
   text: string
@@ -44,6 +41,7 @@ export interface Draft {
   /** Known preview sample currently filled in; cleared on any edit. */
   fixtureId: string | null
   failOnce: boolean
+  audioExternalAi?: boolean
 }
 
-export const EMPTY_DRAFT: Draft = { text: '', url: '', linkMode: 'url', file: null, fixtureId: null, failOnce: false }
+export const EMPTY_DRAFT: Draft = { text: '', url: '', linkMode: 'url', file: null, fixtureId: null, failOnce: false, audioExternalAi: false }

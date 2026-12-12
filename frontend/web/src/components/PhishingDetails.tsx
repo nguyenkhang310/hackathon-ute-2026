@@ -1,122 +1,66 @@
-import type { PhishingDetails as Details } from '../lib/types'
+import { useId, useState } from 'react'
+import type { PhishingDetails as Details, ModelEvaluation } from '../lib/types'
 import I from './icons'
 import UrlFindings from './UrlFindings'
 
-const percent = (value: number) => new Intl.NumberFormat('vi-VN', {
-  style: 'percent', maximumFractionDigits: 1,
-}).format(value)
-
+const percent = (n: number) => new Intl.NumberFormat('vi-VN', { style: 'percent', maximumFractionDigits: 1 }).format(n)
+const number = (n: number) => n.toLocaleString('vi-VN')
 const TI_LABEL: Record<Details['threat_intelligence']['status'], string> = {
-  MATCH: 'Có trong nguồn cảnh báo',
-  NO_MATCH: 'Chưa tìm thấy trong nguồn cảnh báo',
-  UNAVAILABLE: 'Chưa tra cứu được',
-  SKIPPED_SENSITIVE: 'Không gửi URL có thông tin nhạy cảm',
-  NOT_CONFIGURED: 'Chưa cấu hình dịch vụ tra cứu',
+  MATCH: 'Có trong nguồn cảnh báo', NO_MATCH: 'Chưa thấy trong nguồn cảnh báo', UNAVAILABLE: 'Chưa tra cứu được',
+  SKIPPED_SENSITIVE: 'Giữ riêng tư URL', NOT_CONFIGURED: 'Chưa cấu hình dịch vụ tra cứu',
+}
+const STAGE_LABEL = { rules: 'Quy tắc', ml: 'Model local', threat_intelligence: 'Nguồn cảnh báo', gemini: 'Gemini' }
+
+function Evaluation({ report }: { report: ModelEvaluation }) {
+  const matrixId = useId()
+  const [selected, setSelected] = useState(Math.max(0, report.methods.findIndex(m => m.name === 'Random Forest')))
+  const method = report.methods[selected]
+  const [[tn, fp], [fn, tp]] = method.matrix
+  return <div className="mt-4" data-benchmark>
+    <h4 className="font-medium text-navy">Benchmark thăm dò · {report.dataset}</h4>
+    <p className="mt-1 text-[12px] text-muted">{number(report.test_urls)} URL · {number(report.unseen_domains)} domain chưa gặp · Test đã dùng lại sau audit</p>
+    <div className="mt-3 overflow-x-auto"><table className="benchmark-table">
+      <caption className="sr-only">So sánh bộ phân loại URL, nhãn dương là phishing</caption>
+      <thead><tr><th>Phương pháp</th><th>Precision</th><th>Recall</th><th>F1</th><th>p95 CPU</th></tr></thead>
+      <tbody>{report.methods.map(m => <tr key={m.name}><th>{m.name}</th><td>{percent(m.precision)}</td><td>{percent(m.recall)}</td><td>{percent(m.f1)}</td><td>{m.p95_ms === null ? 'Chưa đo' : `${m.p95_ms.toFixed(2)} ms`}</td></tr>)}</tbody>
+    </table></div>
+    <div className="mt-4 flex flex-wrap items-center gap-2"><label htmlFor={matrixId} className="text-[13px] font-medium">Ma trận dự đoán</label>
+      <select id={matrixId} value={selected} onChange={e => setSelected(Number(e.target.value))} className="rounded-lg border border-line bg-white px-2 py-1 text-[13px]">
+        {report.methods.map((m, i) => <option key={m.name} value={i}>{m.name}</option>)}
+      </select></div>
+    <div className="mt-2 overflow-x-auto"><table className="benchmark-table confusion-table"><caption className="sr-only">Hàng là thực tế; cột là dự đoán; dương là phishing</caption>
+      <thead><tr><th>Thực tế ↓ / Dự đoán →</th><th>Hợp lệ</th><th>Phishing</th></tr></thead>
+      <tbody><tr><th>Hợp lệ</th><td className="matrix-correct"><strong>TN {number(tn)}</strong><small>Đúng: hợp lệ</small></td><td className="matrix-error"><strong>FP {number(fp)}</strong><small>Báo nhầm</small></td></tr>
+        <tr><th>Phishing</th><td className="matrix-error"><strong>FN {number(fn)}</strong><small>Bỏ sót</small></td><td className="matrix-correct"><strong>TP {number(tp)}</strong><small>Đúng: phishing</small></td></tr></tbody>
+    </table></div>
+    <ul className="mt-3 space-y-1 text-[12px] leading-relaxed text-muted">{report.limitations_vi.map(line => <li key={line}>• {line}</li>)}</ul>
+    <details className="mt-3 text-[12px] text-muted"><summary className="cursor-pointer">{report.feature_names.length} đặc trưng hostname</summary><p className="mt-2 break-words">{report.feature_names.join(', ')}</p></details>
+  </div>
 }
 
-const STAGE_LABEL: Record<Details['stages'][number]['name'], string> = {
-  rules: 'Quy tắc kỹ thuật', ml: 'Mô hình ML', threat_intelligence: 'Nguồn cảnh báo', gemini: 'Gemini giải thích',
-}
-
-function stageLabel(status: string) {
-  const labels: Record<string, string> = {
-    ok: 'Đã chạy', succeeded: 'Đã chạy', SUCCEEDED: 'Đã chạy',
-    partial: 'Một phần', PARTIAL: 'Một phần',
-    unavailable: 'Chưa khả dụng', UNAVAILABLE: 'Chưa khả dụng',
-    invalid: 'Đầu vào không hợp lệ', disabled: 'Chưa bật', skipped: 'Bỏ qua', SKIPPED: 'Bỏ qua',
-    MATCH: 'Có cảnh báo', NO_MATCH: 'Chưa thấy cảnh báo',
-    NOT_CONFIGURED: 'Chưa cấu hình', SKIPPED_SENSITIVE: 'Đã giữ riêng tư',
-  }
-  return labels[status] ?? 'Xem ghi chú'
-}
-
-/** Show evidence received from the backend. Risk fusion stays entirely on the server. */
 export default function PhishingDetails({ details }: { details: Details }) {
   const { ml, rules, threat_intelligence: ti } = details
   const hasEstimate = ml.status === 'ok' && ml.probability_phishing !== null
-  const checkedAt = ti.checked_at ? new Date(ti.checked_at) : null
-
-  return (
-    <section className="mt-6" aria-label="Chi tiết kiểm tra liên kết">
-      {details.url_findings && details.url_findings.length > 0 && <UrlFindings findings={details.url_findings} />}
-      <h3 className="eyebrow mb-2.5 px-1">Các nguồn bằng chứng</h3>
-      <div className="grid gap-3 lg:grid-cols-3">
-        <div className="min-w-0 rounded-[14px] border border-line bg-white p-4">
-          <h4 className="text-[15px] font-medium text-ink">Mô hình ML chạy local</h4>
-          {hasEstimate ? (
-            <>
-              <p className="mt-3 text-[29px] font-medium leading-none text-navy">
-                {percent(ml.probability_phishing!)}
-              </p>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted">Ước lượng của mô hình (chưa hiệu chuẩn)</p>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-hover" aria-hidden="true">
-                <div className="h-full rounded-full bg-navy" style={{ width: `${ml.probability_phishing! * 100}%` }} />
-              </div>
-              <p className="mt-3 text-[14px] text-ink">
-                {ml.predicted_phishing === null ? 'Chưa có phân loại từ mô hình.' : ml.predicted_phishing ? 'Mô hình nghi ngờ phishing.' : 'Mô hình chưa phát hiện phishing.'}
-              </p>
-              {ml.threshold !== null && <p className="mt-1 text-[12.5px] text-muted">Ngưỡng phân loại: {percent(ml.threshold)}</p>}
-            </>
-          ) : (
-            <p className="mt-3 text-[14px] leading-relaxed text-muted">
-              {ml.status === 'invalid' ? 'URL chưa phù hợp để mô hình phân tích.' : 'Chưa có kết quả mô hình. Các nguồn bằng chứng khác được hiển thị riêng.'}
-            </p>
-          )}
-          {ml.model_id && <p className="mt-3 break-words text-[12px] text-muted">Model: {ml.model_id}</p>}
-          <p className="mt-2 text-[12.5px] leading-relaxed text-muted">Model thử nghiệm trên PhiUSIIL 2024; dữ liệu huấn luyện có thể khác URL thực tế.</p>
-        </div>
-
-        <div className="min-w-0 rounded-[14px] border border-line bg-white p-4">
-          <h4 className="text-[15px] font-medium text-ink">Quy tắc kỹ thuật</h4>
-          <p className="mt-3 text-[29px] font-medium leading-none text-navy">{rules.status === 'unavailable' ? '—' : rules.signal_count}</p>
-          <p className="mt-2 text-[13px] text-muted">Dấu hiệu được backend ghi nhận</p>
-          <p className="mt-3 text-[14px] leading-relaxed text-ink">
-            {rules.status === 'unavailable' ? 'Chưa chạy được kiểm tra quy tắc.' : rules.status === 'partial' ? 'Chỉ kiểm tra được một phần URL.' : rules.signal_count ? 'Xem dấu hiệu cụ thể trong phần bằng chứng phía trên.' : 'Chưa thấy dấu hiệu thuộc bộ quy tắc hiện tại.'}
-          </p>
-          <p className="mt-2 text-[12.5px] leading-relaxed text-muted">Không có dấu hiệu không đồng nghĩa liên kết an toàn.</p>
-        </div>
-
-        <div className="min-w-0 rounded-[14px] border border-line bg-white p-4">
-          <h4 className="text-[15px] font-medium text-ink">Threat Intelligence</h4>
-          <p className={`mt-3 text-[15px] font-medium leading-relaxed ${ti.status === 'MATCH' ? 'text-danger-ink' : 'text-navy'}`}>
-            {TI_LABEL[ti.status]}
-          </p>
-          {ti.provider && <p className="mt-2 text-[13px] text-muted">Nguồn: {ti.provider}</p>}
-          {ti.threat_types.length > 0 && <p className="mt-2 break-words text-[13px] text-ink">Loại cảnh báo: {ti.threat_types.join(', ')}</p>}
-          {checkedAt && !Number.isNaN(checkedAt.getTime()) && <p className="mt-2 text-[12px] text-muted">Tra cứu lúc {checkedAt.toLocaleString('vi-VN')}</p>}
-          <p className="mt-3 text-[12.5px] leading-relaxed text-muted">Đối chiếu mối đe dọa đã được ghi nhận. Chưa có trong danh sách không có nghĩa là an toàn.</p>
-          {ti.limitations_vi.map((line, i) => <p key={i} className="mt-2 text-[12.5px] leading-relaxed text-muted">{line}</p>)}
+  return <section className="mt-5" aria-label="Chi tiết kiểm tra liên kết">
+    {!!details.url_findings?.length && <UrlFindings findings={details.url_findings} />}
+    <div className="phishing-evidence-summary">
+      <div><span>Model ML chạy local</span><strong>{hasEstimate ? percent(ml.probability_phishing!) : 'Chưa có kết quả mô hình'}</strong><small>{hasEstimate ? 'Ước lượng chưa hiệu chuẩn' : 'Vẫn giữ bằng chứng từ quy tắc'}</small></div>
+      <div><span>Quy tắc</span><strong>{rules.status === 'unavailable' ? 'Chưa chạy được' : `${rules.signal_count} dấu hiệu`}</strong><small>{rules.status === 'partial' ? 'Chỉ kiểm tra được một phần' : 'Đối chiếu ngay trên URL'}</small></div>
+      <div><span>Nguồn cảnh báo</span><strong className={ti.status === 'MATCH' ? 'text-danger-ink' : ''}>{TI_LABEL[ti.status]}</strong><small>Không có trong danh sách ≠ an toàn</small></div>
+    </div>
+    {details.explanation_vi && <p className="mt-3 rounded-xl bg-info-bg px-4 py-3 text-[14px] leading-relaxed"><span className="font-medium text-navy">Giải thích: </span>{details.explanation_vi}</p>}
+    <details className="model-details mt-3 rounded-[14px] border border-line bg-white" data-model-details>
+      <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-[14px] font-medium text-ink">Chi tiết mô hình<I.ChevronDown className="chev size-3 text-muted transition-transform duration-300" /></summary>
+      <div className="px-4 pb-4 text-[13px]">
+        <p className="text-muted">Ước lượng ML không phải điểm rủi ro cuối cùng. Khi có nhiều URL, hiển thị ước lượng cao nhất.</p>
+        {ml.model_id && <p className="mt-2 break-all">Model: {ml.model_id}</p>}
+        {hasEstimate && ml.threshold !== null && <p className="mt-1">Ngưỡng phân loại: {percent(ml.threshold)} · {ml.predicted_phishing ? 'Nghi phishing' : 'Chưa phát hiện phishing'}</p>}
+        {details.evaluation ? <Evaluation report={details.evaluation} /> : <p className="mt-3 text-muted">Chưa có benchmark khớp model đang chạy.</p>}
+        <div className="mt-4 border-t border-line pt-3"><p className="font-medium">Nguồn và trạng thái</p><p className="mt-1 text-muted">{ti.provider ?? 'Chưa có nguồn'} · {TI_LABEL[ti.status]}</p>
+          {ti.threat_types.length > 0 && <p>{ti.threat_types.join(', ')}</p>}
+          <ul className="mt-2 space-y-1 text-muted">{details.stages.map(s => <li key={s.name}>{STAGE_LABEL[s.name]}: {s.detail_vi} ({s.status})</li>)}</ul>
         </div>
       </div>
-
-      <p className="mt-2 px-1 text-[12.5px] leading-relaxed text-muted">
-        Ước lượng ML không phải điểm rủi ro cuối cùng. Với nhiều URL, hiển thị ước lượng cao nhất; kết luận phía trên do backend tổng hợp.
-      </p>
-
-      {details.stages.length > 0 && (
-        <details className="mt-3 rounded-[14px] border border-line bg-white">
-          <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-[14px] font-medium text-ink">
-            Trạng thái từng bước
-            <I.ChevronDown className="chev size-3 text-muted transition-transform duration-300" />
-          </summary>
-          <ul className="space-y-3 px-4 pb-4">
-            {details.stages.map((stage, i) => (
-              <li key={`${stage.name}-${i}`} className="text-[13px] leading-relaxed">
-                <p className="font-medium text-ink">{STAGE_LABEL[stage.name]} · {stageLabel(stage.status)}</p>
-                {stage.detail_vi && <p className="mt-0.5 text-muted">{stage.detail_vi}</p>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {details.explanation_vi && (
-        <div className="mt-3 rounded-[14px] bg-info-bg p-4">
-          <h4 className="text-[14px] font-medium text-navy">Gemini giải thích bằng chứng</h4>
-          <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-ink">{details.explanation_vi}</p>
-          <p className="mt-2 text-[12.5px] text-muted">Phần giải thích không thay đổi mức cảnh báo do backend quyết định.</p>
-        </div>
-      )}
-    </section>
-  )
+    </details>
+  </section>
 }

@@ -3,10 +3,31 @@ import type { AnalyzeResponse } from "./types";
 
 const moduleId = z.enum(["scam_assistant", "phishing", "voice_scam", "job_scam"]);
 const probability = z.number().min(0).max(1).nullable();
+const metric = z.number().min(0).max(1);
+const count = z.number().int().min(0).max(10_000_000);
+const matrix = z.tuple([z.tuple([count, count]), z.tuple([count, count])]);
+const evaluation = z.object({
+  model_id: z.string().min(1).max(200), dataset: z.string().max(200),
+  status: z.literal("EXPLORATORY_REUSED_TEST_SPLIT"),
+  test_urls: count, unseen_domains: count, threshold: metric,
+  feature_names: z.array(z.string().max(100)).max(100),
+  methods: z.array(z.object({
+    name: z.string().min(1).max(100), precision: metric, recall: metric, f1: metric,
+    p95_ms: z.number().min(0).max(1_000_000).nullable(), matrix,
+  })).min(1).max(10),
+  limitations_vi: z.array(z.string().max(1000)).max(20),
+}).superRefine((v, ctx) => {
+  if (v.unseen_domains > v.test_urls || v.methods.some(m => m.matrix.flat().reduce((a, b) => a + b, 0) !== v.test_urls))
+    ctx.addIssue({ code: "custom", message: "Invalid evaluation sample counts" });
+});
 const urlFinding = z.object({
   display_url: z.string().min(1).max(500).regex(/^[\x20-\x7e]+$/),
   ascii_hostname: z.string().min(1).max(300).regex(/^[\x20-\x7e]+$/),
   unicode_hostname: z.string().min(1).max(300).regex(/^[^\p{Cc}\p{Cf}]+$/u),
+  parts: z.array(z.object({
+    kind: z.enum(["scheme", "subdomain", "domain", "host", "port"]),
+    start: z.number().int().min(0), end: z.number().int().min(1),
+  })).min(1).max(5).optional(),
   observations: z.array(z.object({
     code: z.string().min(1).max(100),
     severity: z.enum(["low", "medium", "high", "critical"]),
@@ -16,6 +37,9 @@ const urlFinding = z.object({
     example_vi: z.string().max(400),
   })).max(12),
 }).superRefine((value, context) => {
+  if (value.parts?.some((part, i, parts) => part.start !== (i ? parts[i - 1].end : 0) || part.end <= part.start || part.end > value.display_url.length)
+    || (value.parts && value.parts.at(-1)?.end !== value.display_url.length))
+    context.addIssue({ code: "custom", path: ["parts"], message: "Invalid URL parts" });
   value.observations.forEach((observation, index) => {
     if (observation.start >= observation.end || observation.end > value.display_url.length) {
       context.addIssue({ code: "custom", path: ["observations", index], message: "Invalid URL span" });
@@ -48,6 +72,18 @@ const phishingDetails = z.object({
     detail_vi: z.string().max(1000),
   })).max(4),
   explanation_vi: z.string().max(3000).optional(),
+  evaluation: evaluation.optional(),
+}).superRefine((v, ctx) => {
+  if (v.evaluation && v.evaluation.model_id !== v.ml.model_id)
+    ctx.addIssue({ code: "custom", message: "Evaluation does not describe this model" });
+});
+const voiceAssessment = z.object({
+  model: z.literal("AASIST-L"), status: z.enum(["NEED_REVIEW", "SCORED_UNVALIDATED"]),
+  authenticity: z.literal("UNKNOWN"), vietnamese_validated: z.literal(false),
+  duration_seconds: z.number().min(0).max(60), elapsed_seconds: z.number().min(0),
+  error_code: z.string().max(100).nullable(),
+  acoustic_summary: z.object({ spoof_margin: z.number(), conflicting_segments: z.boolean() }).nullable().optional(),
+  limitations_vi: z.array(z.string().max(1000)).max(20),
 });
 // Job scorecard: only the fields the header needs are checked; a malformed scorecard is
 // dropped (.catch) instead of failing the whole, already-validated result.
@@ -101,8 +137,12 @@ const response = z
     limitations_vi: z.array(z.string()),
     phishing_details: phishingDetails.optional(),
     job_details: jobDetails,
+    voice_assessment: voiceAssessment.nullish(),
+    transcript_masked_vi: z.string().max(10_000).nullish(),
   })
   .superRefine((v, context) => {
+    if (v.voice_assessment && v.risk_level === "SAFE")
+      context.addIssue({ code: "custom", message: "Unvalidated voice cannot prove authenticity" });
     if (
       v.risk_level === "SAFE" &&
       (v.status !== "ANALYZED" || v.analysis_mode !== "REAL" || v.signals.length > 0)
@@ -120,6 +160,8 @@ export function parseApiResponse(value: unknown): AnalyzeResponse {
   return {
     ...v,
     job_details: v.job_details ?? undefined,
+    voice_assessment: v.voice_assessment ?? undefined,
+    transcript_masked_vi: v.transcript_masked_vi ?? undefined,
     signals: v.signals.map((s) => ({
       ...s,
       severity: s.severity.toUpperCase() as AnalyzeResponse["signals"][number]["severity"],

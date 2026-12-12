@@ -104,6 +104,7 @@ export function createHttpClient(baseUrl: string, timeoutMs = 65_000): AnalysisC
         if (req.file) {
           const body = new FormData();
           body.append("input_type", req.input_type);
+          if (req.input_type === "audio") body.append("audio_processing", req.audio_processing ?? "local_only");
           if (req.module_hint) body.append("module_hint", req.module_hint);
           body.append("file", req.file);
           if (req.text) body.append("text", req.text);

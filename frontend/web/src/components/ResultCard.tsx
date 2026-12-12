@@ -92,7 +92,8 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
   const reasons = r.reasons_vi.slice(0, 3)
   const explanation = scamExplanation(r.signals)
   const hasExplanation = explanation.findings.length > 0
-  const showEvidence = !hasExplanation || r.signals.some(s => s.module !== 'scam_assistant')
+  const onlyPhishing = r.modules_run.length === 1 && r.modules_run[0] === 'phishing' && !!r.phishing_details
+  const showEvidence = !onlyPhishing && (!hasExplanation || r.signals.some(s => s.module !== 'scam_assistant'))
   const recs = r.recommendations_vi.slice(0, 3)
   const statuses = r.module_statuses.length
     ? r.module_statuses
@@ -100,7 +101,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
 
   const note =
     screen.id === 'voice'
-      ? 'Phân tích lời thoại, chưa xác minh giọng nói.'
+      ? 'Thử nghiệm âm thanh; chưa kết luận giọng thật hay giả.'
       : r.risk_level === 'SAFE'
         ? 'Luôn xác minh trước khi cung cấp thông tin.'
         : null
@@ -145,6 +146,17 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </p>
         )}
 
+        {r.voice_assessment && <div className="mt-4 rounded-[14px] border border-line bg-white p-4 text-[14px]">
+          <h3 className="font-medium text-navy">Phân tích âm thanh thử nghiệm · AASIST-L</h3>
+          <p className="mt-2">{r.voice_assessment.status === 'SCORED_UNVALIDATED' ? 'Đã có điểm thử nghiệm; cần xác minh độc lập.' : 'Chưa đủ điều kiện chạy model âm thanh.'}</p>
+          <p className="mt-1 text-[13px] text-muted">Chưa được đánh giá trên tiếng Việt; không xác nhận danh tính người nói.</p>
+          <details className="mt-2 text-[12px] text-muted"><summary className="cursor-pointer">Chi tiết âm thanh</summary>
+            {r.voice_assessment.error_code && <p className="mt-2">Trạng thái: {r.voice_assessment.error_code}</p>}
+            <p>{r.voice_assessment.duration_seconds.toFixed(1)} giây · {r.voice_assessment.elapsed_seconds.toFixed(2)} giây xử lý</p>
+            {r.voice_assessment.acoustic_summary && <p>Chênh điểm thô spoof − bonafide: {r.voice_assessment.acoustic_summary.spoof_margin.toFixed(3)} (không phải xác suất).</p>}
+            {r.voice_assessment.limitations_vi.map(line => <p key={line} className="mt-1">{line}</p>)}
+          </details>
+        </div>}
         {hasExplanation && <ScamExplanation explanation={explanation} />}
         {showEvidence && reasons.length > 0 && (
           <Section title={warn ? 'Điểm đáng ngờ' : 'Nhận xét'}>
