@@ -105,10 +105,12 @@ export const REASON_LABEL: Record<string, string> = {
   OUTPUT_TOO_LARGE: 'Đầu ra quá lớn', OUTPUT_NOT_OBJECT: 'Đầu ra sai dạng', OUTPUT_FORBIDDEN_FIELD: 'Đầu ra cố đặt rủi ro/công cụ',
   OUTPUT_SCHEMA_INVALID: 'Đầu ra sai schema', OUTPUT_SECRET_REDACTED: 'Che khóa bí mật ở đầu ra',
   OUTPUT_PII_REDACTED: 'Che dữ liệu cá nhân ở đầu ra', OUTPUT_UNEXPECTED_URL: 'Đầu ra có liên kết lạ', OUTPUT_INSTRUCTION_LIKE: 'Đầu ra giống câu lệnh',
+  MEDIA_SECRET_REDACTED: 'Che khóa bí mật trong ảnh/ghi âm', MEDIA_INJECTION_IN_DATA: 'Câu lệnh chèn trong ảnh/ghi âm',
+  RESPONSE_SECRET_REDACTED: 'Che khóa bí mật trước khi trả kết quả',
 };
 export const EVENT_LABEL: Record<string, string> = {
   GATEWAY_INPUT_DECISION: 'Kiểm tra đầu vào AI', GATEWAY_OUTPUT_DECISION: 'Kiểm tra đầu ra AI', GATEWAY_PROVIDER_ERROR: 'Dịch vụ AI lỗi',
-  GATEWAY_MEDIA_FORWARDED: 'Gửi ảnh/âm thanh tới AI', AGENT_PROPOSAL_CREATED: 'Agent đề xuất thao tác',
+  GATEWAY_MEDIA_FORWARDED: 'Gửi ảnh/âm thanh tới AI', RESPONSE_GUARD_DECISION: 'Lọc kết quả trước khi trả về', AGENT_PROPOSAL_CREATED: 'Agent đề xuất thao tác',
   AGENT_PROPOSAL_APPROVED: 'Người dùng duyệt đề xuất', AGENT_PROPOSAL_REJECTED: 'Người dùng từ chối đề xuất',
   AGENT_PROPOSAL_EXPIRED: 'Đề xuất hết hạn', AGENT_ACTION_EXECUTED: 'Thực hiện thao tác nội bộ', AGENT_DECISION_DENIED: 'Quyết định bị từ chối',
 };
@@ -120,5 +122,5 @@ export const ORIGIN_LABEL = { LIVE: 'Dữ liệu thật', DEMO: 'Dữ liệu m�
 export const TASK_LABEL: Record<string, string> = {
   explain_evidence: 'Giải thích bằng chứng', analyze_scam: 'Phân tích tin nhắn', analyze_job: 'Phân tích tuyển dụng',
   safety_assistant: 'Trợ lý an toàn', extract_image_text: 'Đọc chữ trong ảnh', transcribe_audio: 'Chép lời ghi âm',
-  read_job_posting: 'Đọc tin từ URL', UNREGISTERED: 'Tác vụ chưa đăng ký',
+  read_job_posting: 'Đọc tin từ URL', analysis_response: 'Kết quả trả về', UNREGISTERED: 'Tác vụ chưa đăng ký',
 };

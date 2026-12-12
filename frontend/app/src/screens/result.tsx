@@ -1,4 +1,4 @@
-import { Linking, Platform, Pressable, Share, View } from 'react-native';
+import { Platform, Pressable, Share, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Icon, type IconName } from '@/components/icon';
@@ -8,6 +8,7 @@ import knowledge from '@/lib/scam-knowledge.json';
 import { useApp } from '@/state/app-state';
 import { checkRoute } from '@/lib/routes';
 import { AgentSuggestion } from '@/components/agent-suggestion';
+import { openExternal } from '@/lib/open-external';
 
 const STATUS_LABEL = { SUCCEEDED: 'Đã kiểm tra', PARTIAL: 'Chưa hoàn tất', FAILED: 'Chưa kiểm tra được', NOT_SUPPORTED: 'Chưa hỗ trợ' };
 type Rule = (typeof knowledge.rules)[keyof typeof knowledge.rules];
@@ -92,7 +93,7 @@ export default function Result() {
       {!!result.job_details.criteria?.length && <Disclosure title="Các tiêu chí đã xét">{result.job_details.criteria.map(criterion => <View key={criterion.code} style={{ gap: 6, paddingBottom: 12 }}>
         <Label size={16} weight="600">{criterion.label_vi} · {criterion.status === 'HIT' ? `${criterion.points > 0 ? '+' : ''}${criterion.points} điểm` : 'Chưa thấy dấu hiệu'}</Label>
         {criterion.evidence && <Label size={15} selectable>“{criterion.evidence}”</Label>}<Label size={14}>{criterion.why_vi}</Label><Label size={14} muted>{criterion.advice_vi}</Label>
-        {criterion.basis.map((source, index) => <Pressable key={index} accessibilityRole="link" onPress={() => { if (/^https:\/\//i.test(source.url)) void Linking.openURL(source.url).catch(() => notify('Chưa mở được nguồn.')); }} style={{ minHeight: 44, justifyContent: 'center' }}><Label size={13}>{source.title}</Label></Pressable>)}
+        {criterion.basis.map((source, index) => <Pressable key={index} accessibilityRole="link" onPress={() => { openExternal(source.url).then(ok => { if (!ok) notify('Nguồn này không phải liên kết an toàn.'); }, () => notify('Chưa mở được nguồn.')); }} style={{ minHeight: 44, justifyContent: 'center' }}><Label size={13}>{source.title}</Label></Pressable>)}
       </View>)}</Disclosure>}
       <Disclosure title="Cần tự xác minh">{[...(result.job_details.verify_steps_vi ?? []), ...(result.job_details.not_checked_vi ?? []), ...(result.job_details.floors_vi ?? [])].map((line, index) => <Note key={index} text={line} />)}</Disclosure>
     </Panel>}
@@ -127,7 +128,7 @@ export default function Result() {
     {result.phishing_details && <PhishingEvidence details={result.phishing_details} />}
     {externalSources.length > 0 && <Disclosure title="Nguồn tham khảo">
       <Label size={13} muted>Hướng dẫn phòng tránh, không phải kết quả xác minh người gửi.</Label>
-      {externalSources.map(source => <Pressable key={source.url} accessibilityRole="link" onPress={() => { void Linking.openURL(source.url).catch(() => notify('Chưa mở được nguồn.')); }} style={{ minHeight: 48, paddingVertical: 6, gap: 3 }}>
+      {externalSources.map(source => <Pressable key={source.url} accessibilityRole="link" onPress={() => { openExternal(source.url).then(ok => { if (!ok) notify('Nguồn này không phải liên kết an toàn.'); }, () => notify('Chưa mở được nguồn.')); }} style={{ minHeight: 48, paddingVertical: 6, gap: 3 }}>
         <Label size={14} weight="500" style={{ color: colors.text }}>{source.publisher}</Label><Label size={13} muted>{source.title}</Label>
       </Pressable>)}
     </Disclosure>}

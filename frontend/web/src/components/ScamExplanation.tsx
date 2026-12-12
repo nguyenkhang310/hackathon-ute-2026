@@ -1,4 +1,5 @@
 import { scamCatalog, type RuleFinding } from "../lib/scamExplanation";
+import SourceLink from "./SourceLink";
 import type { scamExplanation } from "../lib/scamExplanation";
 
 function Finding({ finding, index }: { finding: RuleFinding; index: number }) {
@@ -51,15 +52,12 @@ function Finding({ finding, index }: { finding: RuleFinding; index: number }) {
           <ul className="space-y-2">
             {finding.sources.map((source) => (
               <li key={source.url}>
-                <a
-                  href={source.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  referrerPolicy="no-referrer"
+                <SourceLink
+                  url={source.url}
                   className="inline-flex min-h-11 items-center text-safe-ink underline decoration-safe-ink/30 underline-offset-4 hover:decoration-safe-ink"
                 >
                   {source.title}
-                </a>
+                </SourceLink>
                 <p className="text-muted">
                   {source.publisher} · {source.locator} · kiểm tra nguồn {source.checked_at}
                 </p>

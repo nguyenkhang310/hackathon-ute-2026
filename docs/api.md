@@ -514,3 +514,11 @@ Thay đổi tương thích ngược với `/analyze`: mọi lệnh gọi AI tron
 `GatewayProvider` (cùng task allowlist, `AnalysisBudget`, deadline, mã lỗi); response
 `AnalysisResponse` không đổi; `case_id` là `correlation_id` của event. Chưa có auth: chủ thể mặc
 định là `local-demo` (backend chỉ phục vụ localhost) — blocker trước khi public.
+
+Bổ sung 13/12 (policy `aidef-2026.12.13-1`), vẫn tương thích ngược:
+- Chữ đọc từ ảnh/ghi âm/trang web được Gateway soát trước khi dùng (che khóa bí mật, gắn cờ câu
+  lệnh chèn); phản hồi `/analyze` qua bộ lọc cuối trước khi trả về mọi client. Event mới
+  `RESPONSE_GUARD_DECISION` (task `analysis_response`), reason mới `MEDIA_SECRET_REDACTED`,
+  `MEDIA_INJECTION_IN_DATA`, `RESPONSE_SECRET_REDACTED`.
+- Mọi phản hồi API có thêm header bảo mật, trong đó `Cache-Control: no-store` và CSP
+  `default-src 'none'` (API chỉ trả JSON).

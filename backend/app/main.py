@@ -21,6 +21,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.api.ai_defense import router as ai_defense_router
 from app.api.analysis import router
 from app.api.phishing import router as phishing_router
+from app.modules.ai_defense.http_guard import SecurityHeaders
 from app.modules.ai_defense.runtime import AIDefenseRuntime
 from app.services.preprocessing.privacy import mask_text
 
@@ -272,6 +273,8 @@ def create_app(
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
     )
+    # AI Defense (TK): outermost, so every answer (errors, 429, CORS) carries the headers.
+    application.add_middleware(SecurityHeaders)
 
     @application.exception_handler(HTTPException)
     async def http_error(_: Request, exc: HTTPException) -> JSONResponse:

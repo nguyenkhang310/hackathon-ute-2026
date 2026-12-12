@@ -29,6 +29,7 @@ EventCode = Literal[
     "GATEWAY_OUTPUT_DECISION",
     "GATEWAY_PROVIDER_ERROR",
     "GATEWAY_MEDIA_FORWARDED",
+    "RESPONSE_GUARD_DECISION",
     "AGENT_PROPOSAL_CREATED",
     "AGENT_PROPOSAL_APPROVED",
     "AGENT_PROPOSAL_REJECTED",
@@ -75,7 +76,7 @@ _CASE = (
     r"^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
     r"|fixture-[a-z0-9-]{3,48}|demo-[0-9a-f]{24})$"
 )
-KNOWN_TASKS = frozenset({*TASKS, *MEDIA_TASKS, "UNREGISTERED"})
+KNOWN_TASKS = frozenset({*TASKS, *MEDIA_TASKS, "analysis_response", "UNREGISTERED"})
 
 
 def new_id(prefix: str) -> str:
@@ -138,7 +139,8 @@ _SUMMARY = {
     "GATEWAY_INPUT_DECISION": "Gateway kiểm tra đầu vào: {status}",
     "GATEWAY_OUTPUT_DECISION": "Gateway kiểm tra đầu ra: {status}",
     "GATEWAY_PROVIDER_ERROR": "Dịch vụ AI lỗi ({error}); dùng kết quả rule đã xác minh",
-    "GATEWAY_MEDIA_FORWARDED": "Gửi media/URL theo quyền máy chủ; chính sách chữ không áp dụng",
+    "GATEWAY_MEDIA_FORWARDED": "Gửi ảnh/âm thanh/URL tới AI theo quyền máy chủ",
+    "RESPONSE_GUARD_DECISION": "Lọc kết quả trước khi trả về web/app: {status}",
     "AGENT_PROPOSAL_CREATED": "Agent đề xuất thao tác an toàn, chờ người dùng duyệt",
     "AGENT_PROPOSAL_APPROVED": "Người dùng đã duyệt đề xuất",
     "AGENT_PROPOSAL_REJECTED": "Người dùng đã từ chối đề xuất",

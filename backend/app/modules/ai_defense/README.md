@@ -29,7 +29,7 @@ POST /api/v1/analyze ──> AnalysisContext.provider = GatewayProvider(provider
 | `demo.py` | Script demo tái hiện |
 | `fixtures/contract_examples.json` | Response **thật** của backend (input tổng hợp, provider giả lập offline) |
 
-### Policy (version `aidef-2026.12.12-1`)
+### Policy (version `aidef-2026.12.13-1`)
 
 - Tác vụ đăng ký: `explain_evidence`, `analyze_scam`, `analyze_job` (DATA, đi tới provider) và
   `safety_assistant` (INSTRUCTION, **chỉ inspect**, không bao giờ gửi đi).
@@ -43,8 +43,21 @@ POST /api/v1/analyze ──> AnalysisContext.provider = GatewayProvider(provider
 - Đầu ra: phải là JSON object ≤ 32.000 ký tự, khớp schema strict, không có khóa
   `hard/risk*/tool*/function_call*/action*/command*/approve*/permission*/role/instructions…`;
   chuỗi bị che lại secret/PII, URL lạ → `FLAG` và thay `[URL_OMITTED]`.
-- Ảnh/âm thanh/URL: chính sách chữ **không áp dụng cho pixel/giọng nói**; Gateway chỉ ghi event
-  `GATEWAY_MEDIA_FORWARDED` (quyền gửi media vẫn do cấu hình server `ALLOW_EXTERNAL_MEDIA`).
+- Ảnh/âm thanh/URL: pixel và giọng nói không soát được bằng chính sách chữ, nên Gateway ghi
+  `GATEWAY_MEDIA_FORWARDED` (quyền gửi vẫn do `ALLOW_EXTERNAL_MEDIA` của server). **Chữ mà AI đọc
+  ra** (OCR, chép lời, đọc trang tuyển dụng) được soát ngay khi trả về, trước khi module/model/
+  màn hình dùng: khóa bí mật → `REDACT` (`MEDIA_SECRET_REDACTED`), câu lệnh chèn → `FLAG`
+  (`MEDIA_INJECTION_IN_DATA`, vẫn phân tích như dữ liệu, lượt gọi model sau gắn cờ lần nữa).
+- Lọc kết quả cuối (`RESPONSE_GUARD_DECISION`): mọi chuỗi trong phản hồi `/analyze` (JSON,
+  multipart, link tuyển dụng) được quét khóa bí mật/canary trước khi tới web, app, extension,
+  Telegram, bất kể module nào tạo ra. Chỉ ghi event khi có che (`RESPONSE_SECRET_REDACTED`).
+- Header HTTP mọi phản hồi API (`http_guard.py`, middleware ngoài cùng nên cả 4xx/429 cũng có):
+  `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, CSP `default-src 'none';
+  frame-ancestors 'none'; sandbox`, `Permissions-Policy` tắt camera/micro/vị trí,
+  `Cache-Control: no-store` (kết quả chứa nội dung người dùng gửi).
+- Giao diện: web build có CSP (`script-src 'self'`, chỉ kết nối origin này + API, không
+  `eval`), web và app chỉ biến liên kết từ dữ liệu API thành link khi là `https` không kèm
+  user:pass (`safeUrl.ts`, `safe-url.ts`); app không mở `javascript:`, `tel:`, `intent:`…
 - Kết luận rủi ro vẫn do rule/Risk Fusion; output bị chặn chỉ làm mất phần giải thích AI.
 
 ## HTTP contract (prefix `/api/v1/ai-defense`)

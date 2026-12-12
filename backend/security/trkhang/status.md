@@ -305,3 +305,23 @@ NK cần biết: các file trang này đã được TK sửa trong đợt này.
   Im lặng → SILENT_OR_TOO_QUIET; bytes giả → 415; xin external_ai khi server chưa cho phép → chỉ âm học.
   Một lượt Gemini ASR (mẫu TTS tự tạo) → SUSPICIOUS + SA_FAMILY_EMERGENCY, scam_assistant PARTIAL.
 - Chưa test: OCR Gemini, Safe Browsing live, Telegram, PostgreSQL (session setup khác đang làm), Expo máy thật.
+
+**Cập nhật 13/12 — Nhánh 1 bảo vệ thật web + app (người dùng yêu cầu), policy `aidef-2026.12.13-1`:**
+- Rà soát: mọi `analyze_structured` của `/analyze` đã qua Gateway (web, app, extension, Telegram
+  dùng chung). Lỗ hổng đã vá: chữ OCR/chép lời/đọc trang tuyển dụng chưa được soát; phản hồi
+  không có lớp lọc cuối; API không có header bảo mật; web build không có CSP; link từ dữ liệu API
+  được web/app mở không kiểm scheme.
+- Đã làm: Gateway soát chữ media (che khóa bí mật, gắn cờ câu lệnh chèn); `egress` lọc mọi chuỗi
+  trong phản hồi `/analyze` + event `RESPONSE_GUARD_DECISION`; middleware `http_guard.py`
+  (nosniff, DENY frame, no-referrer, CSP `default-src 'none'`, no-store, Permissions-Policy);
+  web build có CSP (zod jitless để không cần eval); `SourceLink`/`safeUrl` (web) và
+  `open-external`/`safe-url` (app) chỉ mở `https` không kèm user:pass; nhãn event/lý do mới trên
+  web + app; chính sách mới hiện trong bảng Chính sách.
+- Bằng chứng: backend 2131 pass/4 skip (AI Defense 127, gồm `test_protection.py`: ảnh chụp chứa
+  key + câu lệnh chèn không tới client/model và không hạ mức rủi ro; module rò canary bị lọc;
+  header có ở 200/404/422/429); ruff/format/mypy sạch phần sửa; web 110/110 (13 test
+  `safeUrl`), build; app 26/26 + tsc + eslint; extension 8/8. Playwright trên **bản build có
+  CSP** + backend mới (cổng thử riêng): AI Defense 27/27, chức năng 27/27, bố cục 0 tràn/0 lỗi
+  JS, 14 trang 0 vi phạm CSP, fetch ra ngoài bị chặn.
+- Chưa test: E2E app Expo với backend mới (Metro proxy cố định :8000 đang chạy Gemini của session
+  demo), Gemini OCR thật với ảnh chứa khóa bí mật. Backend demo :8000 cần khởi động lại để nạp code.

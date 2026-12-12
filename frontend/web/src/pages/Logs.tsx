@@ -34,6 +34,7 @@ const EVENT_LABEL: Record<string, string> = {
   GATEWAY_OUTPUT_DECISION: 'Kiểm tra đầu ra AI',
   GATEWAY_PROVIDER_ERROR: 'Dịch vụ AI lỗi',
   GATEWAY_MEDIA_FORWARDED: 'Gửi ảnh/âm thanh tới AI',
+  RESPONSE_GUARD_DECISION: 'Lọc kết quả trước khi trả về',
   AGENT_PROPOSAL_CREATED: 'Agent đề xuất thao tác',
   AGENT_PROPOSAL_APPROVED: 'Người dùng duyệt đề xuất',
   AGENT_PROPOSAL_REJECTED: 'Người dùng từ chối đề xuất',
