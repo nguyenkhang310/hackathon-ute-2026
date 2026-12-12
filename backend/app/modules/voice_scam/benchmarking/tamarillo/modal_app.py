@@ -52,6 +52,10 @@ image = (
         "backend/app/modules/voice_scam/assets.py",
         remote_path="/root/backend/app/modules/voice_scam/assets.py",
     )
+    .add_local_file(  # imported by the shared evaluate.py (stdlib only)
+        "backend/app/modules/voice_scam/summary.py",
+        remote_path="/root/backend/app/modules/voice_scam/summary.py",
+    )
     .add_local_file(
         "backend/app/modules/voice_scam/model_manifest.json",
         remote_path="/root/backend/app/modules/voice_scam/model_manifest.json",
