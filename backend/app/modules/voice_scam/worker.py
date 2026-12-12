@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import signal
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -33,6 +34,7 @@ async def score_file(path: Path, max_seconds: float = 25) -> VoiceReport:
                 "OMP_NUM_THREADS": "2",
                 "PYTHONDONTWRITEBYTECODE": "1",
             },
+            start_new_session=os.name == "posix",
         )
         async with asyncio.timeout(max(0.01, max_seconds)):
             output, _ = await process.communicate()
@@ -45,5 +47,12 @@ async def score_file(path: Path, max_seconds: float = 25) -> VoiceReport:
         return VoiceReport(error_code="MODEL_UNAVAILABLE")
     finally:
         if process is not None and process.returncode is None:
-            process.kill()
+            try:
+                if os.name == "posix":
+                    # Also terminate a decoder child if cancellation occurs during decoding.
+                    os.killpg(process.pid, signal.SIGKILL)
+                else:
+                    process.kill()
+            except ProcessLookupError:
+                pass
             await process.wait()

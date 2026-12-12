@@ -213,6 +213,7 @@ def test_worker_unavailable_and_timeout_reaps_child(tmp_path, monkeypatch):
     python.touch()
 
     class Child:
+        pid = 123456789
         returncode = None
         killed = False
 
@@ -227,8 +228,15 @@ def test_worker_unavailable_and_timeout_reaps_child(tmp_path, monkeypatch):
 
     child = Child()
 
+    def kill_group(pid, sig):
+        assert pid == child.pid and sig == worker.signal.SIGKILL
+        child.kill()
+
+    monkeypatch.setattr(worker.os, "killpg", kill_group)
+
     async def spawn(*args, **kwargs):
         assert "GEMINI_API_KEY" not in kwargs["env"]
+        assert kwargs["start_new_session"] is True
         return child
 
     monkeypatch.setattr(worker.asyncio, "create_subprocess_exec", spawn)

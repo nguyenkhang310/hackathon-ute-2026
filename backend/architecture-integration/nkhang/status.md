@@ -61,7 +61,9 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
   814331d088032bb4c3fa61cc014789eadeed464209dd094ab3a2dd6ffbdce27a. Vendor giữ nguyên
   byte/license/notice; tải trọng số chủ động, không commit model hoặc tải khi inference.
 - Worker optional .venv torch 2.11.0/NumPy 2.5.5, lock macOS riêng; không sửa lock backend vì
-  Voice. API chung gọi process CPU 2 threads; chỉ một audio job/lần, timeout/kill/wait/cleanup.
+  Voice. API chung gọi process CPU 2 threads; chỉ một audio job/lần. Timeout/cancel kill cả
+  process group trên macOS để thu hồi decoder child, rồi wait/cleanup; 25 boundary tests PASS
+  sau bổ sung này, gồm test thu hồi process group và không truyền key vào worker.
 - WAV/MP3 10 MiB/60s, decoder không network, gate ngắn/im lặng/clipping, mono 16k/window
   64600, logits và timestamps. Model preference chưa là xác suất hoặc kết luận danh tính.
 - Mặc định local_only không gọi provider. external_ai phải có opt-in request và quyền server
