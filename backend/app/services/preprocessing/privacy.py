@@ -13,6 +13,7 @@ Design rules:
 
 from __future__ import annotations
 
+import logging
 import re
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
@@ -35,7 +36,7 @@ _OTP_RE = re.compile(
     r"(?i)(?<!\w)(otp|mã\s*otp|ma\s*otp|mã\s*xác\s*(?:thực|nhận|minh)|ma\s*xac\s*(?:thuc|nhan|minh)"
     r"|mã\s*pin|ma\s*pin|pin|mã\s*bảo\s*mật|passcode|cvv)"
     r"(\W{0,3}(?:(?:là|la|:|=|-)\s*)?)"
-    r"([0-9](?:\s?[0-9]){3,7})(?![0-9])"
+    r"([0-9](?:\s?[0-9]){3,7})(?![0-9*])"  # not glued to an already-masked value
 )
 
 _EMAIL_RE = re.compile(r"(?<![\w.+-])([\w.+-])[\w.+-]*@([\w-]+(?:\.[\w-]+)+)")
@@ -46,7 +47,12 @@ _PHONE_RE = re.compile(r"(?<![0-9*])(?:\+84|84|0)(?:[\s.-]?[0-9]){8,10}(?![0-9*]
 # Long digit runs (bank account, card, CCCD): 8-19 digits, optional space/dash groups.
 # Dots are not separators here, so amounts like 20.000.000 and IP hosts stay readable.
 _ACCOUNT_RE = re.compile(r"(?<![0-9*.,])[0-9](?:[ -]?[0-9]){7,18}(?![0-9*])")
-_MONEY_AFTER = re.compile(r"(?i)^\s*(?:đ|₫|d\b|vnd|vnđ|đồng|dong|k\b|nghìn|ngàn|nghin|ngan|triệu|trieu|tr\b|tỷ|ty\b)")
+# Base currency unit as a WHOLE word right after the number ("20000000đ", "20000000 đồng").
+# Must not match words that merely start with "đ" ("đừng", "đọc"): a fuzz test caught
+# "1903456789012 đừng nói" being left unmasked. Multiplier units (triệu, tỷ, k) are not
+# accepted: 8+ digits followed by "triệu" is not a plausible amount.
+_MONEY_AFTER = re.compile(r"(?i)^\s*(?:đ|₫|d|vnd|vnđ|đồng|dong)(?!\w)")
+MAX_AMOUNT_DIGITS = 12  # up to 999 tỷ đồng
 
 
 def _digits(value: str) -> str:
@@ -103,7 +109,9 @@ def _replace_urls(text: str) -> str:
 
 def _replace_accounts(text: str) -> str:
     def repl(match: re.Match[str]) -> str:
-        if _MONEY_AFTER.match(text[match.end() :]):
+        digits = _digits(match.group(0))
+        # Amounts never start with 0; CCCD (12 digits) always does: "079203001234 đồng" must be masked.
+        if not digits.startswith("0") and len(digits) <= MAX_AMOUNT_DIGITS and _MONEY_AFTER.match(text[match.end() :]):
             return match.group(0)  # Amount of money, not an identifier.
         return mask_account(match.group(0))
 
@@ -124,3 +132,27 @@ def mask_text(text: str) -> str:
     masked = _EMAIL_RE.sub(lambda m: f"{m.group(1)}***@{m.group(2)}", masked)
     masked = _PHONE_RE.sub(lambda m: mask_phone(m.group(0)), masked)
     return _replace_accounts(masked)
+
+
+class RedactingFilter(logging.Filter):
+    """Safety net for logs: mask PII in the message, its args, tracebacks and stack info.
+
+    Attach to every handler (Long, core logging):
+    ``handler.addFilter(RedactingFilter())``. It does not make it acceptable to log
+    request bodies or transcripts: the policy is still "do not log them" (D-07).
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except (TypeError, ValueError, KeyError):  # Bad format args must not break logging or leak.
+            message = f"{record.msg} [unformattable log args]"
+        record.msg = mask_text(str(message))
+        record.args = None
+        if record.exc_info and not record.exc_text:
+            record.exc_text = logging.Formatter().formatException(record.exc_info)
+        if record.exc_text:
+            record.exc_text = mask_text(record.exc_text)
+        if record.stack_info:
+            record.stack_info = mask_text(record.stack_info)
+        return True
