@@ -335,10 +335,13 @@ async def _job_posting_link(
             note += " Chỉ kiểm tra 10.000 ký tự đầu."
     except SourceFailure as exc:
         extracted = None
-        note = (
-            "Trang mạng xã hội này cần dán nội dung hoặc ảnh chụp bài đăng."
-            if str(exc) == "SOURCE_RESTRICTED"
-            else "Chưa đọc được nội dung tuyển dụng từ link này. Hãy dán nội dung hoặc ảnh chụp."
+        note = {
+            "SOURCE_RESTRICTED": "Trang mạng xã hội này cần dán nội dung hoặc ảnh chụp bài đăng.",
+            "SOURCE_ACCESS_DENIED": "Trang đăng tin từ chối tải nội dung tự động. "
+            "Hãy dán phần mô tả hoặc tải ảnh chụp bài đăng.",
+        }.get(
+            str(exc),
+            "Chưa đọc được nội dung tuyển dụng từ link này. Hãy dán nội dung hoặc ảnh chụp.",
         )
     return await _finish(
         request,

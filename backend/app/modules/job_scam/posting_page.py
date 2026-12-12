@@ -74,6 +74,8 @@ async def _download(value: str) -> tuple[bytes, httpx.URL]:
                 ):
                     value = urljoin(str(url), location)
                     continue
+                if response.status_code in {401, 403}:
+                    raise SourceFailure("SOURCE_ACCESS_DENIED")
                 if response.status_code != 200:
                     raise SourceFailure("SOURCE_UNAVAILABLE")
                 media_type = (
