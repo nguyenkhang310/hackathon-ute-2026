@@ -211,3 +211,8 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
   Kiểm ảnh Chrome cách nhau 2 giây, vùng nền lộ cạnh rail đã thay đổi màu ở toàn bộ
   vùng 24 × 550 px. Chế độ giảm chuyển động vẫn tắt hiệu ứng. Build/typecheck qua,
   JS bundle vẫn có cảnh báo 503 kB. Đồng bộ thêm cập nhật Telegram trước khi push.
+- Theo yêu cầu phủ toàn web, nền hiện dùng hai lớp gradient cam/xanh lớn bằng 170%
+  viewport, các vùng màu nằm ở nhiều vị trí và trôi theo vòng 18/24 giây. Card và nền
+  biểu đồ Tổng quan có độ trong để màu nền hiện nhẹ qua nội dung. Đã kiểm ảnh cách
+  nhau 2 giây, cả vùng trái/giữa/phải đều đổi màu; Chrome 390/1440 px không tràn ngang,
+  nền không chặn thao tác và giảm chuyển động vẫn tắt animation. Build/typecheck qua.
