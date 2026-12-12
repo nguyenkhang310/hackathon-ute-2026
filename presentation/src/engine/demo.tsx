@@ -1,0 +1,240 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { CLIPS, type ClipName } from './clips'
+import { useSlide } from './context'
+
+export interface Cue {
+  label: string
+  sub?: string
+  /** Video to play for this cue. */
+  clip?: ClipName
+  /** Seconds into the clip where this cue starts / ends (defaults: 0 / clip end). */
+  start?: number
+  end?: number
+  /** Non-video cue (scripted animation), duration in ms. */
+  ms?: number
+}
+
+interface DemoState {
+  cues: Cue[]
+  index: number
+  progress: number
+  /** The clip currently on screen (stays on the last one when a timer cue runs). */
+  shown: ClipName | null
+  register: (name: ClipName, el: HTMLVideoElement | null) => void
+  go: (i: number) => void
+}
+
+const DemoContext = createContext<DemoState | null>(null)
+export const useDemo = () => {
+  const v = useContext(DemoContext)
+  if (!v) throw new Error('useDemo outside <Demo>')
+  return v
+}
+
+/** Pause/resume the demo on the visible slide (keyboard "K"). */
+export const PAUSE_EVENT = 'dk-demo-toggle'
+
+export function Demo({ cues, children }: { cues: Cue[]; children: ReactNode }) {
+  const { active, still } = useSlide()
+  const videos = useRef(new Map<ClipName, HTMLVideoElement>())
+  const [index, setIndex] = useState(0)
+  const [progress, setProgress] = useState(0)
+  const [run, setRun] = useState(0) // bump to restart the same cue
+  const paused = useRef(false)
+
+  const register = useCallback((name: ClipName, el: HTMLVideoElement | null) => {
+    if (el) videos.current.set(name, el)
+    else videos.current.delete(name)
+  }, [])
+
+  const go = useCallback((i: number) => {
+    paused.current = false
+    setIndex(i)
+    setProgress(0)
+    setRun((r) => r + 1)
+  }, [])
+
+  // reset when the slide is left / entered
+  useEffect(() => {
+    if (!active) {
+      videos.current.forEach((v) => v.pause())
+      setIndex(0)
+      setProgress(0)
+      return
+    }
+    paused.current = false
+    setRun((r) => r + 1)
+  }, [active])
+
+  useEffect(() => {
+    if (!active || still) return
+    const cue = cues[index]
+    if (!cue) return
+    let raf = 0
+    let done = false
+    const next = () => {
+      if (done) return
+      done = true
+      if (index < cues.length - 1) {
+        setIndex(index + 1)
+        setProgress(0)
+      } else setProgress(1)
+    }
+    videos.current.forEach((v, name) => {
+      if (name !== cue.clip) v.pause()
+    })
+    if (cue.clip) {
+      const v = videos.current.get(cue.clip)
+      if (!v) return
+      const start = cue.start ?? 0
+      const end = cue.end ?? CLIPS[cue.clip].duration
+      const onTime = () => {
+        const p = (v.currentTime - start) / (end - start)
+        setProgress(Math.max(0, Math.min(1, p)))
+        if (cue.end !== undefined && v.currentTime >= end) next()
+      }
+      const onEnd = () => next()
+      v.addEventListener('timeupdate', onTime)
+      v.addEventListener('ended', onEnd)
+      const begin = () => {
+        try {
+          v.currentTime = start
+        } catch {
+          /* metadata not ready yet */
+        }
+        if (!paused.current) v.play().catch(() => {})
+      }
+      if (v.readyState >= 1) begin()
+      else v.addEventListener('loadedmetadata', begin, { once: true })
+      const toggle = () => {
+        paused.current = !paused.current
+        if (paused.current) v.pause()
+        else v.play().catch(() => {})
+      }
+      window.addEventListener(PAUSE_EVENT, toggle)
+      return () => {
+        done = true
+        v.removeEventListener('timeupdate', onTime)
+        v.removeEventListener('ended', onEnd)
+        v.removeEventListener('loadedmetadata', begin)
+        window.removeEventListener(PAUSE_EVENT, toggle)
+      }
+    }
+    if (cue.ms) {
+      const total = cue.ms
+      let last = performance.now()
+      let elapsed = 0
+      const tick = (now: number) => {
+        if (!paused.current) elapsed += now - last
+        last = now
+        const p = Math.min(1, elapsed / total)
+        setProgress(p)
+        if (p >= 1) next()
+        else raf = requestAnimationFrame(tick)
+      }
+      raf = requestAnimationFrame(tick)
+      const toggle = () => {
+        paused.current = !paused.current
+      }
+      window.addEventListener(PAUSE_EVENT, toggle)
+      return () => {
+        done = true
+        cancelAnimationFrame(raf)
+        window.removeEventListener(PAUSE_EVENT, toggle)
+      }
+    }
+  }, [active, still, index, run, cues])
+
+  // the last clip seen stays on screen during timer cues
+  let shown: ClipName | null = null
+  for (let i = index; i >= 0; i--) {
+    if (cues[i]?.clip) {
+      shown = cues[i].clip!
+      break
+    }
+  }
+  if (!shown) shown = cues.find((c) => c.clip)?.clip ?? null
+
+  return <DemoContext.Provider value={{ cues, index, progress, shown, register, go }}>{children}</DemoContext.Provider>
+}
+
+export function Cues({ className = '', style }: { className?: string; style?: CSSProperties }) {
+  const { cues, index, progress, go } = useDemo()
+  return (
+    <div className={`dk-cues ${className}`} style={style}>
+      {cues.map((c, i) => (
+        <button
+          key={c.label}
+          type="button"
+          className={`dk-cue dk-in ${i < index ? 'is-seen is-done' : ''} ${i === index ? 'is-seen is-on' : ''}`}
+          style={{ '--d': 3 + i, '--p': i === index ? progress : 0 } as CSSProperties}
+          onClick={(e) => {
+            e.stopPropagation()
+            go(i)
+          }}
+        >
+          <span className="dk-cue__num">{String(i + 1).padStart(2, '0')}</span>
+          <span className="dk-cue__txt">
+            <strong>{c.label}</strong>
+            {c.sub && <small>{c.sub}</small>}
+          </span>
+          <span className="dk-cue__bar" />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * A recorded clip. Rendered as a poster image in still mode. Shows a
+ * "đã cắt thời gian chờ" badge around each cut point.
+ */
+export function Clip({ name, fit = 'cover', style, hud = true }: { name: ClipName; fit?: 'cover' | 'contain'; style?: CSSProperties; hud?: boolean }) {
+  const { active, still, def } = useSlide()
+  const { register, shown } = useDemo()
+  const meta = CLIPS[name]
+  const [cut, setCut] = useState<number | null>(null)
+  const ref = useRef<HTMLVideoElement | null>(null)
+  const visible = shown === name
+
+  useEffect(() => {
+    const v = ref.current
+    if (!v || meta.joins.length === 0) return
+    const onTime = () => {
+      const hit = meta.joins.find((j) => v.currentTime >= j.at - 0.15 && v.currentTime < j.at + 2.6)
+      setCut(hit ? hit.sec : null)
+    }
+    v.addEventListener('timeupdate', onTime)
+    return () => v.removeEventListener('timeupdate', onTime)
+  }, [meta])
+
+  const layer: CSSProperties = { opacity: visible ? 1 : 0, transition: 'opacity .45s ease', objectFit: fit, ...style }
+  if (still) return <img src={meta.poster} alt="" style={layer} />
+  return (
+    <>
+      <video
+        ref={(el) => {
+          ref.current = el
+          register(name, el)
+        }}
+        src={meta.src}
+        poster={meta.poster}
+        muted
+        playsInline
+        preload={active ? 'auto' : 'metadata'}
+        style={layer}
+        aria-label={`Video demo: ${def.title}`}
+      />
+      {visible && hud && (
+        <div className="dk-hud">
+          <span className="is-live">Quay màn hình hệ thống thật · 13/12/2026</span>
+        </div>
+      )}
+      {visible && (
+        <div className={`dk-cut ${cut ? 'is-on' : ''}`}>
+          ⏩ Đã cắt {cut?.toLocaleString('vi-VN')} giây chờ {meta.waited ?? ''}
+        </div>
+      )}
+    </>
+  )
+}

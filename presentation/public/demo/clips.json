@@ -1,0 +1,154 @@
+{
+ "ext": {
+  "src": "c0-ext",
+  "segments": [
+   [
+    1.5,
+    19.28
+   ]
+  ],
+  "cut_seconds": 0,
+  "joins": [],
+  "duration": 17.76,
+  "bytes": 1306729
+ },
+ "link": {
+  "src": "c1-link",
+  "segments": [
+   [
+    2.0,
+    23.12
+   ]
+  ],
+  "cut_seconds": 0,
+  "joins": [],
+  "duration": 21.12,
+  "bytes": 2158209
+ },
+ "message": {
+  "src": "c2-message",
+  "segments": [
+   [
+    2.0,
+    13.4
+   ],
+   [
+    23.6,
+    42.68
+   ]
+  ],
+  "cut_seconds": 10.2,
+  "joins": [
+   11.4
+  ],
+  "duration": 30.48,
+  "bytes": 2696194
+ },
+ "job": {
+  "src": "c3-job",
+  "segments": [
+   [
+    2.0,
+    9.6
+   ],
+   [
+    13.1,
+    33.559999999999995
+   ]
+  ],
+  "cut_seconds": 3.5,
+  "joins": [
+   7.6
+  ],
+  "duration": 28.04,
+  "bytes": 2662238
+ },
+ "jobok": {
+  "src": "c4-jobok",
+  "segments": [
+   [
+    2.3,
+    11.5
+   ],
+   [
+    16.5,
+    31.52
+   ]
+  ],
+  "cut_seconds": 5.0,
+  "joins": [
+   9.2
+  ],
+  "duration": 24.2,
+  "bytes": 2178944
+ },
+ "voice": {
+  "src": "c5-voice",
+  "segments": [
+   [
+    2.0,
+    9.3
+   ],
+   [
+    13.4,
+    31.400000000000002
+   ]
+  ],
+  "cut_seconds": 4.1,
+  "joins": [
+   7.3
+  ],
+  "duration": 25.32,
+  "bytes": 1418324
+ },
+ "mobile": {
+  "src": "c6-mobile",
+  "segments": [
+   [
+    3.4,
+    9.0
+   ],
+   [
+    17.6,
+    28.4
+   ],
+   [
+    32.4,
+    43.68
+   ]
+  ],
+  "cut_seconds": 12.6,
+  "joins": [
+   5.6,
+   16.4
+  ],
+  "duration": 27.68,
+  "bytes": 2061458
+ },
+ "gateway": {
+  "src": "c7-gateway",
+  "segments": [
+   [
+    3.4,
+    36.959999999999994
+   ]
+  ],
+  "cut_seconds": 0,
+  "joins": [],
+  "duration": 33.56,
+  "bytes": 2634511
+ },
+ "agents": {
+  "src": "c8-agents",
+  "segments": [
+   [
+    2.6,
+    27.6
+   ]
+  ],
+  "cut_seconds": 0,
+  "joins": [],
+  "duration": 25.0,
+  "bytes": 2231998
+ }
+}
