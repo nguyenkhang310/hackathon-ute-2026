@@ -97,13 +97,14 @@ def score_cohort(
     out: Path,
     checkpoint: str,
     tag: str,
+    notify=None,
 ) -> dict:
     targets = list(score_targets(entries))
     adapter.spoof_score(read_sample(data, targets[0][0]))  # Warm up once outside timing.
     torch.cuda.reset_peak_memory_stats()
     output_rows, failures = [], Counter()
     started = time.perf_counter()
-    for entry, condition in targets:
+    for index, (entry, condition) in enumerate(targets, 1):
         value = latency = None
         try:
             start_decode = time.perf_counter()
@@ -119,6 +120,8 @@ def score_cohort(
         output_rows.append(
             {"id": entry.id, "condition": condition, "score": value, "latency_ms": latency}
         )
+        if notify is not None and index % 20 == 0:
+            notify(index, len(targets), time.perf_counter() - started)
     meta = {
         "type": "metadata",
         "schema_version": 2,

@@ -3,9 +3,104 @@
 ## Trạng thái
 
 - Smoke H100 hoàn tất với 128 mẫu VSASV thật, cân bằng 64 bonafide và 64 spoof.
-- Pilot 8.000 mẫu cần `dataset_manifest.jsonl`, `dataset_info.json` ở trạng thái
-  `VERIFIED` và SHA-256 do chủ protocol bàn giao. Đây là điều kiện để so cùng
-  cohort với các model khác. Full 50.000 mẫu cần xác nhận riêng.
+- Pilot 8.000 mẫu đã có manifest `VERIFIED` và đang dùng SHA-256
+  `970025d1dcbfeb392689dea6b8fd3ec0fd827f2ce24433e351b0fb69fe539093`.
+  Trong cùng manifest, 42.000 dòng ngoài pilot còn `PROVISIONAL`. Chỉ xem xét
+  full sau khi chủ protocol xác minh audio của cohort đó.
+
+## Job tự điều phối ngày 12/12
+
+App pilot `ap-uLnfFFW7hFjhMRigvFznL2` chạy dưới deployment riêng
+`shipcode-nk-wav2vec2-autonomous`. Function call
+`fc-01M9NF3FMSJF96D3NNZ58FWSR5` đã được submit bằng `spawn()`. Controller CPU
+tiếp tục tải từ cache đã có, kiểm đủ 8.000 WAV, rồi mới cấp H100. Sau khi GPU
+hoàn tất, một container CPU khác nạp lại checkpoint và đo latency.
+[Dashboard app pilot][pilot], [Modal deployed functions][detach].
+
+Hai lượt thử bằng local entrypoint detached đã nhận tín hiệu cancel sau khi
+ngắt tiến trình submit. Checkpoint smoke và cache của chúng vẫn dùng lại
+được. Deployment hiện tại chạy bằng Function Call độc lập.
+
+```bash
+modal app logs ap-uLnfFFW7hFjhMRigvFznL2 -f --timestamps
+modal app list
+modal volume ls shipcode-nk-wav2vec2-v1 /wav2vec2/artifacts/wav2vec2/pilot-20261212-nk
+```
+
+Tải artifact riêng vào thư mục local đã ignore sau khi `progress.json` báo
+`COMPLETED_PILOT`. Để theo dõi khi chạy, tải riêng `progress.json`.
+
+```bash
+VOICE=backend/app/modules/voice_scam
+mkdir -p "$VOICE/wav2vec2/runs"
+modal volume get shipcode-nk-wav2vec2-v1 \
+  /wav2vec2/artifacts/wav2vec2/pilot-20261212-nk "$VOICE/wav2vec2/runs"
+```
+
+Khi tạo deployment từ root, chỉ truyền thư mục hai file protocol đã xác minh.
+Ở checkout hiện tại, hai file nằm trong `docs/`.
+
+```bash
+VOICE=backend/app/modules/voice_scam
+VSASV_PROTOCOL_DIR="$PWD/docs" modal deploy \
+  --name shipcode-nk-wav2vec2-autonomous "$VOICE/wav2vec2/train_modal.py"
+```
+
+Khi dừng một job giữa chừng, ghi lại app ID cũ và xác nhận đã dừng bằng
+`modal app list`. Deploy lại, rồi submit cùng `run-id`, SHA và số epoch.
+Resume đọc lại checkpoint đã commit và cache có checksum. Chỉ dùng
+`--resume-stopped` khi có app cũ đã dừng.
+
+```bash
+VOICE=backend/app/modules/voice_scam
+PILOT_SHA=970025d1dcbfeb392689dea6b8fd3ec0fd827f2ce24433e351b0fb69fe539093
+uv run --no-project --python 3.12 --with modal==1.7.0 python "$VOICE/wav2vec2/submit.py" \
+  --run-id pilot-20261212-nk --manifest-sha "$PILOT_SHA" --epochs 2 \
+  --budget 10 --resume-stopped ap-uLnfFFW7hFjhMRigvFznL2
+```
+
+Lệnh dừng deployment hiện tại là `modal app stop ap-uLnfFFW7hFjhMRigvFznL2`.
+Ctrl+C trong lệnh xem log chỉ thoát log.
+
+Tại lúc submit deployment, tài khoản ghi 2,66659 USD metered và hóa đơn hiện 0 USD.
+CLI cho biết mức sử dụng, chưa hiển thị số credit còn lại. Pilot dùng giới
+hạn tăng thêm 10 USD, gồm phần dự trù CPU và lưu trữ, cùng deadline 05:30
+giờ Việt Nam. Worker H100 có timeout tính theo giá của tài nguyên đã yêu
+cầu. Controller giữ lại mốc đã lưu khi có lỗi, với tối đa hai retry có
+phân loại cho CPU và một lần cấp H100 cho lượt chạy này.
+
+### Đo H100 sau warm-up
+
+Profiling dùng 64 mẫu kỹ thuật. H100 80 GB, parameter FP32, encoder BF16,
+nhãn int64 và logits lớp dạng `[N, 2]`. Có 94.569.090 tham số, trong đó
+197.378 được tối ưu và 94.371.712 được freeze. Peak CUDA allocated khoảng
+2,01 GiB. GPU utilization chưa đo. [Log GPU profiling][profile].
+
+| Đường xử lý | Tốc độ đo |
+| --- | ---: |
+| Smoke trước, gồm batch CUDA đầu tiên | 3,19 mẫu/s |
+| Đường cũ, sau warm-up | 11,81 mẫu/s |
+| Trích frozen features, microbatch 8 | 164,43 mẫu/s |
+| Trích frozen features, microbatch 16 | 45,94 mẫu/s |
+
+Ở microbatch 8, 64 mẫu mất 0,389 giây. Read/hash 0,045 s, decode 0,159 s,
+resample 0,017 s, chuẩn hóa/pad 0,017 s, CPU→GPU 0,004 s và encoder/pool
+0,145 s. Độ dài audio được chia thành cửa sổ cố định nên nhánh này chạy
+thread pool 4 luồng và pin tensor đã batch. Pilot chọn microbatch 8 và
+effective batch 32 cho đầu phân loại. Các con số 64 mẫu chỉ dùng chọn cấu hình.
+
+Cache lấy mean từ last hidden state rồi chạy hai lớp tuyến tính ở FP32.
+Pooling kết hợp theo cùng trục và dùng cùng pad, normalize, mask như trước.
+Sai lệch logits đo được dưới 0,000001 so với tham chiếu FP32 trên cùng
+encoder. Sai lệch tối đa so với forward BF16 nguyên bản là 0,0151.
+Cache khóa theo revision, precision, cấu hình preprocessing, ID và hash WAV.
+
+Smoke tối ưu cross entropy trên logits thô với hai nhãn `fake=0`,
+`real=1`, reduction sum chia theo số mẫu mỗi lần cập nhật. Learning rate
+0,0003, clip gradient tại 1,0, class weight mặc định. Norm 16,7 là số đo
+trước clip. Sau 16 update trên cùng tập nhỏ, loss giảm 3,444 → 0,607.
+Đây là phép kiểm optimizer và chiều nhãn. Chất lượng tiếng Việt lấy từ
+baseline và fine-tuned trên pilot khóa.
 
 ## Model và luồng dữ liệu
 
@@ -132,3 +227,6 @@ lưu cạnh checkpoint để review riêng trước khi dùng trong sản phẩm
 [paper]: https://www.isca-archive.org/interspeech_2024/hoang24b_interspeech.html
 [pricing]: https://modal.com/pricing
 [smoke]: https://modal.com/apps/buinguyennguyenkhang03102006/main/ap-Nt2scv4L6Yxst9gqINqyiX
+[profile]: https://modal.com/apps/buinguyennguyenkhang03102006/main/ap-gXC6sgi3y09VZ2juw1Klyw
+[pilot]: https://modal.com/apps/buinguyennguyenkhang03102006/main/deployed/shipcode-nk-wav2vec2-autonomous
+[detach]: https://modal.com/docs/guide/trigger-deployed-functions
