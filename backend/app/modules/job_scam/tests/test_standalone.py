@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -222,8 +223,10 @@ def test_cli_arbitrary_stdin_and_no_implicit_mock() -> None:
     assert report["module_result"]["analysis_mode"] == "RULES_ONLY"
 
 
-def test_cli_missing_config_is_typed_and_does_not_echo_input() -> None:
+def test_cli_missing_config_is_typed_and_does_not_echo_input(tmp_path: Path) -> None:
     env = {k: v for k, v in os.environ.items() if k not in {"GEMINI_API_KEY", "GEMINI_MODEL"}}
+    config = tmp_path / ".env"
+    config.write_text("", encoding="utf-8")
     result = subprocess.run(
         [
             sys.executable,
@@ -232,6 +235,8 @@ def test_cli_missing_config_is_typed_and_does_not_echo_input() -> None:
             "--provider",
             "gemini",
             "--allow-external-ai",
+            "--env-file",
+            str(config),
             "--text",
             "private-synthetic-marker",
         ],
@@ -262,3 +267,15 @@ def test_verification_timeout_is_unknown_without_losing_rules() -> None:
         )
     assert report.job_check.status == "UNKNOWN"
     assert report.risk_level == "SUSPICIOUS"
+
+
+def test_prepared_text_must_match_submission_before_any_external_stage() -> None:
+    with patch("app.modules.job_scam.service.verify") as verify:
+        with pytest.raises(ValueError, match="^INPUT_INVALID$"):
+            asyncio.run(
+                JobScamModule().assess(
+                    JobSubmission(text="Phải đóng phí để nhận việc."),
+                    prepared=PreparedInput(input_type="job", text="Tuyển kế toán, không thu phí."),
+                )
+            )
+    verify.assert_not_called()

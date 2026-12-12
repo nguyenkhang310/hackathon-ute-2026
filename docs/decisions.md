@@ -124,7 +124,18 @@ response. Các task API/orchestrator/Fusion/persistence chung vẫn theo plan, c
 - Adapter dùng SDK google-genai đã khóa, model/key qua env, async client có scope, schema strict,
   không tools, SDK retry attempts=1; adapter tối đa một retry có reserve counter chung. OCR và
   semantic dùng cùng budget/deadline. Tham khảo [SDK chính thức](https://googleapis.github.io/python-genai/),
-  kiểm installed source 2.34.0; chưa có key/model để smoke thật, không chọn model tùy tiện.
+  kiểm installed source 2.34.0. Job CLI đọc root `.env` bằng `dotenv_values` (python-dotenv
+  1.2.4), không sửa process env/interpolate; shell env ưu tiên. Không áp dụng loader này vào
+  startup backend chung. `--check-config` chỉ kiểm presence, không network/in key. Tham khảo
+  [python-dotenv chính thức](https://bbc2.github.io/python-dotenv/).
+- Model mặc định Job CLI là `gemini-3.5-flash-lite`, stable có text/image/structured output theo
+  [Google model docs](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite), kiểm
+  12/12/2026; override bằng GEMINI_MODEL, không fallback model tự động. Chưa có key để kiểm
+  tài khoản/quota và inference thật. Shared provider Nghĩa vẫn giữ cấu hình riêng của nó.
+- Gửi `response_json_schema` giữ `additionalProperties=false`; system policy từ code, tools
+  và automatic continuation tắt. Kiểm JSON object <=128 KiB, không key trùng/NaN/Infinity;
+  generation báo chưa hoàn tất/tool call bị loại. Test SDK serialization qua HTTPX MockTransport
+  đã chạy, không phải network Gemini thật. Evidence/facts vẫn phải khớp text đã che.
 - Text mask trước semantic; ảnh chỉ re-encode bỏ metadata, chưa che nội dung nhìn thấy và cần
   opt-in. Image validation local dùng extra job-media/Pillow đã có trong lock QR, không OCR server.
 - Kiểm chứng bắt đầu bằng catalog nguồn chính thức đã review (FPT/Vietcombank); chỉ đối chiếu

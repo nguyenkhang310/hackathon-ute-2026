@@ -83,6 +83,9 @@ class JobScamModule:
         context: AnalysisContext | None = None,
         prepared: PreparedInput | None = None,
     ) -> JobReport:
+        if prepared is not None and prepared.text != submission.text:
+            # Facts and evidence must describe the same input, including after OCR.
+            raise ValueError("INPUT_INVALID")
         ctx = context if context is not None else make_context()
         data = prepared or PreparedInput(
             input_type="job",

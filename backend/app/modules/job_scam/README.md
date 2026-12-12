@@ -39,14 +39,30 @@ người gửi khai, không phải dữ liệu đã xác minh.
 
 ### Bật Gemini
 
-Cấu hình `GEMINI_API_KEY` và `GEMINI_MODEL` trong môi trường của terminal bằng thông tin
-của bạn; CLI không tự đọc `.env`. Không ghi key vào source hoặc dán key vào chat.
-Sau đó chạy:
+Sao chép `.env.example` ở root repo thành `.env` **nếu chưa có file**, rồi điền
+`GEMINI_API_KEY` bằng editor. `.env` được Git ignore; không ghi key vào source/chat.
+CLI nạp đúng `.env` ở root, không dò theo thư mục hiện tại, không thay đổi biến môi trường
+của process. Biến trong terminal ưu tiên hơn file; không mở rộng `${VARIABLE}` trong file.
+Có thể dùng `--env-file PATH` cho file cấu hình riêng của người vận hành.
+
+Model mặc định `gemini-3.5-flash-lite` dựa trên
+[danh mục chính thức Google](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite),
+kiểm tra 12/12/2026: hỗ trợ text/image và structured output. Có thể đổi `GEMINI_MODEL`;
+khả dụng/quota trên tài khoản vẫn cần kiểm tra thật, không tự chuyển model khi lỗi.
+Nạp cấu hình bằng [python-dotenv](https://bbc2.github.io/python-dotenv/), chỉ khi CLI thực thi.
+
+Từ `backend/`:
 
 ```powershell
+uv run --frozen python -m app.modules.job_scam --check-config
 uv run --frozen python -m app.modules.job_scam --input .\tin-tuyen-dung.txt --provider gemini --allow-external-ai
 uv run --frozen python -m app.modules.job_scam --image .\tin-tuyen-dung.png --provider gemini --allow-external-ai
 ```
+
+`--check-config` chỉ in model và trạng thái có khóa (exit 0 khi có, exit 2 khi thiếu), không
+in khóa hoặc gọi mạng; có khóa chưa chứng minh AI hoạt động. Rule mặc định vẫn offline,
+không nạp khóa khi không bật Gemini/nguồn live. Đổi/thiếu file chỉ định hoặc cấu hình sai
+trả lỗi an toàn, không in input hay nội dung cấu hình.
 
 Ảnh PNG/JPEG một khung hình, tối đa 10 MiB/20 triệu pixel; kiểm decoder và re-encode bỏ
 metadata trước khi gửi. **Nội dung nhìn thấy trong ảnh chưa che PII**; chỉ bật khi được phép
@@ -105,6 +121,7 @@ chứng minh lừa đảo. Evidence AI phải khớp text đã che; schema cấm
 | `rules.py`, `semantic.py`, `detector.py` | Rule có ngữ cảnh; prompt/schema AI; kiểm evidence và ModuleResult |
 | `service.py`, `domain.py` | Pipeline ba phần, facts/report, callable tương thích |
 | `ai.py` | Gemini async, schema/timeout/retry/budget; không log key/payload |
+| `config.py` | Nạp cấu hình CLI cục bộ, ưu tiên shell env, kiểm tra presence không gửi mạng |
 | `local.py`, `image.py` | Masking/entities/facts và kiểm ảnh độc lập |
 | `sources.py`, `verification.py`, `references.json` | Đọc nguồn có giới hạn, đối chiếu và provenance |
 | `__main__.py`, `demo.py`, `fixtures/`, `tests/` | CLI input thật; demo synthetic riêng; regression/offline tests |
@@ -184,3 +201,8 @@ không chứng minh AI/OCR chất lượng thật. Không ghi PASS Gemini khi ch
   người gửi, pháp lý hay toàn bộ nội dung. Không tìm được nguồn cũng chưa chứng minh tin giả.
 - **AI làm sai thì sao?** Schema/evidence không hợp lệ bị loại; giữ rule, typed error và coverage
   false. Budget/retry/cancellation có kiểm thử; model thực tế vẫn cần chạy thử riêng.
+
+Adapter gửi JSON Schema có `additionalProperties=false`, tắt tools/automatic continuation;
+kiểm lại JSON cục bộ (cấm key trùng, NaN/Infinity, root khác object và output quá 128 KiB).
+Kết quả có tool call hoặc generation chưa hoàn tất bị loại. Policy tuyển dụng đặt ở system;
+không dùng policy do input cung cấp. Đây là lớp kiểm soát, không chứng minh AI luôn suy luận đúng.

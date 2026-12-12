@@ -1,10 +1,11 @@
 import asyncio
 import json
 import time
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
+from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel
 
@@ -19,8 +20,15 @@ def test_sdk_configuration_actual_adapter_path_and_client_closes() -> None:
     sdk = MagicMock()
     sdk.aio.__aenter__ = AsyncMock(return_value=async_client)
     sdk.aio.__aexit__ = AsyncMock(return_value=False)
-    async_client.models.generate_content.return_value = SimpleNamespace(
-        text='{"analysis_complete":true,"signals":[]}',
+    async_client.models.generate_content.return_value = types.GenerateContentResponse(
+        candidates=[
+            types.Candidate(
+                content=types.Content(
+                    parts=[types.Part.from_text(text='{"analysis_complete":true,"signals":[]}')]
+                ),
+                finish_reason=types.FinishReason.STOP,
+            )
+        ],
     )
     with patch("app.modules.job_scam.ai.genai.Client", return_value=sdk) as constructor:
         provider = GeminiJobProvider("synthetic-key", "configured-model")
@@ -41,12 +49,124 @@ def test_sdk_configuration_actual_adapter_path_and_client_closes() -> None:
     assert arguments["model"] == "configured-model"
     assert "123456" not in arguments["contents"] and "a@example.org" not in arguments["contents"]
     config = arguments["config"]
-    assert config.response_schema is JobSemanticAnalysis
+    assert config.response_json_schema == JobSemanticAnalysis.model_json_schema()
+    assert config.response_json_schema["additionalProperties"] is False
     assert config.response_mime_type == "application/json"
     assert config.automatic_function_calling.disable is True
     assert not config.tools
+    assert config.automatic_continuation is False
+    assert json.loads(build_content(""))["task_policy_vi"] in config.system_instruction
     assert ctx.ai_budget.calls_used == 1
     sdk.aio.__aexit__.assert_awaited_once()
+
+
+def test_real_sdk_serialization_preserves_strict_schema_and_has_no_tools() -> None:
+    bodies = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "role": "model",
+                            "parts": [{"text": '{"analysis_complete":true,"signals":[]}'}],
+                        },
+                        "finishReason": "STOP",
+                    }
+                ]
+            },
+        )
+
+    original = genai.Client
+
+    def client(*, api_key: str, http_options: types.HttpOptions) -> genai.Client:
+        http_options.async_client_args = {"transport": httpx.MockTransport(handle)}
+        return original(api_key=api_key, http_options=http_options)
+
+    provider = GeminiJobProvider("synthetic-key", "configured-model")
+    ctx = make_context(provider, external_ai_allowed=True)
+    with patch("app.modules.job_scam.ai.genai.Client", side_effect=client):
+        asyncio.run(
+            provider.analyze_structured(
+                "analyze_job", build_content("Synthetic recruitment"), JobSemanticAnalysis, ctx
+            )
+        )
+    assert len(bodies) == ctx.ai_budget.calls_used == 1
+    wire = bodies[0]
+    assert wire["generationConfig"]["responseJsonSchema"] == JobSemanticAnalysis.model_json_schema()
+    assert not wire.get("tools")
+    assert "Phân tích dấu hiệu" in wire["systemInstruction"]["parts"][0]["text"]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        '{"analysis_complete":true,"analysis_complete":false,"signals":[]}',
+        '{"analysis_complete":true,"signals":[],"facts":{"company_name":"A","company_name":"B"}}',
+        '{"analysis_complete":NaN,"signals":[]}',
+        '{"analysis_complete":Infinity,"signals":[]}',
+        '[{"analysis_complete":true,"signals":[]}]',
+        "[" * 2000 + "]" * 2000,
+        '{"analysis_complete":true,"signals":[]}' + " " * 131_072,
+        '```json\n{"analysis_complete":true,"signals":[]}\n```',
+    ],
+)
+def test_actual_adapter_rejects_ambiguous_or_unbounded_json(payload: str) -> None:
+    sdk = MagicMock()
+    async_client = AsyncMock()
+    sdk.aio.__aenter__ = AsyncMock(return_value=async_client)
+    sdk.aio.__aexit__ = AsyncMock(return_value=False)
+    async_client.models.generate_content.return_value = types.GenerateContentResponse(
+        candidates=[
+            types.Candidate(content=types.Content(parts=[types.Part.from_text(text=payload)]))
+        ]
+    )
+    provider = GeminiJobProvider("synthetic-key", "model")
+    ctx = make_context(provider, external_ai_allowed=True)
+    with patch("app.modules.job_scam.ai.genai.Client", return_value=sdk):
+        with pytest.raises(AnalysisFailure, match="^INVALID_PROVIDER_OUTPUT$"):
+            asyncio.run(
+                provider.analyze_structured(
+                    "analyze_job", build_content("hello"), JobSemanticAnalysis, ctx
+                )
+            )
+    assert async_client.models.generate_content.await_count == ctx.ai_budget.calls_used == 1
+    sdk.aio.__aexit__.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    "tool_call,finish_reason", [(True, "STOP"), (False, "MAX_TOKENS"), (False, "SAFETY")]
+)
+def test_tool_calls_and_incomplete_generation_are_rejected(
+    tool_call: bool, finish_reason: str
+) -> None:
+    parts = [types.Part.from_text(text='{"analysis_complete":true,"signals":[]}')]
+    if tool_call:
+        parts.append(types.Part.from_function_call(name="unexpected", args={}))
+    sdk = MagicMock()
+    async_client = AsyncMock()
+    sdk.aio.__aenter__ = AsyncMock(return_value=async_client)
+    sdk.aio.__aexit__ = AsyncMock(return_value=False)
+    async_client.models.generate_content.return_value = types.GenerateContentResponse(
+        candidates=[
+            types.Candidate(
+                content=types.Content(parts=parts), finish_reason=types.FinishReason(finish_reason)
+            )
+        ]
+    )
+    provider = GeminiJobProvider("synthetic-key", "model")
+    ctx = make_context(provider, external_ai_allowed=True)
+    with patch("app.modules.job_scam.ai.genai.Client", return_value=sdk):
+        with pytest.raises(AnalysisFailure, match="INVALID_PROVIDER_OUTPUT"):
+            asyncio.run(
+                provider.analyze_structured(
+                    "analyze_job", build_content("hello"), JobSemanticAnalysis, ctx
+                )
+            )
+    assert async_client.models.generate_content.await_count == 1
 
 
 @pytest.mark.parametrize(

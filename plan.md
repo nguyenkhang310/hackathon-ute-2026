@@ -96,8 +96,8 @@ Quyết định người dùng ngày 12/12/2026: Trung Khang dừng Voice và h�
 | Writer duy nhất | File được sửa | Vai trò |
 | --- | --- | --- |
 | Long | `ai.py`, `semantic.py`, `rules.py`, `detector.py` | Gemini/semantic, rule ngữ cảnh, validate evidence |
-| Long | `service.py`, `domain.py`, `__main__.py`, `__init__.py`, `demo.py` | Pipeline, contract nội bộ, CLI, báo cáo Job |
-| Long | `tests/test_ai_adapter.py`, `tests/test_job_scam.py`, `tests/test_standalone.py` | AI/core/contract/CLI và tương thích |
+| Long | `service.py`, `domain.py`, `config.py`, `__main__.py`, `__init__.py`, `demo.py` | Pipeline, contract nội bộ, config CLI cục bộ, báo cáo Job |
+| Long | `tests/test_ai_adapter.py`, `tests/test_job_scam.py`, `tests/test_standalone.py`, `tests/test_config.py` | AI/core/contract/config/CLI và tương thích |
 | Trung Khang | `sources.py`, `verification.py`, `references.json`, `tests/test_official_sources.py` | Nguồn chính thức, company/job checks và ngày/phạm vi bằng chứng |
 | Trung Khang | `local.py`, `image.py`, `tests/test_image.py`; file mới `tests/test_privacy.py` | Privacy/entities/facts, kiểm ảnh, regression dữ liệu nhạy cảm |
 | Trung Khang | `fixtures/cases.json`; file JSON mới trong `fixtures/` phục vụ verification/privacy | Mẫu synthetic có nguồn/cách tạo/nhãn cần review; không PII thật |

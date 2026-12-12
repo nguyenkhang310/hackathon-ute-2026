@@ -9,16 +9,16 @@ phân công Long–Trung Khang; đã đồng bộ main **bc81960** trước khi 
 **Chưa nghiệm thu API/web/Gemini/OCR/PostgreSQL end-to-end thật.**
 
 **Phạm vi Long vừa nhắc lại:** đợt này chỉ Job Scam độc lập, tương thích contract để ghép sau.
-Không triển khai startup/API/orchestrator/Fusion/persistence chung trong đợt này. Sau khi nhận
-main `8b61beb` và tách nháp tích hợp, kiểm tra lại riêng Job: **157 passed in14.58s**; Ruff
-check/format (21 files), mypy (19 files) và diff check PASS. Test chặn import runtime đồng đội
-vẫn chạy thành công. Không dùng kết quả này để tuyên bố đã nghiệm thu AI thật hoặc toàn hệ thống.
+Không triển khai startup/API/orchestrator/Fusion/persistence chung trong đợt này. Kiểm tra mới
+nhất trên nền main `3688954`: **818 passed, 67 subtests passed in16.96s** (modules, integration,
+security, provider và repository offline). Ruff/format23 files, mypy21 files phần Job/context
+PASS. Test chặn runtime đồng đội vẫn chạy thành công; không chứng minh AI thật/toàn hệ thống.
 
 | Task | Trạng thái | Bằng chứng / dependency / người nhận tích hợp |
 | --- | --- | --- |
 | L-01 | PARTIAL | Shared schema/context/budget, deps SDK/DB, session factory async + Alembic root config đã có; chưa FastAPI/health/config đầy đủ |
 | L-02 | TODO | Để đợt tích hợp riêng; user yêu cầu đợt hiện tại chỉ phát triển Job Scam độc lập |
-| L-03 | PARTIAL | Module/CLI và adapter độc lập đã có; test offline đã chạy. Chờ review nhãn/hard rules, key/model và Gemini/OCR thật; API/web chưa ghép |
+| L-03 | PARTIAL | Code độc lập + config .env/check-config + kiểm JSON/SDK đã có; còn khóa và nghiệm thu Gemini/OCR thật, review nhãn/hard; API/web để đợt tích hợp |
 | L-04 | PARTIAL | Binding file lifecycle/masker TK-01 đã kiểm. Đã nhận source Nghĩa 8b61beb; ghép hệ thống/persistence để đợt riêng, không chặn Job độc lập |
 | L-05 | TODO | Chưa bắt đầu triển khai |
 
@@ -35,7 +35,7 @@ provider/backend người khác. Người nào sửa file người đó chạy t
 Quy ước Git mới: commit trực tiếp main khi có duyệt, không tự tạo branch/worktree; conflict
 đối chiếu hai phía và test lại, giữ thay đổi đồng đội. Đợt này chỉ sửa phân công/tài liệu,
 không sửa source/nhãn/test Voice hoặc status TK, không tự đánh dấu task TK đã bắt đầu/xong.
-Kết quả Job trước đó 157 PASS vẫn là mốc code gần nhất; không chạy lại suite cho thay đổi tài liệu.
+Kết quả 157 PASS dưới đây là mốc lịch sử trước đợt AI/config; xem đầu và cuối file cho hiện trạng.
 User đã duyệt commit + push main cho code Job và phân công này. Clone TK lấy main sau
 bàn giao, đọc plan3.4/8 và JobREADME; không tiếp tục theo phân công Voice cũ.
 
@@ -224,3 +224,40 @@ Nghĩa/TK/NK, không tạo HTTP server/database/frontend thứ hai.
 app.modules.job_scam --text "Ứng viên phải đóng phí để nhận việc."`. CLI mặc định rules/offline;
 Gemini cần `--provider gemini --allow-external-ai`, nguồn live cần `--verify-live`.
 - Phản biện: 83 tests không là accuracy thực tế; ngoại lệ phí giấy tờ không xác thực cơ quan; nhãn/hard rules vẫn chờ owner review. Không mở thêm module/SDK/server ngoài phạm vi đợt sửa.
+
+### L-03 — Hoàn thiện phần Long, giữ TK làm song song — 12/12/2026
+
+1. **Giá trị:** chạy Job CLI bằng cấu hình local rõ ràng; không mắc ở việc đã điền `.env`
+   nhưng chương trình chỉ đọc shell env. Kiểm soát response AI trước khi nhận evidence.
+2. **File:** `config.py` mới + `tests/test_config.py` (writer Long đã ghi trong plan3.4);
+   `__main__.py` nạp config/check-config; `ai.py` JSON Schema/system policy/parser an toàn;
+   `service.py` chặn prepared.text khác submission.text. Test AI/standalone, deps/lock,
+   `.env.example`, JobREADME, plan và D-10 cập nhật. Không sửa file writer Trung Khang.
+3. **Luồng/lỗi:** CLI đọc root.env hoặc --env-file (shell ưu tiên, không mutate/interpolate)
+   → opt-in → cùng pipeline/rule/AI/nguồn → report. Thiếu config trả lỗi typed; cấu hình/input
+   sai không echo nội dung. AI key trùng/NaN/Infinity/quá128KiB/tool call/MAX_TOKENS/SAFETY
+   bị loại, không retry output sai; rule vẫn được giữ và coverage=false. Dữ liệu chuẩn bị
+   khác submission bị từ chối trước external stage; giữ callable/schema/context như cũ.
+4. **Lý do/trade-off:** python-dotenv thay parser .env tự viết; chỉ thêm dependency nhỏ và
+   loader trong Job, không tạo backend config/server/DB mới. Model mặc định có nguồn Google
+   chính thức; SDK2.34.0 giữ nguyên. Strict schema không đảm bảo model hiểu đúng ngữ cảnh.
+5. **Kiểm tra thực tế từ backend/:**
+
+   | Lệnh | Kết quả |
+   | --- | --- |
+   | `uv add 'python-dotenv>=1.2,<2'` | Khóa/cài python-dotenv1.2.4; không nâng các dependency khác |
+   | `uv run --frozen --extra qr --extra job-media pytest app/modules tests app/services/ai_provider/test_provider.py app/database/test_repository.py -q` | **818 passed, 67 subtests passed in16.96s**, exit0 |
+   | `uv run --frozen ruff check app/modules/job_scam app/services/context.py` | All checks passed |
+   | `uv run --frozen ruff format --check app/modules/job_scam app/services/context.py` | 23 files already formatted |
+   | `uv run --frozen mypy app/modules/job_scam app/services/context.py` | Success21 source files |
+   | `uv run --frozen python -m app.modules.job_scam --check-config` | JSON presence không khóa, GEMINI_API_KEY=false; không gọi mạng |
+
+6. **Giới hạn/bàn giao:** code/test offline hoàn tất đợt này; Gemini/OCR thật **NOT_TESTED**
+   vì chưa có khóa khi kiểm tra. Long điền GEMINI_API_KEY trực tiếp trong ignored root.env,
+   báo đã điền để chạy synthetic smoke. Không gửi khóa qua chat. Fixtures/hard vẫn cần review;
+   catalog/source/privacy/ảnh tiếp tục do TK kiểm ở TK-J01/02/03, không chặn Long code.
+   API/web/global fusion/persistence và release không thuộc đợt này. Không ghi task TK DONE.
+7. **Phản biện:** có khóa trong config chứng minh AI chạy? Chưa, cần request thật. Vì sao
+   JSON hợp lệ chưa đủ? Model vẫn có thể hiểu sai; kiểm evidence literal, provenance và
+   coverage, không cho model tự hard/risk. Làm song song thế nào? Plan3.4 một writer/file,
+   giữ nguyên interface, fetch main trước push và không ghi đè file TK.

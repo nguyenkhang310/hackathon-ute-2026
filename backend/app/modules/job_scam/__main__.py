@@ -1,9 +1,8 @@
-"""Local CLI; no server, database or automatic environment-file loading."""
+"""Local Job CLI with explicit network opt-in and operator-only configuration."""
 
 import argparse
 import asyncio
 import json
-import os
 import sys
 from pathlib import Path
 from typing import TextIO
@@ -11,6 +10,7 @@ from typing import TextIO
 from pydantic import ValidationError
 
 from app.modules.job_scam.ai import GeminiJobProvider
+from app.modules.job_scam.config import load_config
 from app.modules.job_scam.domain import JobReport, JobSubmission
 from app.modules.job_scam.service import JobScamModule, make_context
 from app.modules.job_scam.sources import OfficialSourceClient, SourceFailure
@@ -25,6 +25,12 @@ def parser() -> argparse.ArgumentParser:
     inputs.add_argument("--stdin", action="store_true")
     inputs.add_argument("--input", type=Path, help="File UTF-8, tối đa 10.000 ký tự.")
     inputs.add_argument("--image", type=Path, help="Ảnh PNG/JPEG, cần cho phép AI bên ngoài.")
+    inputs.add_argument(
+        "--check-config", action="store_true", help="Kiểm tra có cấu hình; không gọi mạng."
+    )
+    result.add_argument(
+        "--env-file", type=Path, help="Mặc định .env ở root repo; shell env ưu tiên."
+    )
     result.add_argument("--company", help="Tên doanh nghiệp được khai trong tin.")
     result.add_argument("--title", help="Tên vị trí được khai trong tin.")
     result.add_argument("--provider", choices=("rules", "gemini"), default="rules")
@@ -45,12 +51,13 @@ def read_text(stream: TextIO) -> str:
 
 async def execute(args: argparse.Namespace) -> JobReport:
     provider = None
+    config = load_config(args.env_file) if args.provider == "gemini" or args.verify_live else None
     if args.provider == "gemini":
         if not args.allow_external_ai:
             raise AnalysisFailure("PROVIDER_UNAVAILABLE")
         provider = GeminiJobProvider(
-            api_key=os.environ.get("GEMINI_API_KEY", ""),
-            model=os.environ.get("GEMINI_MODEL", ""),
+            api_key=config.api_key.get_secret_value() if config else "",
+            model=config.model if config else "",
         )
     context = make_context(provider, external_ai_allowed=args.allow_external_ai)
     catalog = ReferenceCatalog.load(args.catalog)
@@ -59,7 +66,7 @@ async def execute(args: argparse.Namespace) -> JobReport:
         return OfficialSourceClient(
             allowed_hosts=hosts,
             deadline=deadline,
-            search_key=os.environ.get("BRAVE_SEARCH_API_KEY"),
+            search_key=config.search_key.get_secret_value() if config else None,
         )
 
     module = JobScamModule(
@@ -90,6 +97,10 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     args = parser().parse_args()
     try:
+        if args.check_config:
+            summary = load_config(args.env_file).summary()
+            print(json.dumps(summary, ensure_ascii=False))
+            return 0 if summary["gemini_api_key_configured"] else 2
         report = asyncio.run(execute(args))
     except AnalysisFailure as exc:
         print(json.dumps({"error_code": exc.code, "risk_level": "UNKNOWN"}, ensure_ascii=False))
