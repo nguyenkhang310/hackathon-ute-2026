@@ -10,6 +10,8 @@ HTTP → validate → preprocessing một lần → routing xác định → mod
 
 Nguồn contract/interface: [api.md](api.md). Quy tắc risk/security/giới hạn: [decisions.md](decisions.md). Source runtime ở `backend/app`, task/status theo [plan.md](../plan.md).
 
+Binding đã triển khai một phần ngày 12/12/2026: shared schemas/context, Job Scam core, session factory lazy tại `app/core/database.py`, và `app/services/media.py` ghép file handle theo case với helper TK-01. Repository nhận `async_sessionmaker[AsyncSession]`, mở session/transaction **sau fusion**, không chia sẻ session qua detector hay các task. Orchestration/HTTP/Fusion và repository/migration N-03 chưa có tại checkout đã kiểm; các sơ đồ dưới vẫn là thiết kế, không chứng minh một luồng đã tích hợp.
+
 ## 2. System Architecture — dự kiến
 
 ```mermaid

@@ -41,7 +41,7 @@ plan.md                           # Task, dependency, nghiệm thu, prompt giao 
 AGENTS.md                         # Quy tắc chung và quyền sở hữu
 ```
 
-Các thư mục source đang là **khung trống**. Chưa có ứng dụng, dependency, lệnh chạy đã kiểm chứng hoặc tính năng AI đã hoạt động. Long/Nghĩa/Khang sẽ thiết lập chúng qua các task Foundation trong plan.
+Đã có [lõi Job Scam và hướng dẫn chạy kiểm thử/demo](backend/app/modules/job_scam/README.md), Voice rules/model-output validation, file/privacy helpers TK-01 và schema/context dùng chung. Long đã thêm session factory async, binding file theo case, `backend/pyproject.toml`/`uv.lock` và Alembic root config. [API mục 2](docs/api.md#2-schema-nội-bộ-và-helper-interface) ghi quyết định/binding bàn giao Nghĩa và TK. Chưa có FastAPI endpoint, web hay luồng OCR/provider/PostgreSQL thật được nghiệm thu; source N-01/N-02/N-03 chưa xuất hiện trên remote đã kiểm. Demo Job Scam vẫn dùng fixture/helper giả lập và không gọi AI thật. Foundation đầy đủ tiếp tục theo plan.
 
 ## Mỗi người đọc gì trước?
 

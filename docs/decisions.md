@@ -8,14 +8,31 @@
 - Anti-Scam trước, đủ bốn detector; frontend web responsive. Ba nhóm chức năng người dùng và bốn module được phân biệt trong brief để tránh xung đột quy tắc MVP tối đa ba tính năng chính.
 - Native, bot, extension, video, history, ScamGraph, LLM Gateway và Agent Security sau Gate 4, không tự bắt đầu.
 
-## D-02 — Source và stack — ĐÃ CHỌN, PHIÊN BẢN CHƯA KHÓA
+## D-02 — Source và stack — ĐÃ CHỌN, PHIÊN BẢN KHÓA MỘT PHẦN
 
 - Một modular monolith `backend/app/`, Python 3.12, FastAPI + Pydantic; không import từ thư mục phân công có dấu gạch ngang.
 - Frontend React + TypeScript + Vite, Vitest/Testing Library, Node 22 đáp ứng engines của package được chọn; npm lock tại `frontend/web/`.
 - Backend uv với `backend/pyproject.toml`/`uv.lock`, Ruff, pytest, mypy. Long chọn và thử versions trước khi ghi vào README.
-- PostgreSQL, SQLAlchemy 2 và Alembic. Nghĩa đề xuất driver/session; Long chốt cách gọi sync qua threadpool hoặc async nhất quán trước N-03. Không chạy I/O DB blocking trực tiếp trong async event loop.
+- PostgreSQL, SQLAlchemy 2 và Alembic. **Long chốt 12/12/2026: AsyncSession + asyncpg**, session_factory inject vào repository, transaction do repository quản lý; không dùng DB blocking trong event loop. Binding và tình trạng thực thi ở [API mục 2](api.md#session-và-repository-n-03--async-đã-chốt).
 - Không thêm Redis/Celery/vector DB/Neo4j hoặc hạ tầng phụ khi chưa cần. Background cleanup có thể thuộc process demo; giới hạn multi-instance phải ghi rõ.
 - Cơ sở cấu trúc: [FastAPI multiple files](https://fastapi.tiangolo.com/tutorial/bigger-applications/). Yêu cầu runtime web phải kiểm lại theo [Vite guide](https://vite.dev/guide/) lúc cài.
+
+Ghi nhận triển khai 12/12/2026 (Long, bước L-03): đã thiết lập phần package/schema/context và kiểm thử module với Python 3.12.13, Pydantic 2.14.4, pytest 9.2.0, Ruff 0.17.7, mypy 1.20.2; phiên bản đầy đủ trong `backend/uv.lock`. Đây là subset của Foundation, chưa có FastAPI/uvicorn/HTTP/config đầy đủ hoặc dependency của các owner khác. Không xem các phiên bản này là đã kiểm chứng với toàn stack tương lai.
+
+Đợt tháo dependency L-01/N-01/N-03, 12/12/2026:
+
+| Dependency | Version trong lock | Quyết định / giới hạn |
+| --- | --- | --- |
+| Pydantic | 2.14.4 | Giữ bản đã thử với Long; bản 2.13.4 Nghĩa báo chưa phải lock chung, chờ chạy source N-01 trên lock này |
+| google-genai | 2.34.0 | Pin bản Nghĩa báo đã thử, không tự nâng major; chỉ smoke config/schema tại máy Long, chưa provider/key thật |
+| SQLAlchemy[asyncio] | 2.0.49 | Pin bản Nghĩa yêu cầu, greenlet được khóa cùng |
+| Alembic / asyncpg | 1.20.1 / 0.32.0 | Cài/import được Python 3.12 Windows; chưa migration/transaction PostgreSQL thật |
+| tldextract | 5.4.0 | Snapshot offline, cache/network tắt khi khởi tạo; PSL không là reputation |
+| Pillow / zxing-cpp | 12.3.0 / 3.2.2 | Extra `qr`, cài wheel và thử PNG QR synthetic local; chưa N-02/HTTP QR pipeline |
+
+Lý do chọn async: hợp với orchestration async sẵn có, một engine chung nhưng session riêng/lần save, không giữ connection chờ AI; trade-off là transaction phải được await và tránh implicit ORM I/O/lazy loading. Theo [SQLAlchemy asyncio](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html), không chia sẻ AsyncSession giữa các task. [Alembic async recipe](https://alembic.sqlalchemy.org/en/latest/cookbook.html#using-asyncio-with-alembic) là căn cứ cho env.py do Nghĩa triển khai.
+
+Phishing ML P0: **rule-only**, không cài torch/transformers/scikit-learn hay tải urlbert khi chưa biết tài nguyên deploy/license/metrics. Quyết định này để hoàn tất URL pipeline nhẹ trước, không khẳng định rules tương đương mô hình. QR chọn binding local [zxing-cpp + Pillow](https://github.com/zxing-cpp/zxing-cpp/tree/master/wrappers/python); [tldextract](https://github.com/john-kurkowski/tldextract#how-to-use-a-local-suffix-list) mặc định có fetch PSL nên bắt buộc cấu hình offline như contract. Kiểm tra nguồn và wheel ngày 12/12/2026. Các tham khảo sản phẩm ScamShield/LinkedIn trong README Job Scam còn áp dụng cho evidence/limitation; không có công bố để suy ra driver/ORM nội bộ của họ.
 
 ## D-03 — AI provider — ADAPTER ĐÃ CHỌN, MODEL/KEY CHƯA XÁC MINH
 
@@ -39,6 +56,7 @@
 - Dùng một counter/deadline chung trong context; OCR/STT chỉ chạy một lần và tái sử dụng. Khi hết budget, giữ bằng chứng rule/other module và báo thiếu phần phân tích.
 - Request cap không đồng nghĩa giới hạn tiền chính xác. Budget tài khoản/quota và giá model chưa xác minh; Nghĩa/Long ghi cấu hình thực tế trước dùng REAL.
 - Phần bị timeout phải hủy/chốt cleanup; không tiếp tục call ngầm vô hạn sau response.
+- Long chốt: dùng **một AnalysisBudget** trong context, alias ai_budget/budget cùng identity. N-01 tắt retry SDK, tự reserve từng attempt; P0 không gọi explain_evidence sau fusion để giữ budget cho extraction/detector. Task và mapping ProviderError tại API mục 2.
 
 ## D-06 — Risk Fusion P0 — ĐÃ CHỌN, CHƯA HIỆU CHỈNH THỐNG KÊ
 
@@ -53,6 +71,8 @@ Risk score P0 luôn **null**; dùng rule định tính, không bịa trọng s�
 7. Mock chỉ minh họa expected result của fixture giả lập, luôn MOCK/limitation; không được dùng test/mock output để kết luận input thật.
 
 Module chỉ được đặt `coverage_complete=true` khi hoàn tất pipeline đã định nghĩa cho loại input đó. Phishing chỉ phân tích chuỗi có thể hoàn tất mà không cần model. Scam/job cần bước model nếu thiết kế module dựa vào nó; audio/ảnh cần extraction tương ứng. Rule-only fallback thiếu bước cần thiết là coverage incomplete dù không tìm thấy rule.
+
+**Xác nhận cho TK-02 (12/12/2026):** Voice cần speech_presence → ASR có lời → rules → semantic model + output/evidence validation. ASR/model không hoàn tất hoặc có output bị loại → incomplete, không SAFE. SILENT bỏ qua ASR; UNKNOWN (MP3) không chứng minh có lời. Thêm internal ExtractionResult.has_speech và safe code NO_SPEECH_DETECTED. TK đổi expected_risk của fixture thành tên phản ánh riêng lớp rule khi cập nhật module; Long không sửa fixture của TK. Mode vẫn theo stage thật đã dùng: ASR REAL thành công + semantic lỗi là REAL/PARTIAL, không đổi thành RULES_ONLY chỉ vì bước sau lỗi. Đây là quyết định pipeline, chưa phải nghiệm thu ASR/Voice analyze thật.
 
 Ví dụ strong rule có thể review: **yêu cầu đóng phí để được bắt đầu công việc**, **đề nghị giao OTP/mật khẩu**. Phải phân biệt yêu cầu thực với phủ định, lời khuyên phòng tránh hoặc trích dẫn để hỏi. Không gán hard chỉ vì xuất hiện từ khóa.
 
@@ -77,8 +97,8 @@ Các mức này là chính sách MVP để test, không phải xác suất lừa
 | --- | --- | --- | --- |
 | O-01 | Deadline, hình thức nộp, quyền dùng AI API và code/dữ liệu chuẩn bị | Long + Nguyên Khang | Ghi xác nhận thể lệ; không tự invent trọng số/giờ nộp |
 | O-02 | Gemini model, API key, modality, quota/budget | Nghĩa | Adapter/mock/rules trước; mode và lỗi rõ |
-| O-03 | Driver/session PostgreSQL và môi trường DB | Nghĩa + Long, Long chốt | Interfaces/repository test trước; chưa claim PostgreSQL verified |
-| O-04 | QR decoder, MIME aliases, audio metadata/duration và OCR thực tế | Nghĩa/TK/NK theo owner | Chỉ bật định dạng đã thử; fallback unknown rõ |
+| O-03 | Driver/session đã chốt asyncpg/AsyncSession; còn môi trường DB và N-03 implementation | Nghĩa + Long | Session factory/config đã có; Docker daemon tắt, chưa PostgreSQL verified |
+| O-04 | QR chọn Pillow/zxing-cpp; còn decoder N-02, OCR/STT thực tế và hosting | Nghĩa/TK/NK theo owner | Wheel QR đã thử synthetic; giữ media tắt trước nghiệm thu pipeline |
 | O-05 | Allowlist/reputation dataset, nguồn/ngày/license | Nghĩa | Heuristic trên chuỗi, không bịa nguồn/độ tin |
 | O-06 | Hosting/domain/HTTPS/CORS/proxy/rollback | Long + NK + TK | Demo local, tài liệu lệnh/backup; deploy khi được phép |
 | O-07 | Mô hình xác thực deepfake chuyên dụng | Trung Khang | Chỉ voice-scam transcript, ghi giới hạn |

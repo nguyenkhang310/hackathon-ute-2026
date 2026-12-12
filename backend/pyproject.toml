@@ -1,0 +1,39 @@
+[project]
+name = "shipcode-sentinal-backend"
+version = "0.1.0"
+description = "Shared contracts and Job Scam module for ShipCODE SENTINAL"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic==2.14.4",
+    "google-genai==2.34.0",
+    "SQLAlchemy[asyncio]==2.0.49",
+    "alembic>=1.16,<2",
+    "asyncpg>=0.30,<1",
+    "tldextract>=5.3,<6",
+]
+
+[project.optional-dependencies]
+qr = ["Pillow>=12,<13", "zxing-cpp>=3,<4"]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.14,<1", "mypy>=1.18,<2"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["app/modules", "tests"]
+pythonpath = ["."]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]

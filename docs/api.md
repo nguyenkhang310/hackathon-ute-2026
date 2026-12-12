@@ -1,6 +1,8 @@
 # ShipCODE SENTINAL — API contract v1
 
-**Trạng thái:** đặc tả đã chốt cho L-01; endpoint/schema chưa được triển khai. **Writer:** Long. Đổi field/enum phải cập nhật tài liệu, Pydantic, fixture, test và caller liên quan cùng một thay đổi.
+**Trạng thái:** đặc tả đã chốt; đã có schema nội bộ/module tối thiểu và Job Scam chạy ở cấp module, chưa có HTTP endpoint/AnalysisResponse thực thi. **Writer:** Long. Đổi field/enum phải cập nhật tài liệu, Pydantic, fixture, test và caller liên quan cùng một thay đổi.
+
+Phần đã hiện thực: `backend/app/schemas/analysis.py` (`PreparedInput`, `ExtractedEntities`, `Entities`, `Signal`, `ModuleResult`) và `backend/app/services/context.py` (`AnalysisContext`, provider protocol, safe failure, budget). Context inject `mask_text`, `extract_entities`, `provider`, mode/deadline/budget; có `prepared_entities` dùng lại kết quả preprocessing. `reviewed_hard_rules` là cấu hình server sau review, mặc định rỗng; không nhận từ HTTP. PreparedInput là kiểu nội bộ, **không** dùng thay request schema công khai. SDK/helpers thật và HTTP handler còn phải tích hợp; xem README Job Scam và status Long.
 
 ## 1. HTTP và transport
 
@@ -78,6 +80,82 @@ Detector dùng nội dung đã chuẩn bị và origin, không từ chối text 
 
 Có case/request ID, config/clock deadline, provider adapter, counters giới hạn, kết quả preprocessing dùng chung và trạng thái dependency. Không truyền credential ra frontend hoặc module result. Chỉ orchestrator quản lý persistence/file lifecycle.
 
+#### Binding L-01 cho N-01/N-02/TK-02 — Long chốt 12/12/2026
+
+```python
+from app.schemas.analysis import (
+    PreparedInput, ExtractedEntities, Entities, Signal, ModuleResult, ExtractionResult,
+)
+from app.services.context import AnalysisContext, AnalysisBudget, AnalysisFailure
+```
+
+Đây là type thực thi, `extra='forbid'` và strict; dùng trực tiếp class chung, không tạo schema riêng trong module. Field đúng các bảng ở tài liệu này; source tại `app/schemas/analysis.py`. `entities` trong ModuleResult dùng **Entities** đã mask, không dùng ExtractedEntities chứa raw URL.
+
+| Field/property trong context | Nghĩa và cách dùng thực thi |
+| --- | --- |
+| `mask_text` / `privacy_filter` | Cùng một callable TK-01 được inject; không có identity fallback production |
+| `extract_entities` | Callable N-02 được inject; trả ExtractedEntities, URL raw chỉ RAM |
+| `prepared_entities` | Cache theo một case; orchestration trích xuất trước khi chạy song song |
+| `provider` | Adapter N-01 được inject; không tạo client trong detector |
+| `budget` / `ai_budget` | **Cùng một object AnalysisBudget**, tối đa 3 attempts/case gồm retry; không tạo thêm CallBudget(3) ở module/provider |
+| `deadline_monotonic` | Alias read-only tới `budget.deadline`; mặc định monotonic +60 s |
+| `provider_timeout_seconds` | 30 s; mỗi call/retry còn bị chặn bởi deadline chung |
+| `external_ai_allowed` | Mặc định false; chỉ server bật sau khi có quyền/config hợp lệ, không nhận từ HTTP |
+| `module_result_factory` | Bridge tạm = class ModuleResult thật; khuyến nghị N-02 chuyển sang import trực tiếp ở trên |
+| `validated_file` / `get_validated_file(file_id)` | File private của case đang xử lý; từ chối handle khác/đã thoát scope |
+| `request_id`, `reviewed_hard_rules` | ID case nội bộ và allowlist hard rule đã review phía server |
+
+Provider gọi `context.ai_budget.reserve_call()` **trước mỗi network attempt**, dùng chung deadline kể cả retry/backoff. Budget hết → `AnalysisFailure('BUDGET_EXCEEDED')`; safe failure chung có `.code`. N-01 giữ tên ProviderError được, nhưng phải kế thừa AnalysisFailure hoặc map sang lỗi chung tại adapter. Không truyền SDK message. Source CallBudget của N-01 chưa được đối chiếu: canonical tại boundary hiện là AnalysisBudget, không cộng hai bộ đếm.
+
+Task chuẩn: `analyze_job`, `analyze_scam`, `analyze_voice`, `explain_evidence`. Job đã dùng `analyze_job` với Pydantic class JobSemanticAnalysis. Không chọn task từ nội dung người dùng. P0 **chưa gọi explain_evidence sau fusion**: giải thích từ signal/template, dành budget cho extraction/detector. N-01 tắt retry trong SDK (`HttpRetryOptions(attempts=1)` ở bản đã khóa); adapter quản lý tối đa một retry có reserve, tránh retry ngầm vượt 3 calls.
+
+**TK-02 cần nối:** model_output.py hiện dùng task `voice_scam_transcript_analysis` và RESPONSE_SCHEMA dạng dict. Khi viết analyze(), TK gọi `analyze_voice`, chuyển wire schema sang Pydantic class `extra='forbid'` trong module mình rồi giữ parse_model_output để kiểm evidence. Nghĩa đăng ký TASK_INSTRUCTIONS_VI với `analyze_voice`; không mở task tùy ý. Đây là bàn giao owner, chưa sửa file TK hoặc chạy provider thật.
+
+#### Session và repository N-03 — async đã chốt
+
+SQLAlchemy 2 **async**, driver `asyncpg`; URL bắt buộc `postgresql+asyncpg://...`. Không dùng sync Session/threadpool cho repository này. `app/core/database.py` cung cấp:
+
+```python
+from app.core.database import create_database_runtime
+
+runtime = create_database_runtime(database_url)  # không connect khi khởi tạo
+session_factory = runtime.session_factory      # async_sessionmaker[AsyncSession]
+# N-03 triển khai class dưới đây trong database/repository.py:
+repository = SQLAlchemyAnalysisRepository(session_factory=session_factory)
+await repository.save_analysis(case, signals, executions)
+# Shutdown, sau khi mọi task kết thúc:
+await runtime.close()
+```
+
+SQLAlchemyAnalysisRepository ở snippet là **giao diện cần Nghĩa hiện thực**, chưa có class tại checkout này. Constructor keyword `session_factory`; giữ ba đối số save_analysis, đổi thành `async def ... -> None`. Case/signals/executions dùng model/record N-03; Long không tạo bộ ORM thứ hai. Orchestrator nhận repository, detector/context không nhận session.
+
+Repository sở hữu **một transaction/lần save**: `async with self.session_factory.begin() as session:` → map/add case + signals + executions → flush nếu cần → commit khi thành công, rollback khi exception/cancellation. Không commit từng row hoặc dùng chung AsyncSession giữa các task. Chỉ mở session sau inference/fusion, tránh giữ connection trong lúc chờ AI. Caller await save; lỗi lưu map PERSISTENCE_UNAVAILABLE, không báo lưu thành công. L-04 nối caller khi có source N-03.
+
+`backend/alembic.ini` đã trỏ tới migrations, không chứa DSN. Nghĩa hoàn thiện env.py async, lấy DATABASE_URL từ config/env, NullPool và `connection.run_sync(...)`; revision vẫn do N-03 sở hữu. **Chưa có env.py/revision N-03 trên remote đã kiểm; chưa chạy upgrade hay PostgreSQL save/rollback thật.** Máy có Docker CLI nhưng daemon chưa chạy; test lazy session không phải test DB. N-03 không còn phải đợi quyết định driver/session để viết transaction.
+
+#### QR và file/privacy boundary
+
+`app/services/media.py:validated_media(...)` ghép TK-01 với context, không mở route media. Khi owner đã nghiệm thu modality, orchestration dùng:
+
+```python
+async with validated_media(upload, 'qr', context, FileLimits()) as file:
+    # Chỉ trong scope; PreparedInput mang file_id, không mang path/bytes.
+    prepared = PreparedInput(input_type='qr', file_id=file.file_id)
+    validated = context.get_validated_file(file.file_id)
+    # Decoder N-02 nhận ValidatedFile -> ExtractionResult.
+    # URL/text decode trả orchestrator để route; không mở URL đích.
+```
+
+Path/bytes chỉ trong ValidatedFile và scope private; không serialize context/file/PreparedInput thành HTTP/DB/log. Await helper trong scope; không spawn task giữ file sau response. Hết scope: clear handle rồi TK cleanup cả thành công/lỗi/cancellation. Test ghép kiểm WAV synthetic/silence, wrong handle, invalid bytes và cleanup; **chưa kiểm OCR/ASR/QR qua route thật**.
+
+QR chọn `Pillow` + `zxing-cpp` local qua optional extra `qr` (`uv sync --frozen --extra qr`), không OpenCV/torch. Phishing ML P0 giữ rule-only; không cài torch/transformers/scikit-learn hoặc tải model khi chưa có gate tài nguyên và dữ liệu đánh giá. PSL dùng `TLDExtract(suffix_list_urls=(), cache_dir=None, include_psl_private_domains=True)` lấy snapshot tldextract đi kèm; không dùng mặc định fetch PSL. Thiếu decoder/PSL/bước ML đã bật → PARTIAL/coverage=false; không bật ML rồi âm thầm fallback complete.
+
+Phishing chuỗi URL hoàn tất rules/PSL được SUCCEEDED + RULES_ONLY nếu đủ coverage thiết kế. Nếu sau này bật inference local thật: mode REAL, coverage/status vẫn độc lập. ASR REAL đã dùng nhưng semantic lỗi vẫn REAL/PARTIAL; chỉ rules không có output model thật thì RULES_ONLY. Thiếu dependency không tự đổi thành MOCK.
+
+Long xác nhận Voice bắt buộc = speech_presence → ASR → rules → semantic model + kiểm output. SOUND chỉ là năng lượng; UNKNOWN ở MP3 cần ASR `has_speech=true`. SILENT/no speech → không ASR hoặc không dùng transcript; ExtractionResult(text=None, complete=false, has_speech=false, error_code=NO_SPEECH_DETECTED). Complete đòi extraction và semantic parse hoàn tất, có lời và không output bị loại. Hết quota/model lỗi → coverage=false, giữ hard/warning từ rule, không SAFE. Số đo rule-only/expected_risk hiện tại của TK không phải risk sản phẩm; TK đổi nhãn rõ ở file mình sở hữu.
+
+Media **chưa bật**: TK/NK/Nghĩa phải xác minh decoder/OCR/STT/provider thật, quyền gửi binary có PII, capability và lỗi/cleanup xuyên suốt. Mask_text chỉ che text, không biến ảnh/audio thành file đã khử PII.
+
 ### Giao diện đã thống nhất để các writer triển khai
 
 | Interface | Writer | Đầu ra và ràng buộc |
@@ -86,13 +164,14 @@ Có case/request ID, config/clock deadline, provider adapter, counters giới h�
 | `prepare_file(upload, input_type, limits)` (async context manager) | Trung Khang | `ValidatedFile`: handle/path private, MIME, size, metadata; cleanup khi thoát; typed validation errors |
 | `mask_text(text: str) -> str` | Trung Khang | Deterministic, dùng cho log/evidence/entity; không giả định audio binary đã mask |
 | `extract_entities(text: str) -> ExtractedEntities` | Nghĩa | URL candidate trong RAM + phone/account đã mask; không network |
+| `decode_qr(file: ValidatedFile, context: AnalysisContext) -> ExtractionResult` (async) | Nghĩa | Decode local một lần trong preprocessing, trả text URL/plain cho orchestrator; unreadable → complete=false/QR_UNREADABLE, không fetch đích |
 | `extract_image_text(file: ValidatedFile, context) -> ExtractionResult` (async) | Nguyên Khang | Qua provider chung; text/origin/complete/limitations; ảnh mờ không bịa chữ |
 | `transcribe_audio(file: ValidatedFile, context) -> ExtractionResult` (async) | Trung Khang | Qua provider chung; giới hạn modality/duration; không bịa transcript |
 | `provider.analyze_structured(task, content, response_schema, context)` (async) | Nghĩa | Payload đúng schema hoặc typed failure; task allowlist, không tools/function calling |
 | `provider.extract_image_text(file, context)` / `provider.transcribe_audio(file, context)` (async) | Nghĩa | Adapter capability + timeout/budget chung; extraction schema như trên |
-| `repository.save_analysis(case, signals, executions)` | Nghĩa | Một transaction; Long chốt sync/async gọi tương ứng trước N-03, không DB blocking trong event loop |
+| `await repository.save_analysis(case, signals, executions)` | Nghĩa | AsyncSession/asyncpg; constructor nhận session_factory, một transaction/lần save; binding ở trên |
 
-`ExtractionResult` gồm `text: str|null`, `complete: bool`, `analysis_mode: REAL|RULES_ONLY|MOCK`, `limitations_vi: list[str]`, `error_code: str|null`. Thiếu/noisy OCR/ASR không được đổi thành chuỗi bịa đặt.
+`ExtractionResult` đã có trong schemas/analysis.py: `text: str|null`, `complete: bool`, `analysis_mode: REAL|RULES_ONLY|MOCK`, `limitations_vi: list[str]`, `error_code: ErrorCode|null`, `has_speech: bool|null` (ASR, OCR/QR để null). Complete cần nonempty text và không lỗi; has_speech=false không được có transcript. Lỗi mới `NO_SPEECH_DETECTED`: thiếu lời nói, không phải xác nhận an toàn. Thiếu/noisy OCR/ASR không được đổi thành chữ bịa đặt.
 
 Typed provider failures: `PROVIDER_UNAVAILABLE`, `PROVIDER_TIMEOUT`, `UNSUPPORTED_MODALITY`, `INVALID_PROVIDER_OUTPUT`, `BUDGET_EXCEEDED`; helper/module có thể dùng `EXTRACTION_FAILED`, `QR_UNREADABLE`, `MODULE_TIMEOUT`, `MODULE_FAILED`; persistence dùng `PERSISTENCE_UNAVAILABLE`. Không chứa key, prompt, URL raw hoặc SDK stack trong public payload. Long định nghĩa type chung; owner triển khai mapping. Thêm code mới phải ghi nghĩa, không trả nguyên message SDK.
 
