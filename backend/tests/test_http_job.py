@@ -223,3 +223,14 @@ def test_injection_in_a_job_post_cannot_lower_its_index_over_http() -> None:
 def test_text_tab_is_unchanged_and_has_no_job_scorecard() -> None:
     status, body = analyze({"input_type": "text", "text": "Chào bạn, hẹn gặp lúc 3 giờ chiều."})
     assert status == 200 and body.get("job_details") is None
+
+
+@pytest.mark.parametrize("padding", ["\n", "\n\n\n", "  ", "\r\n", "\t \n"])
+def test_pasted_post_with_surrounding_whitespace_is_still_analysed(padding: str) -> None:
+    # Regression: JobSubmission strips whitespace, so a copied post ending in a newline
+    # used to fail Long's prepared-text check and fall back to "Chưa đủ dữ liệu".
+    for text in [FEE + padding, padding + FEE]:
+        status, body = analyze({"input_type": "job", "text": text})
+        assert status == 200 and body["risk_level"] == "SUSPICIOUS", repr(text)
+        assert body["module_statuses"][0]["error_code"] != "MODULE_FAILED"
+        assert body["job_details"]["risk_index"] >= 60

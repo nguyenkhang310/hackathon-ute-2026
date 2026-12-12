@@ -280,6 +280,9 @@ def job_response(
 async def analyze_job_text(
     text: str, context: AnalysisContext, prepared: PreparedInput | None = None
 ) -> AnalysisResponse:
+    text = text.strip()  # JobSubmission strips; assess() needs prepared.text to match exactly.
+    if prepared is not None:
+        prepared = prepared.model_copy(update={"text": text})
     report = await JobScamModule().assess(
         JobSubmission(text=text), context=context, prepared=prepared
     )

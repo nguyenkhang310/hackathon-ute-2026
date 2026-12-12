@@ -136,14 +136,17 @@ async def _analyze(prepared: PreparedInput, context: AnalysisContext) -> dict[st
         try:
             if not prepared.text or not prepared.text.strip():
                 raise AnalysisFailure("EXTRACTION_FAILED")
+            # JobSubmission strips surrounding whitespace and assess() requires the prepared
+            # text to match exactly: strip both, or any pasted post ending in a newline fails.
+            job_input = prepared.model_copy(update={"text": prepared.text.strip()})
             async with asyncio.timeout(min(35, context.budget.seconds_remaining())):
                 report = await JobScamModule().assess(
-                    JobSubmission(text=prepared.text),
+                    JobSubmission(text=job_input.text or ""),
                     context=context,
-                    prepared=prepared,
+                    prepared=job_input,
                 )
             job = job_response(
-                report, context, prepared.text, phishing_checked=has_urls
+                report, context, job_input.text or "", phishing_checked=has_urls
             ).model_dump()
         except Exception:
             # One missing module must not discard the other detectors' evidence.

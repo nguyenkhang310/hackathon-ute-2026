@@ -81,7 +81,7 @@ def test_skilled_high_salary_is_not_penalised() -> None:
     text = "Tuyển Senior Engineer, yêu cầu 5 năm kinh nghiệm, lương 90 triệu/tháng."
     wage = analyze_wage(text, DAY)
     assert wage is not None and wage.band == "ABNORMAL" and wage.skilled and wage.points == 0
-    assert "không tính là bất thường" in wage.explanation_vi
+    assert "không cộng điểm" in wage.explanation_vi
 
 
 def test_high_salary_without_easy_work_scores_less_than_with_it() -> None:
@@ -148,3 +148,40 @@ def test_hostile_numeric_input_stays_fast(hostile: str) -> None:
     started = time.perf_counter()
     analyze_wage(hostile, DAY)
     assert time.perf_counter() - started < 1.5
+
+
+@pytest.mark.parametrize(
+    "requirement",
+    [
+        "Dưới 1 năm kinh nghiệm",
+        "Không cần 2 năm kinh nghiệm",
+        "Chưa có 1 năm kinh nghiệm cũng được",
+    ],
+)
+def test_low_or_waived_experience_is_not_a_skill_requirement(requirement: str) -> None:
+    wage = analyze_wage(f"{requirement}. Lương 90 triệu/tháng.", DAY)
+    assert wage is not None and not wage.skilled and wage.points > 0
+
+
+def test_a_range_written_with_two_periods_is_read_as_one_range() -> None:
+    wage = analyze_wage("Tổng thu nhập: Từ 60tr/tháng đến 200 triệu/tháng", DAY)
+    assert wage is not None and (wage.min_vnd, wage.max_vnd) == (60_000_000, 200_000_000)
+
+
+def test_commission_heavy_sales_income_is_explained_not_penalised() -> None:
+    text = (
+        "Tư vấn bán căn hộ. Lương cơ bản: Từ 6 tr đến 15 tr/tháng. Hoa hồng bán hàng: "
+        "Từ 60 tr/sản phẩm. Tổng thu nhập: Từ 60tr/tháng đến 200 triệu/tháng."
+    )
+    wage = analyze_wage(text, DAY)
+    assert wage is not None and wage.commission_based and wage.points == 0
+    assert "hoa hồng" in wage.explanation_vi and "lương cơ bản" in wage.explanation_vi
+
+
+def test_commission_does_not_excuse_an_easy_work_lure_completely() -> None:
+    text = (
+        "Việc nhẹ tại nhà, không cần kinh nghiệm. Lương cứng 6 triệu/tháng + hoa hồng, "
+        "thu nhập 80-150 triệu/tháng."
+    )
+    wage = analyze_wage(text, DAY)
+    assert wage is not None and wage.commission_based and 0 < wage.points <= 5
