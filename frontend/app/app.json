@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "ShipCODE SENTINAL",
+    "slug": "shipcode-sentinal",
+    "scheme": "sentinal",
+    "version": "1.0.0",
+    "icon": "./assets/brand/app-icon.png",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "vn.shipcode.sentinal",
+      "infoPlist": {
+        "CADisableMinimumFrameDurationOnPhone": true
+      }
+    },
+    "android": {
+      "package": "vn.shipcode.sentinal",
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/brand/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Cho phép SENTINAL chụp tin nhắn hoặc mã QR cần kiểm tra.",
+          "photosPermission": "Cho phép SENTINAL chọn ảnh cần kiểm tra.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-image"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

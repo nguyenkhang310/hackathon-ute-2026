@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { chromium } from 'playwright-core';
+
+const base = process.env.APP_TEST_URL || 'http://127.0.0.1:8081';
+await mkdir('artifacts', { recursive: true });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+const page = await context.newPage();
+page.setDefaultTimeout(15000);
+const errors = [];
+page.on('pageerror', error => errors.push(error.message));
+const checks = [];
+const fixture = { case_id: 'ui-states-fixture', status: 'NEED_REVIEW', category: 'UNKNOWN', risk_level: 'UNKNOWN', risk_score: null,
+  analysis_mode: 'MOCK', signals: [], reasons_vi: ['Fixture kiểm thử, không phải phân tích thật.'], recommendations_vi: ['Xác minh qua kênh khác.'],
+  entities: { urls: [], phones_masked: [], bank_accounts_masked: [] }, modules_run: [], module_statuses: [], limitations_vi: ['Dữ liệu giả lập.'] };
+let hits = 0;
+let delay = false;
+await page.route('**/api/v1/analyze', async route => {
+  hits++;
+  if (delay) await new Promise(resolve => setTimeout(resolve, 1500));
+  await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixture) }).catch(() => {});
+});
+async function visit(path) { await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 90000 }); }
+async function file(name, mimeType, buffer) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('choose-file').click();
+  await (await chooser).setFiles({ name, mimeType, buffer });
+}
+try {
+  await visit('/check');
+  const cta = await page.getByTestId('submit-analysis').boundingBox();
+  const dock = await page.getByRole('tab', { name: 'Kiểm tra', exact: true }).boundingBox();
+  assert.ok(cta && dock && cta.y + cta.height <= dock.y, 'Primary action sits above the dock at 390×844');
+  checks.push('primary-action-visible-above-dock');
+
+  await file('not-a-png.png', 'image/svg+xml', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'));
+  await page.getByText('Chỉ nhận ảnh PNG hoặc JPEG.', { exact: true }).waitFor();
+  await file('large.png', 'image/png', Buffer.alloc(10 * 1024 * 1024 + 1));
+  await page.getByText('Chọn tệp không quá 10 MB.', { exact: true }).waitFor();
+  assert.equal(hits, 0);
+  checks.push('invalid-and-oversized-files-stay-client-side');
+
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64');
+  await file('anh-synthetic-voi-ten-rat-dai-de-kiem-tra-bo-cuc-tren-dien-thoai.png', 'image/png', png);
+  await page.getByTestId('submit-analysis').click();
+  await page.getByText('Bật đồng ý xử lý ảnh trước khi gửi.', { exact: true }).waitFor();
+  assert.equal(hits, 0);
+  await page.getByText('Đồng ý xử lý ảnh', { exact: true }).click();
+  await page.getByTestId('submit-analysis').click();
+  await page.getByTestId('result-screen').waitFor();
+  assert.equal(hits, 1);
+  checks.push('image-consent-gates-upload-and-long-filename-wraps');
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByText('Kết quả không còn trong phiên này', { exact: true }).waitFor();
+  checks.push('results-do-not-survive-reload');
+
+  await visit('/check?kind=link');
+  await page.getByRole('tab', { name: 'Ảnh QR', exact: true }).click();
+  await file('qr-test.png', 'image/png', png);
+  assert.equal(await page.getByText('Đồng ý xử lý ảnh', { exact: true }).count(), 0);
+  await page.getByText('Giải mã ảnh trên backend. Không tự mở liên kết trong QR.', { exact: true }).waitFor();
+  checks.push('qr-does-not-claim-google-image-processing');
+
+  await visit('/check?kind=voice');
+  assert.equal(await page.getByRole('switch').isChecked(), false);
+  await page.getByText('Gửi Google để phân tích lời nói', { exact: true }).click();
+  assert.equal(await page.getByRole('switch').isChecked(), true);
+  await page.getByText('Bản ghi có thể chứa thông tin cá nhân. Chỉ gửi khi bạn có quyền sử dụng.', { exact: true }).waitFor();
+  checks.push('audio-external-processing-is-off-by-default');
+
+  await visit('/check');
+  await page.getByTestId('analysis-input').fill('Nội dung tự soạn cho bài kiểm tra hủy.');
+  delay = true; const before = hits;
+  await page.getByTestId('submit-analysis').click();
+  await page.getByRole('button', { name: 'Hủy kiểm tra', exact: true }).click();
+  await page.getByTestId('submit-analysis').waitFor({ state: 'visible' });
+  await page.getByText('Đã hủy kiểm tra.', { exact: true }).waitFor();
+  assert.equal(await page.getByTestId('analysis-input').inputValue(), 'Nội dung tự soạn cho bài kiểm tra hủy.');
+  assert.ok(hits - before <= 1);
+  checks.push('cancel-preserves-draft-without-duplicate-request');
+
+  delay = false;
+  fixture.status = 'ERROR';
+  await page.getByTestId('submit-analysis').click();
+  await page.getByTestId('result-screen').waitFor();
+  await page.getByRole('button', { name: 'Quay lại nội dung', exact: true }).click();
+  assert.equal(await page.getByTestId('analysis-input').inputValue(), 'Nội dung tự soạn cho bài kiểm tra hủy.');
+  fixture.status = 'NEED_REVIEW';
+  checks.push('http-200-error-result-preserves-draft-for-retry');
+
+  await visit('/settings');
+  await page.getByRole('combobox', { name: 'Chế độ hiển thị' }).selectOption('dark');
+  await page.getByText('Phản hồi rung', { exact: true }).click();
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.equal(await page.getByRole('combobox', { name: 'Chế độ hiển thị' }).inputValue(), 'dark');
+  assert.equal(await page.getByRole('switch').isChecked(), false);
+  const storage = await page.evaluate(() => ({ ...localStorage }));
+  assert.deepEqual(Object.keys(storage), ['sentinal.preferences.v1']);
+  assert.deepEqual(JSON.parse(storage['sentinal.preferences.v1']), { theme: 'dark', haptics: false });
+  checks.push('only-theme-and-haptics-persist');
+
+  for (const [route, id] of [['/', 'home-screen'], ['/check', 'check-screen'], ['/guide', 'guide-screen']]) {
+    await visit(route); await page.getByTestId(id).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+    await page.screenshot({ path: `artifacts/${id}-dark-390.png` });
+  }
+  checks.push('dark-home-check-guide');
+  await visit('/check');
+  await page.evaluate(() => {
+    for (const element of document.querySelectorAll('[dir="auto"],textarea,input[type="text"]')) {
+      const style = getComputedStyle(element);
+      element.style.fontSize = `${parseFloat(style.fontSize) * 1.5}px`;
+      if (style.lineHeight.endsWith('px')) element.style.lineHeight = `${parseFloat(style.lineHeight) * 1.5}px`;
+    }
+  });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+  await page.getByTestId('submit-analysis').evaluate(element => element.scrollIntoView({ block: 'center' }));
+  const largeAction = await page.getByTestId('submit-analysis').boundingBox();
+  const largeDock = await page.getByRole('tab', { name: 'Kiểm tra', exact: true }).boundingBox();
+  assert.ok(largeAction && largeDock && largeAction.y + largeAction.height <= largeDock.y, 'Large-text action can be scrolled above the dock');
+  await page.screenshot({ path: 'artifacts/check-large-text-390.png' });
+  checks.push('large-web-text-keeps-action-reachable');
+  assert.deepEqual(errors, []);
+  await writeFile('artifacts/states-report.json', JSON.stringify({ checks, total: checks.length, errors, nativeTested: false }, null, 2));
+  console.log(JSON.stringify({ status: 'PASS', checks: checks.length, runtimeErrors: errors.length }));
+} catch (error) {
+  await page.screenshot({ path: 'artifacts/states-failure.png' }).catch(() => {});
+  await writeFile('artifacts/states-failure.json', JSON.stringify({ checks, errors, url: page.url(), message: String(error), body: (await page.locator('body').innerText().catch(() => '')).slice(0, 5000) }, null, 2));
+  throw error;
+} finally { await browser.close(); }
