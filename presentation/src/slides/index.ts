@@ -1,6 +1,6 @@
 import type { SlideDef } from '../engine/context'
 import { Cover, Overview, Urgency } from './intro'
-import { AgentSlide, AssistantDemo, DefenseLayersSlide, GatewaySlide, JobDemo, MobileDemo, PhishingDemo, VoiceDemo } from './demos'
+import { AgentSlide, AssistantDemo, DefenseLayersSlide, GatewaySlide, LiveAssistantDemo, JobDemo, MobileDemo, PhishingDemo, VoiceDemo } from './demos'
 import { Architecture, Orchestration } from './system'
 import { Closing, Results, Summary } from './results'
 import { BackupData, BackupMetrics, BackupUseCase } from './backup'
@@ -51,7 +51,7 @@ export const SLIDES: SlideDef[] = [
     title: 'Chức năng 1: Link & QR',
     section: 'Demo',
     presenter: 'Trung Nghĩa',
-    seconds: 45,
+    seconds: 40,
     render: PhishingDemo,
     notes: [
       'SENTINAL không bao giờ mở trang web lạ. Link được kiểm bằng luật chữ giả mạo, model Random Forest chạy trong 2,3 mili-giây và Safe Browsing.',
@@ -64,7 +64,7 @@ export const SLIDES: SlideDef[] = [
     title: 'Chức năng 2: Trợ lý tin nhắn & hình ảnh',
     section: 'Demo',
     presenter: 'Nguyên Khang',
-    seconds: 50,
+    seconds: 45,
     render: AssistantDemo,
     notes: [
       'Trợ lý tin nhắn đối chiếu 12 quy tắc với 8 nguồn chính thống như Bộ Công an, Cục An toàn thông tin, ngân hàng.',
@@ -77,7 +77,7 @@ export const SLIDES: SlideDef[] = [
     title: 'Chức năng 3: Chấm điểm tin tuyển dụng',
     section: 'Demo',
     presenter: 'Vũ Hoàng Long',
-    seconds: 55,
+    seconds: 50,
     render: JobDemo,
     notes: [
       'Với tin tuyển dụng, hệ thống chấm 27 tiêu chí trên thang 100, so lương với 4.700 tin thật và tra mã số thuế qua VietQR.',
@@ -105,17 +105,35 @@ export const SLIDES: SlideDef[] = [
     section: 'Demo',
     theme: 'soft',
     presenter: 'Nguyên Khang',
-    seconds: 25,
+    seconds: 20,
     render: MobileDemo,
     notes: ['Ứng dụng di động viết bằng React Native với Expo, dùng chung backend với web. Kiểm tra một link nghi ngờ ngay trên điện thoại và nhận cùng kết quả.'],
     hints: ['Clip quay bản web của chính app Expo trong khung iPhone; chưa quay trên iPhone thật'],
+  },
+  {
+    id: 'live',
+    title: 'Trợ lý SENTINAL Live',
+    section: 'Demo',
+    theme: 'dark',
+    presenter: 'Trung Khang',
+    seconds: 40,
+    render: LiveAssistantDemo,
+    notes: [
+      'Với người lớn tuổi, gõ phím là rào cản. SENTINAL Live cho phép nói chuyện trực tiếp: (clip có tiếng) SENTINAL chào, người dùng kể lại tin nhắn đòi OTP và hỏi có phải lừa đảo không.',
+      'Trợ lý tự gọi công cụ kiểm tra, chạy đúng luồng phân tích của hệ thống nên mức Nguy cơ cao lấy từ detector chứ không do mô hình tự nói. Sau đó trợ lý trả lời bằng giọng nói và dặn tự mở app ngân hàng để kiểm tra.',
+    ],
+    hints: [
+      'Giọng người dùng trong clip là giọng TTS tổng hợp phát qua micro giả lập',
+      'Clip cắt khoảng chờ trước khi trợ lý bắt đầu nói (app phát giọng khi nhận đủ câu trả lời)',
+      'Live: gemini-4-live qua WebSocket backend; tối đa 1 phiên/IP, 10 phút/phiên',
+    ],
   },
   {
     id: 'architecture',
     title: 'Kiến trúc',
     section: 'Hệ thống',
     presenter: 'Trung Nghĩa',
-    seconds: 45,
+    seconds: 40,
     render: Architecture,
     notes: [
       'Bốn kênh gọi về một backend FastAPI. Mọi yêu cầu đi qua cổng an toàn: kiểm nguồn gửi, giới hạn 10 MB, kiểm đúng loại file và che dữ liệu cá nhân.',
@@ -177,7 +195,7 @@ export const SLIDES: SlideDef[] = [
     title: 'Tổng kết demo',
     section: 'Tổng kết',
     presenter: 'Nguyên Khang',
-    seconds: 25,
+    seconds: 20,
     render: Summary,
     notes: ['Qua các demo, ba nguyên tắc của SENTINAL: giải thích tận bằng chứng gốc, hiểu đúng tiếng Việt để không báo nhầm, và trung thực khi chưa đủ căn cứ.'],
   },
@@ -186,7 +204,7 @@ export const SLIDES: SlideDef[] = [
     title: 'Kết quả đo được',
     section: 'Kết quả',
     presenter: 'Trung Nghĩa',
-    seconds: 50,
+    seconds: 45,
     render: Results,
     notes: [
       'Hệ thống có hơn 1.777 bài kiểm thử backend, trong đó 537 bài kiểm thử bảo mật. Model link đạt F1 74,17% trên gần 30.000 tên miền chưa từng gặp; tuyển dụng chỉ báo nhầm 2 trên 4.700 tin thật.',
@@ -200,7 +218,7 @@ export const SLIDES: SlideDef[] = [
     section: 'Kết thúc',
     theme: 'dark',
     presenter: 'Nguyên Khang',
-    seconds: 40,
+    seconds: 35,
     render: Closing,
     notes: [
       'Chúng em tin một sản phẩm an ninh phải trung thực cả về khả năng lẫn giới hạn. Hướng tiếp theo: kiểm định giọng nói kỹ hơn và đưa hệ thống lên cloud, phát hành extension chính thức.',

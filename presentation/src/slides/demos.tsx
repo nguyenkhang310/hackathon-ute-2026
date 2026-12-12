@@ -1,5 +1,5 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { ArrowRight, FileText, ShieldAlert, ShieldCheck, Bot, Cpu } from 'lucide-react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { ArrowRight, AudioLines, Volume2, VolumeX, Bot, Cpu, FileText, KeyRound, ListChecks, Mic, ShieldAlert, ShieldCheck, Speaker } from 'lucide-react'
 import { Frame, Title, at, delay } from '../engine/Frame'
 import { Device3D, Laptop, Phone } from '../engine/devices'
 import { Clip, Cues, Demo, useDemo, type Cue } from '../engine/demo'
@@ -395,6 +395,92 @@ export function DefenseLayersSlide() {
           <div className="dk-floor" />
         </Device3D>
         <Cues style={{ position: 'absolute', left: 1010, top: 760, width: 820 }} />
+      </Demo>
+    </Frame>
+  )
+}
+
+/* ---------------- SENTINAL Live: voice assistant ---------------- */
+const LIVE_CUES: Cue[] = [
+  { label: 'SENTINAL chào', sub: '“Xin chào, mình là SENTINAL...”', clip: 'live', start: 0, end: 11.6 },
+  { label: 'Người dùng hỏi bằng giọng nói', sub: 'Tin nhắn đòi OTP, có phải lừa đảo không?', clip: 'live', start: 11.6, end: 21.4 },
+  { label: 'Tự gọi công cụ kiểm tra', sub: 'Kết quả từ hệ thống: Nguy cơ cao', clip: 'live', start: 21.4, end: 28.3 },
+  { label: 'Trả lời bằng giọng nói', sub: '“Tuyệt đối không gửi mã này...”', clip: 'live', start: 28.3 },
+]
+const LIVE_FLOW = [
+  [Mic, 'Nghe người dùng', 'Micro trên app'],
+  [AudioLines, 'Gemini Live', 'Qua backend, key không ra app'],
+  [ListChecks, 'Công cụ kiểm tra', 'Chạy đúng luồng /analyze'],
+  [Speaker, 'Nói lại kết quả', 'Mức rủi ro lấy từ hệ thống'],
+] as const
+
+/** Slide-level sound switch for the clip inside the phone (keeps the app UI uncovered). */
+function SoundToggle() {
+  const [muted, setMuted] = useState(false)
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const v = document.querySelector<HTMLVideoElement>('.dk-slide.is-active .ip video')
+      if (v) setMuted(v.muted)
+    }, 400)
+    return () => clearInterval(id)
+  }, [])
+  return (
+    <button
+      type="button"
+      className="live__sound dk-in"
+      style={delay(6)}
+      onClick={(e) => {
+        e.stopPropagation()
+        const v = document.querySelector<HTMLVideoElement>('.dk-slide.is-active .ip video')
+        if (!v) return
+        v.muted = !v.muted
+        setMuted(v.muted)
+        if (v.paused) v.play().catch(() => {})
+      }}
+    >
+      {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
+      {muted ? 'Bật tiếng demo' : 'Đang phát tiếng'}
+    </button>
+  )
+}
+
+export function LiveAssistantDemo() {
+  return (
+    <Frame className="demo live">
+      <Demo cues={LIVE_CUES}>
+        <div className="live__glow" aria-hidden />
+        <div style={at(96, 165, 640)}>
+          <Title kicker="Trợ lý giọng nói" size={60}>
+            SENTINAL <em>Live</em>
+          </Title>
+          <p className="live__lead dk-in" style={delay(2)}>
+            Nói chuyện như với người thân, SENTINAL tự kiểm tra và trả lời.
+          </p>
+          <Cues style={{ marginTop: 26 }} />
+          <SoundToggle />
+        </div>
+        <Device3D style={at(905, 140, 370)} pose={{ ry: -8, rx: 3 }} fit={[700, 960]} d={2}>
+          <Phone>
+            <Clip name="live" />
+          </Phone>
+        </Device3D>
+        <div className="live__flow">
+          {LIVE_FLOW.map(([Icon, t, s], i) => (
+            <div key={t} className="live__step dk-in" style={delay(4 + i * 0.5)}>
+              <span>
+                <Icon size={28} strokeWidth={2} />
+              </span>
+              <div>
+                <b>{t}</b>
+                <small>{s}</small>
+              </div>
+            </div>
+          ))}
+          <div className="live__guard dk-in" style={delay(7)}>
+            <KeyRound size={22} />
+            Nội dung đưa vào công cụ phải khớp lời người dùng
+          </div>
+        </div>
       </Demo>
     </Frame>
   )

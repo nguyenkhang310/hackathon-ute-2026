@@ -1,6 +1,6 @@
 # ShipCODE SENTINAL — slide thuyết trình dạng web
 
-Deck 15 slide chính + 3 slide phụ lục Q&A, nội dung theo `docs/PRESENTATION_OUTLINE.md`.
+Deck 17 slide chính + 3 slide phụ lục Q&A, nội dung theo `docs/PRESENTATION_OUTLINE.md`.
 Khung 1920×1080 tự co giãn theo màn hình; video demo gắn trong slide, tự phát khi sang slide.
 
 ## Chạy và build
@@ -58,3 +58,8 @@ Hoặc từ thư mục này: `npx vercel` (preview) rồi `npx vercel --prod`.
   khung chat Telegram là mô phỏng.
 - Dữ liệu đầu vào đều tổng hợp: URL `.invalid`, ảnh chat và biên lai tự tạo, tin tuyển dụng giả lập T1/T4/T5,
   giọng TTS.
+- SENTINAL Live (slide 09): quay bằng `recording/rec-live.js` trên app Expo bản web nối backend có
+  `/api/v1/assistant/live` (`gemini-4-live`). Micro là micro giả lập của Chromium phát file WAV câu hỏi
+  (giọng TTS tổng hợp `gemini-3.1-flash-tts-preview`, giọng Charon). Âm thanh trợ lý được ghi từ AudioContext
+  của trang; lời chào là file `vi-female.mp3` của app phát đúng mốc. `recording/mix-live.sh` ghép tiếng và chỉ
+  cắt khoảng chờ trước khi trợ lý nói (app phát giọng khi đã nhận đủ câu trả lời).

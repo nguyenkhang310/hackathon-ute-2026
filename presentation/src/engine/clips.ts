@@ -12,7 +12,7 @@ export interface ClipMeta {
   sound?: boolean
 }
 
-export type ClipName = 'ext' | 'link' | 'qr' | 'satext' | 'saimage' | 'message' | 'jobt5' | 'jobt1' | 'voice2' | 'expo' | 'gateway' | 'agents' | 'defense'
+export type ClipName = 'ext' | 'link' | 'qr' | 'satext' | 'saimage' | 'message' | 'jobt5' | 'jobt1' | 'voice2' | 'expo' | 'gateway' | 'agents' | 'defense' | 'live'
 
 export const CLIPS: Record<ClipName, ClipMeta> = {
   ext: { src: '/demo/ext.mp4', poster: '/demo/ext.jpg', duration: 17.76 },
@@ -27,5 +27,6 @@ export const CLIPS: Record<ClipName, ClipMeta> = {
   expo: { src: '/demo/expo.mp4', poster: '/demo/expo.jpg', duration: 34.08 },
   gateway: { src: '/demo/gateway.mp4', poster: '/demo/gateway.jpg', duration: 33.56 },
   agents: { src: '/demo/agents.mp4', poster: '/demo/agents.jpg', duration: 25.0 },
+  live: { src: '/demo/live.mp4', poster: '/demo/live.jpg', duration: 43.72, sound: true },
   defense: { src: '/demo/defense.mp4', poster: '/demo/defense.jpg', duration: 27.16 },
 }
