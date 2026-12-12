@@ -1,5 +1,10 @@
 # ShipCODE SENTINAL — Status của Long
 
+## 13/12/2026 — tài liệu giải thích Job Scam để thuyết trình
+
+- Theo yêu cầu người dùng, thêm `job-scam-module-explained.md` trong phần tài liệu Long: luồng text/ảnh/link/Telegram, rule và AI, scorecard/nhãn, nguồn pháp luật/lương/VietQR/catalog, ca thử và cách trả lời phản biện. Tài liệu dựa trên `Long_fix` HEAD `9e4d1fe` và tách riêng các sửa đổi Job/UI chưa commit của đợt đã dừng; không sửa source/API/UI.
+- Kiểm tra: đối chiếu code và manual log T1–T5, kiểm toàn bộ link nội bộ trong file mới tồn tại. Không chạy lại test/API/Gemini/VietQR hoặc năm URL công khai; không coi số 4.700 mẫu VietJobs hay 0,04% FPR là đã tự tái lập.
+
 ## 13/12/2026 — link công khai để thử Dán link
 
 - Đồng bộ `origin/main` vào `Long_fix` bằng fast-forward đến `3968641` theo yêu cầu user; commit mới của nhóm chỉ thêm slide demo trong `presentation/`. Giữ nguyên ba mục untracked Voice/dataset.
