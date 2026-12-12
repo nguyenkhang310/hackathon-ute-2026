@@ -247,15 +247,18 @@ export default function AnalysisForm(p: Props) {
                 Chọn tệp khác
               </button>
             )}
-            {config.kind === "link" && draft.linkMode === "qr" && (
+            {config.kind === "link" && (
               <button
                 type="button"
-                onClick={() => cameraInput.current?.click()}
+                onClick={() => {
+                  p.onLinkMode("qr");
+                  cameraInput.current?.click();
+                }}
                 disabled={busy}
-                className="btn btn-glass"
+                className="btn border border-orange bg-orange px-4 text-navy hover:bg-amber disabled:opacity-60"
               >
                 <I.PhotoFill className="size-4" />
-                Chụp QR bằng camera
+                Quét QR bằng camera
               </button>
             )}
           </div>
@@ -309,7 +312,7 @@ export default function AnalysisForm(p: Props) {
 
         {config.kind === "link" && draft.linkMode === "qr" && (
           <p className="px-2 pt-2 text-[12.5px] text-muted">
-            Chụp rõ toàn bộ QR rồi bấm Kiểm tra. Có thể chọn ảnh từ thư viện; liên kết trong QR không được tự mở.
+            Chụp rõ toàn bộ QR rồi bấm Kiểm tra. QR được giải mã local, không dùng Gemini OCR. Trên máy tính, nút camera có thể mở trình chọn ảnh; liên kết trong QR không được tự mở.
           </p>
         )}
 

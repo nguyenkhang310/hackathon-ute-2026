@@ -4,9 +4,10 @@ import { createHttpClient } from "./analysisClient";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import PhishingDetails from "../components/PhishingDetails";
+import AnalysisForm from "../components/AnalysisForm";
 import type { PhishingDetails as Details } from "./types";
 import { isPageId } from "./pages";
-import { SCREENS, screenById } from "./screens";
+import { EMPTY_DRAFT, SCREENS, screenById } from "./screens";
 
 const result = () => ({
   case_id: "test",
@@ -95,6 +96,77 @@ const phishingDetails = () => ({
   },
   stages: [{ name: "ml", status: "ok", detail_vi: "Chạy local" }],
   explanation_vi: "Giải thích từ bằng chứng",
+});
+const urlFinding = () => ({
+  display_url: "https://xn--pple-43d.com",
+  ascii_hostname: "xn--pple-43d.com",
+  unicode_hostname: "аpple.com",
+  observations: [
+    { code: "URL_IDN_HOST", severity: "low", start: 8, end: 23, message_vi: "Tên miền quốc tế cần kiểm tra thêm.", example_vi: "Tên miền có dấu cũng có thể hợp lệ." },
+    { code: "URL_MIXED_SCRIPT_HOST", severity: "medium", start: 8, end: 19, message_vi: "Có ký tự trông giống chữ Latin.", example_vi: "Chữ а Cyrillic và a Latin có thể trông giống nhau." },
+  ],
+});
+
+describe("URL visual evidence", () => {
+  it("retains backend annotations, marks overlapping spans and shows numbered explanations", () => {
+    const details = parseApiResponse({ ...result(), phishing_details: { ...phishingDetails(), url_findings: [urlFinding()] } }).phishing_details!;
+    const html = renderToStaticMarkup(createElement(PhishingDetails, { details }));
+    expect(details.url_findings).toEqual([urlFinding()]);
+    expect(html).toContain("data-url-highlight");
+    expect(html).toContain("decoration-danger-ink");
+    expect(html).toContain("decoration-[#b77900]");
+    expect(html).toContain("[1]");
+    expect(html).toContain("[2]");
+    expect(html).toContain("Ví dụ minh họa");
+    expect(html).toContain("Dạng Unicode");
+    expect(html).toContain("аpple.com");
+    expect(html).not.toContain("href=");
+    expect(parseApiResponse({ ...result(), phishing_details: { ...phishingDetails(), url_findings: [urlFinding()] } }).risk_level).toBe("DANGEROUS");
+  });
+  it.each([
+    { start: -1, end: 2 },
+    { start: 8, end: 8 },
+    { start: 8, end: 100 },
+    { start: 1.5, end: 9 },
+  ])("rejects invalid annotation bounds %s", (span) => {
+    const finding = urlFinding();
+    finding.observations[0] = { ...finding.observations[0], ...span };
+    expect(() => parseApiResponse({ ...result(), phishing_details: { ...phishingDetails(), url_findings: [finding] } })).toThrow();
+  });
+  it("rejects control and bidi formatting characters in hostnames", () => {
+    const finding = { ...urlFinding(), unicode_hostname: "аpple\u202e.com" };
+    expect(() => parseApiResponse({ ...result(), phishing_details: { ...phishingDetails(), url_findings: [finding] } })).toThrow();
+  });
+  it("renders observed text and examples safely, never as HTML", () => {
+    const finding = urlFinding();
+    finding.observations[0].message_vi = "<img src=x onerror=alert(1)>";
+    const details = parseApiResponse({ ...result(), phishing_details: { ...phishingDetails(), url_findings: [finding] } }).phishing_details!;
+    const html = renderToStaticMarkup(createElement(PhishingDetails, { details }));
+    expect(html).toContain("&lt;img");
+    expect(html).not.toContain("<img");
+  });
+  it("does not invent annotations or claim safety when no rule marked a span", () => {
+    const finding = { ...urlFinding(), observations: [] };
+    const details = parseApiResponse({ ...result(), phishing_details: { ...phishingDetails(), url_findings: [finding] } }).phishing_details!;
+    const html = renderToStaticMarkup(createElement(PhishingDetails, { details }));
+    expect(html).toContain("không chứng minh an toàn");
+    expect(html).not.toContain("decoration-danger-ink");
+  });
+  it("shows an orange QR camera entry even while the URL field is selected", () => {
+    const noop = () => {};
+    const html = renderToStaticMarkup(createElement(AnalysisForm, {
+      config: screenById("link"), draft: { ...EMPTY_DRAFT }, active: true,
+      busy: false, loadingSample: false, canSubmit: false, fieldError: null,
+      samples: [], formRef: null, submitRef: null,
+      onText: noop, onUrl: noop, onLinkMode: noop, onFile: noop,
+      onRemoveFile: noop, onViewImage: noop, onClear: noop,
+      onSubmit: noop, onCancel: noop, onPickSample: noop,
+    }));
+    expect(html).toContain("Quét QR bằng camera");
+    expect(html).toContain("bg-orange");
+    expect(html).toContain('capture="environment"');
+    expect(html).toContain('type="url"');
+  });
 });
 afterEach(() => {
   vi.unstubAllGlobals();

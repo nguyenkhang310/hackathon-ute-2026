@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "ShipCODE SENTINAL — Kiểm tra liên kết",
+  "version": "0.1.0",
+  "description": "Chủ động kiểm tra URL bằng Hybrid Phishing backend của ShipCODE SENTINAL.",
+  "permissions": ["activeTab"],
+  "host_permissions": ["http://127.0.0.1:8000/*"],
+  "action": { "default_popup": "popup.html", "default_title": "Kiểm tra liên kết" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:8000"
+  }
+}

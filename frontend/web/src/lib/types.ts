@@ -52,6 +52,8 @@ export interface ModuleStatus {
 }
 
 export interface PhishingDetails {
+  /** Masked public origins and observed spans supplied by the backend, never raw URLs. */
+  url_findings?: UrlFinding[];
   ml: {
     status: "ok" | "unavailable" | "invalid";
     probability_phishing: number | null;
@@ -76,6 +78,20 @@ export interface PhishingDetails {
     detail_vi: string;
   }[];
   explanation_vi?: string;
+}
+
+export interface UrlFinding {
+  display_url: string;
+  ascii_hostname: string;
+  unicode_hostname: string;
+  observations: {
+    code: string;
+    severity: "low" | "medium" | "high" | "critical";
+    start: number;
+    end: number;
+    message_vi: string;
+    example_vi: string;
+  }[];
 }
 
 export interface AnalyzeResponse {

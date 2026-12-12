@@ -3,7 +3,27 @@ import type { AnalyzeResponse } from "./types";
 
 const moduleId = z.enum(["scam_assistant", "phishing", "voice_scam", "job_scam"]);
 const probability = z.number().min(0).max(1).nullable();
+const urlFinding = z.object({
+  display_url: z.string().min(1).max(500).regex(/^[\x20-\x7e]+$/),
+  ascii_hostname: z.string().min(1).max(300).regex(/^[\x20-\x7e]+$/),
+  unicode_hostname: z.string().min(1).max(300).regex(/^[^\p{Cc}\p{Cf}]+$/u),
+  observations: z.array(z.object({
+    code: z.string().min(1).max(100),
+    severity: z.enum(["low", "medium", "high", "critical"]),
+    start: z.number().int().min(0).max(500),
+    end: z.number().int().min(1).max(500),
+    message_vi: z.string().min(1).max(400),
+    example_vi: z.string().max(400),
+  })).max(12),
+}).superRefine((value, context) => {
+  value.observations.forEach((observation, index) => {
+    if (observation.start >= observation.end || observation.end > value.display_url.length) {
+      context.addIssue({ code: "custom", path: ["observations", index], message: "Invalid URL span" });
+    }
+  });
+});
 const phishingDetails = z.object({
+  url_findings: z.array(urlFinding).max(10).optional(),
   ml: z.object({
     status: z.enum(["ok", "unavailable", "invalid"]),
     probability_phishing: probability,

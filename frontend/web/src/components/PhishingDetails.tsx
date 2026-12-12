@@ -1,5 +1,6 @@
 import type { PhishingDetails as Details } from '../lib/types'
 import I from './icons'
+import UrlFindings from './UrlFindings'
 
 const percent = (value: number) => new Intl.NumberFormat('vi-VN', {
   style: 'percent', maximumFractionDigits: 1,
@@ -37,6 +38,7 @@ export default function PhishingDetails({ details }: { details: Details }) {
 
   return (
     <section className="mt-6" aria-label="Chi tiết kiểm tra liên kết">
+      {details.url_findings && details.url_findings.length > 0 && <UrlFindings findings={details.url_findings} />}
       <h3 className="eyebrow mb-2.5 px-1">Các nguồn bằng chứng</h3>
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="min-w-0 rounded-[14px] border border-line bg-white p-4">
