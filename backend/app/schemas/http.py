@@ -65,6 +65,9 @@ class AnalysisResponse(ContractModel):
     limitations_vi: list[str]
     voice_assessment: VoiceReport | None = None
     phishing_details: dict[str, JsonValue] | None = None
+    # Job Scam scorecard (TK): explainable criteria index 0-100, not a probability; risk_score
+    # stays null per D-06.
+    job_details: dict[str, JsonValue] | None = None
 
     @model_validator(mode="after")
     def validate_safe(self) -> Self:

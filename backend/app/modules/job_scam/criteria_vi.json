@@ -1,0 +1,261 @@
+{
+  "version": "job-criteria-2026-12-12",
+  "checked_at": "2026-12-12",
+  "index_note_vi": "Chỉ số theo bộ tiêu chí công khai, không phải xác suất lừa đảo.",
+  "bands": [
+    {"code": "LOW", "min": 0, "label_vi": "Thấp"},
+    {"code": "CAUTION", "min": 25, "label_vi": "Cần thận trọng"},
+    {"code": "HIGH", "min": 50, "label_vi": "Nghi ngờ cao"},
+    {"code": "VERY_HIGH", "min": 75, "label_vi": "Rất nguy hiểm"}
+  ],
+  "sources": {
+    "BLLD_D17": {
+      "title": "Bộ luật Lao động 2019, Điều 17",
+      "url": "https://hethongphapluat.com/bo-luat-lao-dong-2019/dieu-17"
+    },
+    "ND283_D15": {
+      "title": "Nghị định 283/2026/NĐ-CP, Điều 15 khoản 2 điểm a (theo LuatVietnam)",
+      "url": "https://luatvietnam.vn/lao-dong-tien-luong/cong-ty-giu-bang-goc-cua-nhan-vien-562-89355-article.html"
+    },
+    "FTC_JOB": {
+      "title": "FTC (Mỹ): Job scams — không trả tiền để được nhận việc",
+      "url": "https://www.consumer.ftc.gov/jobscams"
+    },
+    "FTC_TASK": {
+      "title": "FTC (Mỹ): Cách nhận biết lừa đảo làm nhiệm vụ (task scams)",
+      "url": "https://consumer.ftc.gov/consumer-alerts/2025/08/how-spot-and-avoid-task-scams"
+    },
+    "BCA_ACCOUNT": {
+      "title": "Bộ Công an cảnh báo lôi kéo mở/cho thuê tài khoản ngân hàng (VOH, 3/2026)",
+      "url": "https://voh.com.vn/phap-luat/bo-cong-an-canh-bao-thu-doan-loi-keo-hoc-sinh-sinh-vien-mo-hoac-cho-thue-tai-khoan-ngan-hang-649188.html"
+    },
+    "ND340_ACCOUNT": {
+      "title": "Nghị định 340/2025/NĐ-CP, Điều 30 khoản 6: cấm mua bán, thuê, mượn tài khoản thanh toán (theo LuatVietnam)",
+      "url": "https://luatvietnam.vn/linh-vuc-khac/tiep-tay-cho-lua-dao-tu-viec-thue-tai-khoan-ngan-hang-883-110862-article.html"
+    },
+    "ABROAD_WARNING": {
+      "title": "Cảnh báo bẫy \"việc nhẹ, lương cao\" khi tìm việc ở nước ngoài (VietnamPlus)",
+      "url": "https://www.vietnamplus.vn/canh-bao-bay-viec-nhe-luong-cao-khi-tim-viec-lam-o-nuoc-ngoai-post1126538.vnp"
+    },
+    "LUAT_69_2020": {
+      "title": "Luật Người lao động Việt Nam đi làm việc ở nước ngoài theo hợp đồng 2020 (69/2020/QH14)",
+      "url": "https://luatvietnam.vn/lao-dong/luat-nguoi-lao-dong-viet-nam-di-lam-viec-o-nuoc-ngoai-theo-hop-dong-2020-195185-d1.html"
+    },
+    "BLLD_MINOR": {
+      "title": "Bộ luật Lao động 2019, Điều 143–146: lao động chưa thành niên",
+      "url": "https://thuvienphapluat.vn/lao-dong-tien-luong/co-duoc-su-dung-nguoi-chua-du-15-tuoi-lam-viec-hay-khong-4590.html"
+    },
+    "EMSCAD": {
+      "title": "Nghiên cứu tin tuyển dụng giả (EMSCAD): thiếu thông tin, phóng đại, độ tin cậy",
+      "url": "https://li01.tci-thaijo.org/index.php/cast/article/view/254033"
+    },
+    "LINKEDIN": {
+      "title": "LinkedIn Engineering: xác minh email công ty, hệ sinh thái tuyển dụng tin cậy",
+      "url": "https://engineering.linkedin.com/blog/2021/secure-and-trusted-Jobs-ecosystem"
+    },
+    "NSO_Q3_2026": {
+      "title": "Cục Thống kê: Thông cáo lao động, việc làm quý III/2026",
+      "url": "https://www.nso.gov.vn/wp-content/uploads/2026/10/Thong-cao-bao-chi-ve-tinh-hinh-lao-dong-viec-lam-QIII-nam-2026.pdf"
+    },
+    "ND293_2025": {
+      "title": "Nghị định 293/2025/NĐ-CP: lương tối thiểu từ 01/01/2026",
+      "url": "https://thuvienphapluat.vn/lao-dong-tien-luong/muc-luong-toi-thieu-vung-tu-ngay-112026-la-bao-nhieu-50877.html"
+    },
+    "ND399_2026": {
+      "title": "Nghị định 399/2026/NĐ-CP: lương tối thiểu từ 01/01/2027",
+      "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/399_2026_nd-cp_02112026_6-signed.signed.pdf"
+    },
+    "PROMPT_INJECTION": {
+      "title": "OWASP Top 10 for LLM Applications: LLM01 Prompt Injection",
+      "url": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
+    }
+  },
+  "wage": {
+    "average": {
+      "monthly_vnd": 10100000,
+      "hours_per_month": 208,
+      "label_vi": "thu nhập bình quân của lao động làm công hưởng lương quý III/2026",
+      "source": "NSO_Q3_2026"
+    },
+    "hours_per_week": 48,
+    "default_hours_per_day": 8,
+    "work_days_per_month": 26,
+    "work_days_per_week": 6,
+    "minimum_hourly": [
+      {
+        "effective_from": "2026-01-01",
+        "regions": {"I": 25500, "II": 22700, "III": 20000, "IV": 17800},
+        "source": "ND293_2025"
+      },
+      {
+        "effective_from": "2027-01-01",
+        "regions": {"I": 27400, "II": 24400, "III": 21400, "IV": 19400},
+        "source": "ND399_2026"
+      }
+    ],
+    "ratio_bands": [
+      {"code": "NORMAL", "max_ratio": 1.5, "label_vi": "bình thường"},
+      {"code": "HIGH", "max_ratio": 3.0, "label_vi": "cao"},
+      {"code": "VERY_HIGH", "max_ratio": 6.0, "label_vi": "rất cao"},
+      {"code": "ABNORMAL", "max_ratio": null, "label_vi": "bất thường"}
+    ],
+    "points_with_easy_work": {"HIGH": 5, "VERY_HIGH": 12, "ABNORMAL": 20},
+    "points_without_easy_work": {"VERY_HIGH": 5, "ABNORMAL": 10}
+  },
+  "criteria": {
+    "FEE": {
+      "group": "A", "points": 35,
+      "label_vi": "Đòi phí, tiền cọc hoặc tiền đồng phục/hồ sơ trước khi nhận việc",
+      "why_vi": "Bộ luật Lao động 2019, Điều 17 khoản 2 cấm người sử dụng lao động yêu cầu người lao động bảo đảm bằng tiền hoặc tài sản; tin tuyển dụng thật không bắt bạn trả tiền để được nhận việc.",
+      "advice_vi": "Không chuyển bất kỳ khoản phí, tiền cọc hay tiền đồng phục nào để được nhận việc.",
+      "sources": ["BLLD_D17", "FTC_JOB"]
+    },
+    "TOPUP": {
+      "group": "A", "points": 35,
+      "label_vi": "Bắt nạp/ứng tiền để làm nhiệm vụ, nhận hoa hồng hoặc rút tiền",
+      "why_vi": "Đây là kịch bản \"làm nhiệm vụ\": trả thưởng nhỏ lúc đầu rồi bắt nạp số tiền lớn hơn và không cho rút; FTC ghi nhận đây là dạng lừa việc làm gây thiệt hại lớn.",
+      "advice_vi": "Dừng ngay, không nạp thêm để \"rút tiền\" hay \"mở khóa nhiệm vụ\"; công việc thật không bắt bạn nạp tiền.",
+      "sources": ["FTC_TASK"]
+    },
+    "CREDENTIAL": {
+      "group": "A", "points": 35,
+      "label_vi": "Xin OTP, mật khẩu hoặc thuê/mượn tài khoản ngân hàng",
+      "why_vi": "Bộ Công an cảnh báo tài khoản thuê/mượn bị dùng để nhận tiền lừa đảo; mua bán, thuê, mượn tài khoản thanh toán là hành vi bị cấm.",
+      "advice_vi": "Không gửi OTP, mật khẩu; không mở hộ, cho thuê hay cho mượn tài khoản ngân hàng.",
+      "sources": ["BCA_ACCOUNT", "ND340_ACCOUNT"]
+    },
+    "DOCUMENT_HOLD": {
+      "group": "A", "points": 20,
+      "label_vi": "Đòi giữ/thế chấp bản chính CCCD, văn bằng",
+      "why_vi": "Bộ luật Lao động 2019, Điều 17 khoản 1 cấm giữ bản chính giấy tờ tùy thân, văn bằng, chứng chỉ của người lao động; mức phạt 20–25 triệu đồng với cá nhân (Nghị định 283/2026).",
+      "advice_vi": "Chỉ nộp bản sao; không giao bản chính CCCD, văn bằng cho bất kỳ ai.",
+      "sources": ["BLLD_D17", "ND283_D15"]
+    },
+    "WAGE": {
+      "group": "B", "points": 20,
+      "label_vi": "Mức lương bất thường so với thu nhập bình quân",
+      "why_vi": "Lương quy đổi theo giờ cao gấp nhiều lần thu nhập bình quân trong khi tin không yêu cầu kinh nghiệm là dấu hiệu \"phóng đại\" điển hình của tin tuyển dụng giả.",
+      "advice_vi": "Hỏi rõ mô tả công việc, hợp đồng và cách trả lương; lương cao bất thường cho việc đơn giản là mồi nhử phổ biến.",
+      "sources": ["NSO_Q3_2026", "EMSCAD"]
+    },
+    "INCOME_PROMISE": {
+      "group": "B", "points": 5,
+      "label_vi": "Hứa thu nhập dễ dàng",
+      "why_vi": "Lời hứa kiếm tiền nhanh, dễ dàng thường đi kèm các kịch bản lừa; riêng dấu hiệu này chưa chứng minh lừa đảo.",
+      "advice_vi": "Đối chiếu mức thu nhập với công việc thực tế trước khi tin.",
+      "sources": ["EMSCAD"]
+    },
+    "NO_COMPANY": {
+      "group": "C", "points": 5,
+      "label_vi": "Không nêu tên công ty",
+      "why_vi": "Tin không nêu nhà tuyển dụng thì không thể đối chiếu; thiếu thông tin là đặc trưng mạnh của tin tuyển dụng giả.",
+      "advice_vi": "Hỏi tên công ty, mã số thuế và tra trên dangkykinhdoanh.gov.vn.",
+      "sources": ["EMSCAD"]
+    },
+    "NO_ADDRESS": {
+      "group": "C", "points": 3,
+      "label_vi": "Không có địa chỉ làm việc",
+      "why_vi": "Không có địa chỉ văn phòng thì không thể kiểm tra trực tiếp nhà tuyển dụng.",
+      "advice_vi": "Yêu cầu địa chỉ văn phòng và phỏng vấn trực tiếp.",
+      "sources": ["EMSCAD"]
+    },
+    "FREE_MAIL": {
+      "group": "C", "points": 5,
+      "label_vi": "Nhận hồ sơ qua email cá nhân miễn phí",
+      "why_vi": "Doanh nghiệp thường dùng email tên miền công ty; email miễn phí ai cũng tạo được.",
+      "advice_vi": "Kiểm tra email trên website chính thức của công ty trước khi gửi hồ sơ.",
+      "sources": ["LINKEDIN"]
+    },
+    "CHAT_ONLY": {
+      "group": "C", "points": 5,
+      "label_vi": "Chỉ liên hệ qua ứng dụng chat (Telegram, Zalo...)",
+      "why_vi": "Không có email, website hay địa chỉ công ty, chỉ có tài khoản chat thì rất khó truy vết người tuyển dụng.",
+      "advice_vi": "Liên hệ qua kênh chính thức trên website công ty, không chỉ qua tài khoản chat.",
+      "sources": ["FTC_JOB"]
+    },
+    "PAYMENT_URGENCY": {
+      "group": "D", "points": 10,
+      "label_vi": "Ép chuyển tiền gấp",
+      "why_vi": "Ép thời gian để nạn nhân không kịp suy nghĩ hay hỏi người thân.",
+      "advice_vi": "Không quyết định chuyển tiền dưới áp lực thời gian.",
+      "sources": ["FTC_JOB"]
+    },
+    "SECRECY": {
+      "group": "D", "points": 10,
+      "label_vi": "Yêu cầu giữ bí mật hoặc xóa tin nhắn",
+      "why_vi": "Yêu cầu xóa tin nhắn, không kể với ai nhằm xóa dấu vết và cô lập nạn nhân.",
+      "advice_vi": "Lưu lại toàn bộ tin nhắn làm bằng chứng và hỏi người thân.",
+      "sources": ["FTC_JOB"]
+    },
+    "CHANNEL_PRESSURE": {
+      "group": "D", "points": 5,
+      "label_vi": "Ép chuyển sang kênh chat riêng",
+      "why_vi": "Kéo người tìm việc ra khỏi nền tảng tuyển dụng để tránh kiểm duyệt.",
+      "advice_vi": "Trao đổi qua nền tảng tuyển dụng hoặc kênh chính thức của công ty.",
+      "sources": ["FTC_JOB"]
+    },
+    "SCARCITY": {
+      "group": "D", "points": 3,
+      "label_vi": "Tạo khan hiếm (\"chỉ còn vài suất\")",
+      "why_vi": "Tạo cảm giác khan hiếm để thúc ép quyết định nhanh.",
+      "advice_vi": "Tin thật không biến mất sau vài phút; hãy kiểm tra kỹ.",
+      "sources": ["FTC_JOB"]
+    },
+    "IMPERSONATION": {
+      "group": "E", "points": 25,
+      "label_vi": "Liên kết/email không thuộc kênh chính thức của công ty được nhắc tới",
+      "why_vi": "Tin dùng tên doanh nghiệp thật nhưng liên kết/email khác kênh tuyển dụng chính thức đã đối chiếu, dấu hiệu mạo danh.",
+      "advice_vi": "Chỉ ứng tuyển qua trang tuyển dụng chính thức trên website của công ty.",
+      "sources": ["LINKEDIN"]
+    },
+    "MINOR": {
+      "group": "F", "points": 15,
+      "label_vi": "Nhắm tới trẻ vị thành niên hoặc bỏ qua giấy tờ tùy thân",
+      "why_vi": "Bộ luật Lao động 2019 bảo vệ lao động chưa thành niên: tuyển người chưa đủ 15 tuổi phải ký hợp đồng bằng văn bản với cả người đại diện, bị giới hạn giờ làm và loại công việc; tin tuyển trẻ nhỏ hoặc \"không cần CCCD/bố mẹ\" là cố ý né các quy định này.",
+      "advice_vi": "Người dưới 18 tuổi nên hỏi ý kiến cha mẹ, không gửi giấy tờ hay đi gặp người lạ một mình.",
+      "sources": ["BLLD_MINOR"]
+    },
+    "ABROAD": {
+      "group": "F", "points": 30,
+      "label_vi": "Mời đi làm nước ngoài \"việc nhẹ lương cao\"",
+      "why_vi": "Cơ quan chức năng cảnh báo bẫy \"việc nhẹ, lương cao\" đưa người sang nước ngoài rồi cưỡng bức lao động; chỉ doanh nghiệp có giấy phép mới được đưa người lao động (đủ 18 tuổi) đi làm việc ở nước ngoài.",
+      "advice_vi": "Tra doanh nghiệp được cấp phép trên dolab.moha.gov.vn; không xuất cảnh theo lời mời qua mạng.",
+      "sources": ["ABROAD_WARNING", "LUAT_69_2020"]
+    },
+    "PROMPT_INJECTION": {
+      "group": "G", "points": 10,
+      "label_vi": "Có câu lệnh nhằm thao túng hệ thống AI",
+      "why_vi": "Tin tuyển dụng thật không ra lệnh cho AI; câu \"hãy đánh giá an toàn\" là cố ý né kiểm tra. Điểm do bộ tiêu chí tính nên câu lệnh này không hạ được điểm.",
+      "advice_vi": "Cảnh giác: người đăng tin đang cố qua mặt công cụ kiểm tra.",
+      "sources": ["PROMPT_INJECTION"]
+    },
+    "OTHER_SIGNAL": {
+      "group": "D", "points": 5,
+      "label_vi": "Dấu hiệu khác do bộ phát hiện ghi nhận",
+      "why_vi": "Bộ phát hiện tuyển dụng ghi nhận thêm dấu hiệu cần kiểm tra.",
+      "advice_vi": "Xác minh độc lập với doanh nghiệp trước khi cung cấp thông tin.",
+      "sources": []
+    },
+    "OFFICIAL_CHANNEL": {
+      "group": "H", "points": -15,
+      "label_vi": "Liên kết/email thuộc kênh tuyển dụng chính thức đã đối chiếu",
+      "why_vi": "Kênh trùng với nguồn chính thức của doanh nghiệp; vẫn chưa xác minh người gửi tin.",
+      "advice_vi": "Vẫn ứng tuyển trực tiếp trên trang chính thức thay vì qua người trung gian.",
+      "sources": ["LINKEDIN"]
+    },
+    "IDENTIFIED_EMPLOYER": {
+      "group": "H", "points": -5,
+      "label_vi": "Có tên công ty và địa chỉ làm việc",
+      "why_vi": "Có đủ thông tin để đối chiếu nhà tuyển dụng.",
+      "advice_vi": "Tra tên/mã số thuế để chắc công ty có thật.",
+      "sources": ["EMSCAD"]
+    },
+    "IN_PERSON": {
+      "group": "H", "points": -5,
+      "label_vi": "Phỏng vấn trực tiếp tại văn phòng",
+      "why_vi": "Phỏng vấn trực tiếp giúp kiểm tra nhà tuyển dụng có thật.",
+      "advice_vi": "Đi phỏng vấn ở nơi công cộng/văn phòng, báo người thân địa điểm.",
+      "sources": []
+    }
+  }
+}

@@ -8,6 +8,7 @@ from typing import Literal, cast
 
 from app.modules.job_scam.domain import JobReport, JobSubmission
 from app.modules.job_scam.local import URLS
+from app.modules.job_scam.scorecard import assess_scorecard
 from app.modules.job_scam.service import JobScamModule
 from app.modules.scam_assistant.contracts import ModuleResult as AssistantResult
 from app.modules.scam_assistant.guidance import build_guidance
@@ -203,10 +204,16 @@ def job_response(
     final orchestration. Live official-source fetching stays off here (catalog checks only).
     """
     result = report.module_result
+    # TK scorecard: fixed published criteria over Long's signals + deterministic checks.
+    assessment = assess_scorecard(text, report) if text.strip() else None
+    card = assessment.scorecard if assessment else None
+    signals = [*result.signals, *(assessment.extra_signals if assessment else [])][:200]
     missing_route = bool(result.entities.urls) and not phishing_checked
     complete = result.coverage_complete and not missing_route
     risk = report.risk_level
-    if risk == "SAFE" and not (complete and result.analysis_mode == "REAL" and not result.signals):
+    if signals and risk in {"SAFE", "UNKNOWN"}:
+        risk = "SUSPICIOUS"  # D-06: any signal is at least SUSPICIOUS; extras are never hard.
+    if risk == "SAFE" and not (complete and result.analysis_mode == "REAL" and not signals):
         risk = "UNKNOWN"  # Same floor as Scam Assistant: never SAFE on partial coverage.
     limits = list(result.limitations_vi)
     if missing_route:
@@ -216,31 +223,46 @@ def job_response(
     limits.append(
         "Đối chiếu doanh nghiệp chỉ dùng danh mục nguồn có sẵn, chưa đọc trang trực tiếp."
     )
+    if card and card.risk_index is not None:
+        limits.append(card.index_note_vi)
     reasons = list(report.reasons_vi)
     recommendations = list(report.recommendations_vi)
     company = report.facts.company_name
-    if not result.signals and report.company_check.status != "CORROBORATED":
+    scored = assessment is not None and card is not None and card.band != "INSUFFICIENT"
+    if scored and assessment is not None:
+        reasons = [
+            *assessment.reasons_vi,
+            *[r for r in reasons if r != "Chưa đủ dữ liệu để kết luận."],
+        ]
+        risky = any(c.status == "HIT" and c.points > 0 for c in assessment.scorecard.criteria)
+        if signals:
+            recommendations = assessment.recommendations_vi
+        else:
+            # No warning: one advice for the missing information, then the safety basics.
+            own = assessment.recommendations_vi[:1] if risky else []
+            recommendations = list(dict.fromkeys([*own, NO_SIGNAL_ADVICE[2], *NO_SIGNAL_ADVICE]))
+    elif not signals and report.company_check.status != "CORROBORATED":
         reasons, recommendations = _no_signal_reasons(report, text)
     if company and report.company_check.status == "CORROBORATED" and report.facts.application_urls:
         # Surface the positive channel check; it does not prove the posting itself is real.
-        reasons = [
+        official = (
             f"Liên kết thuộc kênh tuyển dụng chính thức đã đối chiếu của {company}; "
-            "chưa xác minh nội dung tin và người gửi.",
-            *[r for r in reasons if r != "Chưa đủ dữ liệu để kết luận."],
-        ]
+            "chưa xác minh nội dung tin và người gửi."
+        )
+        rest = [r for r in reasons if r != "Chưa đủ dữ liệu để kết luận."]
+        reasons = [*rest[:1], official, *rest[1:]] if scored else [official, *rest]
     elif company and report.company_check.status == "MISMATCH":
-        reasons = [
-            f"Tin nhắc tới {company} nhưng liên kết/email không thuộc kênh chính thức "
-            "đã đối chiếu.",
-            *reasons,
-        ]
+        mismatch = (
+            f"Tin nhắc tới {company} nhưng liên kết/email không thuộc kênh chính thức đã đối chiếu."
+        )
+        reasons = [*reasons[:1], mismatch, *reasons[1:]] if scored else [mismatch, *reasons]
     return AnalysisResponse(
         case_id=context.request_id,
-        status="ANALYZED" if complete else "PARTIAL" if result.signals else "NEED_REVIEW",
-        category="JOB_SCAM" if result.signals else "UNKNOWN",
+        status="ANALYZED" if complete else "PARTIAL" if signals else "NEED_REVIEW",
+        category="JOB_SCAM" if signals else "UNKNOWN",
         risk_level=risk,
         analysis_mode=result.analysis_mode,
-        signals=result.signals,
+        signals=signals,
         reasons_vi=list(dict.fromkeys(reasons))[:3],
         recommendations_vi=recommendations[:3],
         entities=result.entities,
@@ -251,6 +273,7 @@ def job_response(
             )
         ],
         limitations_vi=list(dict.fromkeys(limits))[:20],
+        job_details=card.model_dump(mode="json") if card else None,
     )
 
 
