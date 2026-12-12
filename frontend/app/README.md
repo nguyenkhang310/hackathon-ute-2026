@@ -1,6 +1,16 @@
 # ShipCODE SENTINAL — App
 
-Expo SDK 58 / React Native. Giao diện iOS với SF Symbols, native tabs và Liquid Glass khi hệ điều hành hỗ trợ; bản web phục vụ kiểm tra bố cục. App dùng API v1 chung của SENTINAL. Trang Tổng quan giữ phong cách thương hiệu và các khối bo góc của bản đầu, với các thao tác được nhóm lại.
+Expo SDK 58 / React Native.
+
+Giao diện chính hiện tại ở `/` lấy trực tiếp bố cục SellerPilot từ thư mục mẫu: header, trang thống kê, biểu đồ, danh sách, thanh dưới có nút Trợ lý nhô lên, drawer lịch sử và composer cố định. Nhãn được đổi thành **Tổng quan · Kiểm tra · Trợ lý · Lịch sử · Cài đặt**. Nút Trợ lý dùng ảnh robot SENTINAL do người dùng cung cấp; avatar tài khoản dùng logo HCMUTE.
+
+`src/sellerpilot/source/` chứa phần giao diện chuyển từ mẫu; `screens/sellerpilot.tsx` ghép vào provider hiện có. Chất liệu dock gọi lại `components/ui.tsx` (Glass) của repo. Dashboard lấy số liệu lịch sử trong phiên, không tạo doanh thu hoặc hoạt động mẫu. Tên field của adapter dashboard giữ từ mẫu để bảo toàn cấu trúc trình bày; các giá trị hiện là số lượt kiểm tra.
+
+Trợ lý giữ bố cục chat mẫu và gửi text qua API `/api/v1/analyze` hiện có; mỗi lượt được phân tích độc lập. Hội thoại và bản nháp chat chỉ giữ trong RAM. API bán hàng, đăng nhập SellerPilot và Live không được bật trong SENTINAL. Các thao tác chưa nối trả lỗi, không thực hiện giao dịch ngoài ứng dụng. Form Tin nhắn/Link/Tuyển dụng/Giọng nói dùng lại validation, consent, client và kết quả hiện có.
+
+Chạy `npm run test:template` khi static preview đang ở 8082 để kiểm giao diện chính mới. Các route cũ `/overview`, `/scan`, `/message`, `/link`, `/job`, `/voice`, `/recent`, `/library` vẫn có để tích hợp. Nội dung bên dưới mô tả các luồng có sẵn trước đợt chuyển giao diện.
+
+ Giao diện iOS với SF Symbols, native tabs và Liquid Glass khi hệ điều hành hỗ trợ; bản web phục vụ kiểm tra bố cục. App dùng API v1 chung của SENTINAL. Trang Tổng quan giữ phong cách thương hiệu và các khối bo góc của bản đầu, với các thao tác được nhóm lại.
 
 ## Chạy trên iPhone bằng Expo Go
 

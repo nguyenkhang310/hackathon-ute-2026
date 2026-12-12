@@ -1,7 +1,8 @@
+import AccountAvatar from './AccountAvatar'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../lib/app'
 import { GRAPH_NODES } from '../lib/demoData'
-import { fold, initials, timeAgo } from '../lib/format'
+import { fold, timeAgo } from '../lib/format'
 import type { AppNotification } from '../lib/models'
 import { screenById } from '../lib/screens'
 import { useStore } from '../lib/store'
@@ -261,13 +262,13 @@ function Account() {
         aria-label="Tài khoản"
         className="ml-1 grid size-11 place-items-center rounded-full bg-navy text-[14px] font-medium text-white ring-offset-2 hover:ring-4 hover:ring-hover"
       >
-        {initials(profile.name)}
+        <AccountAvatar />
       </button>
       {open && (
         <div className="lg pop-in absolute top-full right-0 z-40 mt-2 w-[260px] rounded-[24px] bg-white p-2">
           <div className="flex items-center gap-3 px-2.5 pt-1.5 pb-3">
             <span className="grid size-10 place-items-center rounded-full bg-navy text-[14px] font-medium text-white">
-              {initials(profile.name)}
+              <AccountAvatar />
             </span>
             <span className="min-w-0">
               <span className="block truncate text-[16px] font-medium text-ink">{profile.name}</span>

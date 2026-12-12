@@ -234,3 +234,10 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
   sau 1 giây dịch ngang 109/96 px, mỗi mảng đều nảy đủ bốn mép trong 35 giây mô phỏng.
   Đổi viewport sang 390 px vẫn giữ trong khung. Build/typecheck qua, giữ blur mềm
   và không có viền. Cảnh báo chunk hiện 504,94 kB (gzip 150,23 kB).
+
+
+## App — chuyển bố cục SellerPilot, avatar HCMUTE (12/12/2026)
+
+- Người dùng chốt giữ ngôn ngữ/bố cục của mẫu, đổi nhãn SENTINAL. Đã ghép layout, typography, biểu đồ, dock và chat từ mẫu; dùng robot SENTINAL ở dock, HCMUTE cho avatar app/web. Glass tái sử dụng lớp hiện có.
+- Chat text → API phân tích chung; form/consent/kết quả giữ API hiện có. Số liệu từ lịch sử phiên. Không sửa backend runtime, API hoặc plan chung.
+- App typecheck/export ba nền tảng và 25 unit test PASS; web build/79 test PASS; Chrome 32 kiểm tra giao diện mới PASS. Còn 10 lỗi lint và 14 warning ở source chuyển từ mẫu; chi tiết và giới hạn native/dependency ghi frontend/app/VERIFICATION.md.

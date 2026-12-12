@@ -1,0 +1,100 @@
+import { StatusBar } from 'expo-status-bar';
+import { memo, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { subscribeAnalyses } from '../api/client';
+import { useApp } from '@/state/app-state';
+import { CHECKS, type CheckKind } from '@/lib/analysis';
+import { CheckForm } from '@/screens/check';
+import { SystemIcon } from '../components/ui/SystemIcon';
+import { useManagement } from '../features/dashboard/useManagement';
+import { initialTab } from './navigation';
+import { TopBar } from '../components/layout/TopBar';
+import { BottomNav, MainTab } from '../components/layout/BottomNav';
+import { DashboardScreen, ManagementRoute } from '../features/dashboard/DashboardScreen';
+import { ManagementSheet } from '../features/dashboard/ManagementSheet';
+import { AssistantChat, AssistantHandle } from '../features/assistant/AssistantChat';
+import { useTheme } from '../theme/ThemeProvider';
+import { inExtension } from '../integrations/extension';
+import { ExtensionBar } from '../integrations/ExtensionBar';
+import { useReducedMotion } from '../components/layout/useReducedMotion';
+
+const PANEL_ROUTES: Partial<Record<MainTab, ManagementRoute>> = { products: { kind: 'products' }, orders: { kind: 'orders' }, shop: { kind: 'settings' } };
+const DashboardTab = memo(DashboardScreen);
+const AssistantTab = memo(AssistantChat);
+const ManagementTab = memo(ManagementSheet);
+const keepPanelOpen = () => {};
+
+function Scene({ name, active, children }: { name: MainTab; active: boolean; children: ReactNode }) {
+  const { ui } = useTheme();
+  // Keep tab state and scroll position mounted. The dock selection owns tab
+  // motion; do not fade/slide an entire chart or list under the glass as well.
+  return <View testID={'tab-scene-' + name} pointerEvents={active ? 'auto' : 'none'} accessibilityElementsHidden={!active} importantForAccessibility={active ? 'auto' : 'no-hide-descendants'} aria-hidden={!active} style={[ui.scene, { zIndex: active ? 1 : 0, display: active ? 'flex' : 'none' }]}>{children}</View>;
+}
+
+export function AppShell({ darkMode, onDarkModeChange }: { darkMode: boolean; onDarkModeChange: (value: boolean) => void }) {
+  const { ui, IOS } = useTheme();
+  const { addResult } = useApp();
+  const [checkKind, setCheckKind] = useState<CheckKind | null>(null);
+  useEffect(() => subscribeAnalyses(analysis => addResult(analysis, 'message')), [addResult]);
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<MainTab>(() => initialTab() === 'assistant' ? 'assistant' : 'home');
+  const [route, setRoute] = useState<ManagementRoute | null>(null);
+  const { data, days, selectedDate, onDate, loading, refreshing, error, onDays, refresh, pullRefresh } = useManagement(tab === 'home');
+  const [shopRevision, setShopRevision] = useState(0);
+  const refreshShop = useCallback(() => {
+    setShopRevision(value => value + 1);
+    void refresh();
+  }, [refresh]);
+  const [toast, setToast] = useState('');
+  const reduceMotion = useReducedMotion();
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [webViewportHeight, setWebViewportHeight] = useState<number | undefined>();
+  const chat = useRef<AssistantHandle>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = useCallback((message: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast(message); toastTimer.current = setTimeout(() => setToast(''), 3600);
+  }, []);
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      const viewport = window.visualViewport;
+      const sync = () => {
+        const visible = Boolean(viewport && window.innerHeight - viewport.height > 140);
+        setKeyboardVisible(visible); setWebViewportHeight(visible ? viewport?.height : undefined);
+      };
+      viewport?.addEventListener('resize', sync);
+      return () => viewport?.removeEventListener('resize', sync);
+    }
+    // KeyboardAvoidingView owns the keyboard animation; a second layout animation
+    // here competes with it and makes the composer jump on native iOS.
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  const switchTab = useCallback((next: MainTab) => {
+    if (next === tab) return;
+    Keyboard.dismiss(); setTab(next);
+    // useManagement owns the one background read when home becomes active.
+  }, [tab]);
+  const ask = useCallback((message: string) => { setRoute(null); setTab('assistant'); chat.current?.ask(message); }, []);
+  const pullDashboard = useCallback(() => { void pullRefresh(); }, [pullRefresh]);
+  const openStore = useCallback((path = '') => { const check = CHECKS[Number(path.split('/').pop()) - 1]; if (check) { setRoute(null); setCheckKind(check.id); } }, []);
+  // Keep the avoiding view at screen origin. The safe area belongs INSIDE it;
+  // otherwise frame.y already includes the top inset and an offset counts it twice.
+  return <View style={ui.outer}><View style={[ui.app, webViewportHeight !== undefined && { maxHeight: webViewportHeight }]}><StatusBar style={darkMode ? 'light' : 'dark'} /><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0} style={{ flex: 1 }}><View style={{ flex: 1, paddingTop: insets.top }}>
+    <TopBar tab={tab} hasTasks={Boolean(data && Object.values(data.tasks).some(value => value > 0))} onProfile={() => { Keyboard.dismiss(); setRoute({ kind: 'settings' }); }} onTasks={() => { Keyboard.dismiss(); setRoute({ kind: 'tasks' }); }} onHistory={() => { Keyboard.dismiss(); chat.current?.openHistory(); }} onNewChat={() => { Keyboard.dismiss(); chat.current?.newConversation(); }} />
+    {inExtension() ? <ExtensionBar /> : null}
+    <View style={ui.host}>
+      <Scene name="home" active={tab === 'home'}><DashboardTab data={data} loading={loading} refreshing={refreshing} onPullRefresh={pullDashboard} error={error} days={days} selectedDate={selectedDate} onDate={onDate} reduceMotion={reduceMotion} onDays={onDays} onRefresh={refreshShop} onOpen={setRoute} onAsk={ask} onStore={openStore} /></Scene>
+      <Scene name="assistant" active={tab === 'assistant'}><AssistantTab ref={chat} active={tab === 'assistant'} keyboardVisible={keyboardVisible} reduceMotion={reduceMotion} onShopChanged={refreshShop} onToast={showToast} /></Scene>
+      {(['products', 'orders', 'shop'] as const).map(key => <Scene key={key} name={key} active={tab === key}><ManagementTab revision={shopRevision} embedded active={tab === key} route={PANEL_ROUTES[key]!} onClose={keepPanelOpen} onOpen={setRoute} data={key === 'shop' ? data : null} onAsk={ask} onStore={openStore} connectionError={key === 'shop' ? error : ''} refreshing={key === 'shop' && loading} darkMode={darkMode} onDarkMode={onDarkModeChange} onRefresh={refreshShop} /></Scene>)}
+    </View>
+  </View></KeyboardAvoidingView>
+    {!keyboardVisible ? <BottomNav tab={tab} onTab={switchTab} reduceMotion={reduceMotion} /> : null}
+    {route ? <ManagementSheet revision={shopRevision} route={route} onClose={() => setRoute(null)} onOpen={setRoute} data={data} onAsk={ask} onStore={openStore} connectionError={error} refreshing={loading} darkMode={darkMode} onDarkMode={onDarkModeChange} onRefresh={refreshShop} /> : null}
+    {checkKind ? <View accessibilityViewIsModal style={[ui.modalOverlay, { position: 'absolute', inset: 0, zIndex: 40 }]}><View style={[ui.sheet, { height: '91%' }]}><View style={ui.sheetHandle} /><View style={ui.sheetHeader}><Text style={[ui.sheetTitle, { flex: 1 }]}>{CHECKS.find(check => check.id === checkKind)?.title}</Text><Pressable accessibilityRole="button" accessibilityLabel="Đóng kiểm tra" onPress={() => setCheckKind(null)} style={ui.circleButton}><SystemIcon name="close" size={23} color={IOS.label} /></Pressable></View><CheckForm key={checkKind} initialKind={checkKind} embedded onResult={() => setCheckKind(null)} /></View></View> : null}
+    {toast ? <View pointerEvents="none" accessibilityLiveRegion="polite" style={ui.toast}><Text style={ui.toastText}>{toast}</Text></View> : null}
+  </View></View>;
+}

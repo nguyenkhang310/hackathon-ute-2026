@@ -27,6 +27,7 @@ function Navigator() {
     <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerShadowVisible: false,
       headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.tint,
       contentStyle: { backgroundColor: colors.bg }, animation: reduceMotion ? 'fade' : 'default' }}>
+      <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="result" options={{ title: 'Kết quả kiểm tra', presentation: 'modal' }} />
       <Stack.Screen name="settings" options={{ title: 'Cài đặt', presentation: 'modal' }} />

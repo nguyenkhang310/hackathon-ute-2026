@@ -28,7 +28,7 @@ export function CheckScreen({ kind }: { kind: CheckKind }) {
   </>;
 }
 
-function CheckForm({ initialKind, initialText }: { initialKind: CheckKind; initialText?: string }) {
+export function CheckForm({ initialKind, initialText, embedded = false, onResult }: { initialKind: CheckKind; initialText?: string; embedded?: boolean; onResult?: () => void }) {
   const { colors, addResult, notify, readDraft, saveDraft } = useApp();
   const { fontScale } = useWindowDimensions();
   const [draft, setDraft] = useState<Submission>(() => initialText ? { ...blank(initialKind), text: initialText } : readDraft(initialKind) ?? blank(initialKind));
@@ -93,6 +93,7 @@ function CheckForm({ initialKind, initialText }: { initialKind: CheckKind; initi
         releaseMedia(mediaRef.current); mediaRef.current = null;
         setDraft(blank(draft.kind)); setImageConsent(false);
       }
+      onResult?.();
       router.push({ pathname: '/result', params: { id: result.case_id } });
     } catch (error) {
       if (alive.current) {
@@ -105,8 +106,8 @@ function CheckForm({ initialKind, initialText }: { initialKind: CheckKind; initi
   const isQr = draft.kind === 'link' && draft.linkMode === 'qr';
   const isAudio = draft.kind === 'voice';
   const title = CHECKS.find(check => check.id === draft.kind)!.title;
-  return <Screen testID={`${draft.kind}-screen`} style={{ gap: space.lg }}>
-    <ModuleHeader title={title} back />
+  return <Screen footer={!embedded} testID={`${draft.kind}-screen`} style={{ gap: space.lg }}>
+    {!embedded && <ModuleHeader title={title} back />}
     {draft.kind === 'link' && <View style={{ flexDirection: 'row', padding: 3, backgroundColor: colors.raised, borderRadius: 9 }}>
       {(['url', 'qr'] as const).map(mode => <Pressable key={mode} accessibilityRole="tab" accessibilityLabel={mode === 'url' ? 'Liên kết' : 'Ảnh QR'}
         accessibilityState={{ selected: draft.linkMode === mode }} disabled={pending || picking}

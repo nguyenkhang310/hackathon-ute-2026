@@ -2,6 +2,16 @@
 
 Owner: Nguyên Khang. Phạm vi commit: `frontend/app/`. Source backend/web và thay đổi đồng đội được giữ nguyên. Yêu cầu giao app trong phiên này là quyền triển khai mới, thay cho mô tả giữ chỗ native trước đó.
 
+
+## Đợt chuyển bố cục SellerPilot sang SENTINAL — hiện hành
+
+- Chép bố cục từ mẫu người dùng cung cấp, giữ thanh dưới, hình học dock, chat/composer/drawer và typography. Đổi nhãn sang SENTINAL; ảnh robot mới là nút Trợ lý. HCMUTE làm avatar app và web. Kính gọi lại Glass của repo.
+- Typecheck và export iOS/Android/web PASS. App: 25 unit test PASS. Web: build và 79 test PASS. Chrome: `npm run test:template` có **32 checks PASS**, 0 page errors, năm tab ở 320/360/390/430/768/1024 px, tìm/chọn đúng form, đóng sheet, chat giữ composer và thử lại khi API 503, đổi nền tối.
+- Đã xem ảnh Tổng quan và Trợ lý: mẫu được dùng trực tiếp, không dùng phiên bản tự thiết kế đầu lượt. Không lấy số 117/22/6/8 của phiên bản đã bỏ làm kết quả nghiệm thu đợt này.
+- `npm run lint` hiện còn **10 errors, 14 warnings** trong mã chuyển từ mẫu (refs/effect và namespace audio). Chưa coi lint là PASS; không tắt rule. Các vấn đề Animated.Value phổ biến đã chuyển sang lazy state để giữ đối tượng ổn định.
+- Đợt cài dependency phục vụ UI mẫu báo 3 moderate advisories; chưa áp dụng audit fix --force. Chưa kiểm native trên điện thoại/Simulator; export không chứng minh Liquid Glass, bàn phím hoặc camera thực tế.
+- API bán hàng/auth/Live từ mẫu không hoạt động. Chat text được chuyển sang API phân tích SENTINAL; hội thoại RAM, các nghiệp vụ backend không bị sửa. Native Live là phần chưa nối, không phải tính năng đã hoàn tất.
+
 ## Khôi phục giao diện cũ và ổn định form nhập liệu
 
 - Giữ logo ShipCODE, SF Symbols đơn sắc, Liquid Glass và các khối bo góc 22 pt của bản trước. Trang Tổng quan trở lại với lưới kiểm tra nhanh, thống kê phiên và kết quả gần đây. Thanh dưới có Tổng quan, Kiểm tra, Lịch sử, Thư viện; Cẩm nang nằm trong Thư viện. Không khôi phục dữ liệu mẫu hoặc các phần bản xem trước.

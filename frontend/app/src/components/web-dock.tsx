@@ -25,7 +25,7 @@ export function WebDock({ state, emitter, navigateToTab }: BottomTabBarProps) {
           onPress={() => { const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (event.defaultPrevented) return;
             if (!active) { haptic(); navigateToTab(route.key); }
-            else if (item.id === 'home') router.dismissTo('/');
+            else if (item.id === 'home') router.dismissTo('/overview');
             else if (item.id === 'scan') router.dismissTo('/scan');
             else if (item.id === 'library') router.dismissTo('/library');
           }}

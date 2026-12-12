@@ -1,9 +1,9 @@
+import AccountAvatar from '../components/AccountAvatar'
 import { useState, type ReactNode } from 'react'
 import I from '../components/icons'
 import Sheet from '../components/ui/Sheet'
 import Switch from '../components/ui/Switch'
 import { useApp } from '../lib/app'
-import { initials } from '../lib/format'
 import type { Settings as SettingsT } from '../lib/models'
 import { useStore } from '../lib/store'
 
@@ -43,7 +43,7 @@ export default function Settings() {
     <div className="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-2">
       <section className="card flex flex-wrap items-center gap-4 p-5 xl:col-span-2">
         <span className="grid size-16 shrink-0 place-items-center rounded-full bg-navy text-[22px] font-medium text-white">
-          {initials(profile.name)}
+          <AccountAvatar />
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[22px] font-medium tracking-[-0.015em] text-navy">{profile.name}</p>

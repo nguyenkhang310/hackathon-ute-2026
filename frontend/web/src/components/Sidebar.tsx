@@ -1,3 +1,4 @@
+import AccountAvatar from './AccountAvatar'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import logo from '../assets/shipcode-logo.png'
 import type { PageId } from '../lib/models'
@@ -5,7 +6,6 @@ import { NAV_GROUPS, PAGES, type PageDef } from '../lib/pages'
 import { useStore } from '../lib/store'
 import I from './icons'
 import Wordmark from './Wordmark'
-import { initials } from '../lib/format'
 
 interface Props {
   active: PageId
@@ -192,7 +192,7 @@ export default function Sidebar({ active, onSelect, variant = 'rail', collapsed 
 
       <div className="sidebar-account flex h-14 shrink-0 items-center gap-2.5 pr-3 pl-[18px]">
         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-navy text-[12px] font-medium text-white">
-          {initials(profile.name)}
+          <AccountAvatar />
         </span>
         <span className="nav-label min-w-0 truncate text-[15px] text-subtle">{profile.email}</span>
       </div>
