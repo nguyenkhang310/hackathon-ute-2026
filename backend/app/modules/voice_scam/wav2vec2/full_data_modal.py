@@ -152,7 +152,11 @@ def repair_verified(source_sha: str, original_call_id: str, survey_call_id: str,
     )
     previous = parent / "repair/repair_report.json"
     if previous.is_file():
-        return read_json(previous)
+        previous_result = read_json(previous)
+        if previous_result["status"] == "FULL_AUDIO_VERIFIED" or (
+            "verified_replacements_ready" in previous_result
+        ):
+            return previous_result
     progress.emit("WAIT_FOR_ORIGINAL_AND_RESERVES")
     original = modal.FunctionCall.from_id(original_call_id).get()
     reserved = modal.FunctionCall.from_id(survey_call_id).get()
