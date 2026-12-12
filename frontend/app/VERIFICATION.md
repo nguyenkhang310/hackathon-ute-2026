@@ -2,6 +2,17 @@
 
 Owner: Nguyên Khang. Phạm vi commit: `frontend/app/`. Source backend/web và thay đổi đồng đội được giữ nguyên. Yêu cầu giao app trong phiên này là quyền triển khai mới, thay cho mô tả giữ chỗ native trước đó.
 
+## Sửa khoảng trắng đầu trang theo ảnh iPhone — code/Chrome PASS, native chờ xác nhận
+
+- Bằng chứng mới: ảnh người dùng gửi có toolbar thương hiệu nhưng thiếu tiêu đề Tổng quan/Cộng đồng, phía dưới có vùng trắng lớn. Đây là lỗi native mà ma trận Chrome đợt trước không xác minh được.
+- Source trước sửa: TabStack bật native large title, còn ModuleHeader trả null trên iOS. Chuyển riêng bốn trang gốc sang toolbar compact, tắt vùng native large title và hiện tiêu đề 34 pt trong nội dung; gap gốc 16 pt. Không sửa offset âm hoặc cộng safe area lần hai.
+- Dùng native toolbar items cho chuông/hồ sơ; custom logo có `hidesSharedBackground`, bỏ glass lồng glass. Form con giữ large title/back native.
+- Typecheck/lint/29 unit test và export iOS/Android/web: PASS. Chrome production ở cổng 8084: **165 UI checks + 12 feature checks PASS, 0 runtime errors**; 21 màn hình ở sáu độ rộng, bốn tab, các nhánh kết quả và luồng chức năng. Đã xem ảnh `header-overview-web.png` và `header-community-web.png`; đây là bằng chứng web, không phải ảnh iPhone sau sửa.
+- Đã thử kiểm tra native: Expo inspector không có app kết nối; máy không có Xcode/Simulator. Chụp được riêng cửa sổ iPhone Mirroring nhưng đó là màn lỗi kết nối, sau đó báo iPhone đang được sử dụng, không phải màn app. Người dùng đã chọn tự kiểm tra trên iPhone và yêu cầu tiếp tục code; **chưa ghi PASS cho khoảng cách native**. Không dùng ảnh Chrome làm bằng chứng thay thế.
+- Đồng bộ catalog bằng chứng với cập nhật mới của web sau fast-forward từ nhóm; chỉ đổi bản sao JSON trong app. Unit test đối chiếu catalog vẫn PASS, không sửa nghiệp vụ/backend.
+- Không dừng server Expo/API do người dùng tự khởi động. Preview kiểm tra riêng ở cổng 8084, dừng sau kiểm tra.
+- Nguồn đã đọc: [Expo Skills](https://github.com/expo/skills), [Apple HIG Agent Skills](https://github.com/justinwetch/HIGAgentSkills), [SwiftUI Expert](https://github.com/AvdLee/SwiftUI-Agent-Skill). Expo phù hợp stack hiện tại; SwiftUI skill dành cho source SwiftUI. Không tự cài thêm skill vào máy hoặc đổi framework trong đợt này.
+
 ## Đợt thương hiệu, tổng quan và đối chiếu web — PASS trên Chrome
 
 - Owner/phạm vi: chỉ `frontend/app/`. Đã đồng bộ thay đổi backend của nhóm bằng fast-forward, không ghi backend/root config/API chung.

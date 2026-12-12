@@ -17,9 +17,7 @@ export default function Overview() {
   const stats = summarize(history, Number(period));
   const day = stats.days.find(item => item.start === selectedDay);
   const max = Math.max(1, ...stats.days.map(item => item.total));
-  return <Screen testID="overview-screen"><ModuleHeader title="Tổng quan" />
-
-
+  return <Screen testID="overview-screen" style={{ gap: 16 }}><ModuleHeader title="Tổng quan" branded />
     <View style={{ gap: 16 }}><Section title="Hoạt động" action="Lịch sử" onPress={() => router.push('/recent')} />
       <View style={{ flexDirection: 'row', gap: 8 }}><Select label="Nguồn thống kê" value={showSamples ? 'sample' : 'session'} onChange={value => setShowSamples(value === 'sample')} options={[{ value: 'session', label: 'Phiên này' }, { value: 'sample', label: 'Dữ liệu mẫu' }]} />
       <Select label="Khoảng thời gian" value={period} onChange={value => { setPeriod(value); setSelectedDay(null); }} options={['7', '14', '30'].map(value => ({ value, label: `${value} ngày` }))} /></View>

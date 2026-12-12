@@ -6,7 +6,7 @@ import { useApp } from '@/state/app-state';
 
 export default function Library() {
   const { history, showSamples } = useApp();
-  return <Screen testID="library-screen"><ModuleHeader title="Thư viện" />
+  return <Screen testID="library-screen" style={{ gap: 16 }}><ModuleHeader title="Thư viện" branded />
     <View><Section title="Quản lý an toàn" /><Row title="Lịch sử phân tích" subtitle={`${history.length} kết quả ${showSamples ? 'mẫu' : 'trong phiên'}`} icon="clock" onPress={() => router.push('/recent')} />
       <Row title="ScamGraph" subtitle="Tra cứu các mối liên hệ mẫu" icon="graph" onPress={() => router.push('/graph')} />
       <Row title="Người thân tin cậy" subtitle="Quản lý danh sách và chia sẻ" icon="people" onPress={() => router.push('/contacts')} last /></View>

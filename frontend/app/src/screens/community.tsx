@@ -13,7 +13,7 @@ export default function Community() {
   const [query, setQuery] = useState(''); const [sort, setSort] = useState('top'); const [type, setType] = useState('all');
   const rows = reports.filter(row => (sort !== 'mine' || row.mine) && (type === 'all' || row.type === type) && fold(`${row.title} ${row.entity ?? ''}`).includes(fold(query)))
     .sort((a, b) => sort === 'top' ? b.count - a.count : b.createdAt - a.createdAt);
-  return <Screen testID="community-screen"><ModuleHeader title="Cộng đồng" /><PreviewNotice text="Các cảnh báo dưới đây là dữ liệu mẫu. Báo cáo mới chỉ lưu trong phiên, chưa gửi tới cộng đồng." />
+  return <Screen testID="community-screen" style={{ gap: 16 }}><ModuleHeader title="Cộng đồng" branded /><PreviewNotice text="Các cảnh báo dưới đây là dữ liệu mẫu. Báo cáo mới chỉ lưu trong phiên, chưa gửi tới cộng đồng." />
     <Button title="Tạo báo cáo" icon="plus" onPress={() => router.push('/report')} testID="create-report" />
     <Search label="Tìm cảnh báo" value={query} onChange={setQuery} />
     <View style={{ flexDirection: 'row', gap: 8 }}><Select label="Sắp xếp cảnh báo" value={sort} onChange={setSort} options={[{ value: 'top', label: 'Nổi bật' }, { value: 'new', label: 'Mới nhất' }, { value: 'mine', label: 'Của tôi' }]} />

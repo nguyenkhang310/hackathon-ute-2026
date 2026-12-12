@@ -6,7 +6,7 @@ import { CHECKS } from '@/lib/analysis';
 import { checkRoute } from '@/lib/routes';
 
 export default function Scan() {
-  return <Screen testID="scan-screen"><ModuleHeader title="Kiểm tra" />
+  return <Screen testID="scan-screen" style={{ gap: 16 }}><ModuleHeader title="Kiểm tra" branded />
     <View><Section title="Chọn nội dung" />{CHECKS.map((item, index) => <Row key={item.id} title={item.title} subtitle={item.detail}
       icon={item.icon} last={index === CHECKS.length - 1} onPress={() => router.navigate(checkRoute(item.id))} />)}</View>
     <Label size={14} muted>Nội dung được gửi khi bạn bấm Kiểm tra. Bản nháp được giữ riêng cho từng loại trong phiên này.</Label>

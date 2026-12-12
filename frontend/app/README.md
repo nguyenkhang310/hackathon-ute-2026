@@ -39,6 +39,8 @@ Web dev dùng proxy `/api/v1`; native Simulator mặc định loopback Mac / And
 
 Logo gốc ShipCODE ở góc trái cùng tên SENTINAL; nhấn logo về Tổng quan. Nền trắng/đen, font hệ thống, accent cam chỉ ở nhận diện và dữ liệu biểu đồ, symbol đơn sắc. Bốn tab cấp cao: **Tổng quan – Kiểm tra – Cộng đồng – Thư viện**. Dùng menu/picker/toggle native; form phụ và kết quả dùng stack/sheet. Android/web dùng Material Symbols làm fallback, không gọi đó là SF Symbols.
 
+Bốn trang gốc dùng toolbar native compact cho thương hiệu và nút hệ thống; tiêu đề 34 pt nằm ngay đầu nội dung, khoảng cách các khối 16 pt. Không bật native large-title rỗng phía trên tiêu đề này. Logo ẩn shared glass background; thông báo/hồ sơ dùng native SF Symbol toolbar items, không bọc `GlassView` bên trong nút kính hệ thống. Các form được push vẫn dùng native large title và back navigation. Giữ ScrollView tự điều chỉnh inset, không bù khoảng trắng bằng margin âm hoặc tắt safe area.
+
 - Tổng quan mặc định lấy kết quả trong phiên: thống kê, biểu đồ tương tác 7/14/30 ngày, phân bổ nguy cơ, kiểm tra nhanh và gần đây. Chế độ dữ liệu mẫu có nhãn, tách khỏi kết quả API.
 - Bốn module phân tích text/URL/job/ảnh/QR/WAV/MP3 dùng chung API. Bản nháp riêng được giữ khi đổi module/quay lại; có consent, hủy, lỗi, retry và ví dụ synthetic. Không ghi input/ảnh/audio vào storage.
 - Kết quả có nguy cơ/bằng chứng/hướng xử lý; chi tiết Phishing, chỉ số tiêu chí Job và âm học Voice khi API cung cấp. Không suy điểm rủi ro ở client, không đổi UNKNOWN/PARTIAL thành SAFE.
