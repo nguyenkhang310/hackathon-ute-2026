@@ -93,7 +93,7 @@ Bảng này chỉ ánh xạ ID sang file test đã có trên `main` (commit `c77
 | SEC-09 | — | — | Chờ API; P0 không có endpoint đọc case |
 | SEC-10 | `tests/security/test_no_secrets_in_repo.py` | Quét file git sẽ publish, `.env`, `.env.example`, `VITE_*KEY` | Quét bundle build frontend |
 | SEC-11 | `tests/security/test_unsupported_real_formats.py` | 8 định dạng thật × 5 cách giả dạng | — |
-| SEC-12 | `tests/security/test_privacy_masking.py`, `tests/security/test_hardening_fuzz.py` | 5 test hồi quy lỗi fuzz, 300 seed chống rò định danh | — |
+| SEC-12 | `tests/security/test_privacy_masking.py`, `tests/security/test_hardening_fuzz.py` | 4 test hồi quy `test_regression_*` cho lỗi fuzz tìm ra, 1 test giữ số tiền đọc được, 300 seed chống rò định danh | — |
 | SEC-13 | `tests/security/test_hardening_fuzz.py` | 40 seed file ngẫu nhiên/bị làm hỏng, MP3/WAV header lạ, regex < 2 s, fuzz `mask_text`/`detect` | — |
 | SEC-14 | `tests/security/test_hardening_fuzz.py` | Biên đúng 10 MiB/60 s, tên file/MIME lạ hợp lệ, 25 upload song song | Trên hosting thật |
 | VS-01..03 | `app/modules/voice_scam/tests/test_voice_rules.py` | 14 case có nhãn, phủ định/lời khuyên, biến thể lừa đảo, Unicode, transcript dài | Transcript ASR thật qua adapter |
