@@ -1047,3 +1047,196 @@ def test_owner_upgrades_legacy_manifest_with_verified_cache_without_download(
     assert (
         rows[1]["duration_seconds"] == 3 and rows[1]["audio_sha256"] == records[1]["audio_sha256"]
     )
+
+
+def full_materialization_records():
+    return [
+        protocol_record(0, "train", "train"),
+        protocol_record(1, "validation", None, "spoof"),
+        protocol_record(2, "calibration", None),
+        protocol_record(3, "test", None, "spoof"),
+    ]
+
+
+def test_full_materialization_preserves_protocol_and_resumes_all_partitions(tmp_path, monkeypatch):
+    records = full_materialization_records()
+    source_info = shared_data._protocol_write(tmp_path, records, {})
+    paths = [tmp_path / name for name in ("dataset_manifest.jsonl", "dataset_info.json")]
+    original = [path.read_bytes() for path in paths]
+    cached = {records[0]["sample_id"]: cache_receipt(records[0])}
+    downloaded_ids = []
+    commit_calls = []
+
+    monkeypatch.setattr(shared_data, "_known_audio", lambda root, invalid=None: cached)
+
+    def materialize(client, metadata, root, selected, known, rejected, commit):
+        assert root == tmp_path
+        assert [record["pilot_partition"] for record in selected] == [
+            "train", "validation", "calibration", "test"
+        ]
+        assert all(
+            record is not canonical for record, canonical in zip(selected, records, strict=True)
+        )
+        missing = [record for record in selected if record["sample_id"] not in known]
+        for record in missing:
+            downloaded_ids.append(record["sample_id"])
+            known[record["sample_id"]] = cache_receipt(record)
+        return 17 if missing else 0
+
+    monkeypatch.setattr(shared_data, "_pilot_materialize", materialize)
+    result = shared_data.materialize_full(
+        None, source_snapshot(), tmp_path, commit=lambda: commit_calls.append(True)
+    )
+
+    assert result["status"] == "MATERIALIZED_ALL_CANDIDATES"
+    assert result["source_manifest_sha256"] == source_info["manifest_sha256"]
+    assert result["dataset_revision"] == shared_data.VERIFIED_REVISION
+    assert result["candidate_provenance"] == "LOCKED_METADATA_NO_REPLACEMENT"
+    assert {field: result[field] for field in (
+        "expected_samples", "cached_samples", "rejected_samples", "missing_samples",
+        "downloaded_bytes",
+    )} == {
+        "expected_samples": 4, "cached_samples": 4, "rejected_samples": 0,
+        "missing_samples": 0, "downloaded_bytes": 17,
+    }
+    assert downloaded_ids == [record["sample_id"] for record in records[1:]]
+    assert [path.read_bytes() for path in paths] == original
+    assert shared_data._read_protocol(tmp_path)[0] == records
+    assert json.loads((tmp_path / "full-materialization.json").read_text()) == result
+    assert commit_calls
+
+    resumed = shared_data.materialize_full(None, source_snapshot(), tmp_path)
+    assert resumed["downloaded_bytes"] == 0
+    assert resumed["cached_samples"] == 4
+    assert downloaded_ids == [record["sample_id"] for record in records[1:]]
+    assert [path.read_bytes() for path in paths] == original
+
+
+def test_full_materialization_distinguishes_rejected_and_unexplained_missing(tmp_path, monkeypatch):
+    records = full_materialization_records()
+    shared_data._protocol_write(tmp_path, records, {})
+    manifest = tmp_path / "dataset_manifest.jsonl"
+    original = manifest.read_bytes()
+    prior = {records[1]["source_file"]: "outside_2_to_15_seconds"}
+    (tmp_path / "pilot-rejections.json").write_text(json.dumps(prior))
+    cached = {records[0]["sample_id"]: cache_receipt(records[0])}
+    monkeypatch.setattr(shared_data, "_known_audio", lambda root, invalid=None: cached)
+
+    def materialize(client, metadata, root, selected, known, rejected, commit):
+        assert rejected == prior
+        rejected[records[2]["source_file"]] = "silent_or_too_quiet"
+        return 5
+
+    monkeypatch.setattr(shared_data, "_pilot_materialize", materialize)
+    result = shared_data.materialize_full(None, source_snapshot(), tmp_path)
+
+    assert result["status"] == "MATERIALIZED_WITH_REJECTIONS"
+    assert result["expected_samples"] == 4
+    assert result["cached_samples"] == 1
+    assert result["rejected_samples"] == 2
+    assert result["missing_samples"] == 1
+    assert result["downloaded_bytes"] == 5
+    assert manifest.read_bytes() == original
+    saved_rejections = json.loads((tmp_path / "pilot-rejections.json").read_text())
+    assert saved_rejections == {**prior, records[2]["source_file"]: "silent_or_too_quiet"}
+
+
+def test_full_materialization_rejects_audio_collisions_without_reassignment(tmp_path, monkeypatch):
+    records = full_materialization_records()
+    shared_data._protocol_write(tmp_path, records, {})
+    original = (tmp_path / "dataset_manifest.jsonl").read_bytes()
+    cached = {record["sample_id"]: cache_receipt(record) for record in records}
+    cached[records[3]["sample_id"]]["sha256"] = cached[records[0]["sample_id"]]["sha256"]
+    monkeypatch.setattr(shared_data, "_known_audio", lambda root, invalid=None: cached)
+    monkeypatch.setattr(shared_data, "_pilot_materialize", lambda *args: 0)
+
+    result = shared_data.materialize_full(None, source_snapshot(), tmp_path)
+
+    assert result["status"] == "MATERIALIZED_WITH_REJECTIONS"
+    assert result["rejected_samples"] == 2
+    assert result["missing_samples"] == 0
+    assert (tmp_path / "dataset_manifest.jsonl").read_bytes() == original
+    assert shared_data._read_protocol(tmp_path)[0] == records
+    rejected = json.loads((tmp_path / "pilot-rejections.json").read_text())
+    assert set(rejected) == {records[0]["source_file"], records[3]["source_file"]}
+
+
+def replacement_row(record, index, *, speaker=None, kind=None):
+    speaker = speaker or record["speaker_id"]
+    kind = kind or record["utt_type"]
+    return {
+        "file": f"{speaker}/{kind}-replacement-{index}.wav",
+        "label": speaker,
+        "utt_type": kind,
+        "shard": record["source_shard"],
+        "row": index,
+    }
+
+
+def test_full_v3_replacements_preserve_pilot_split_label_and_reproduce_selection():
+    records = full_materialization_records()
+    original = json.dumps(records, sort_keys=True)
+    failed = records[1]
+    blocked = replacement_row(failed, 10)
+    candidates = [
+        replacement_row(failed, 11),
+        replacement_row(failed, 12),
+        blocked,
+        replacement_row(failed, 13, speaker=records[3]["speaker_id"]),
+        replacement_row(failed, 14, kind="bonafide"),
+    ]
+    rejected = {failed["source_file"]: "outside_2_to_15_seconds", blocked["file"]: "invalid_audio"}
+    shard = source_shard(0, b"mock shard")
+    members = {shard["path"]: shard}
+
+    replaced, changes = shared_data._replace_full_rejections(records, candidates, members, rejected)
+    replay, replay_changes = shared_data._replace_full_rejections(
+        records, list(reversed(candidates)), members, dict(reversed(rejected.items()))
+    )
+
+    assert replay == replaced and replay_changes == changes
+    assert json.dumps(records, sort_keys=True) == original
+    assert replaced[0] == records[0]
+    assert replaced[2:] == records[2:]
+    selected = replaced[1]
+    assert selected["speaker_id"] == failed["speaker_id"]
+    assert selected["partition"] == "validation"
+    assert selected["binary_label"] == "spoof"
+    assert selected["pilot_partition"] is None
+    assert selected["source_file"] in {candidates[0]["file"], candidates[1]["file"]}
+    assert selected["source_file"] not in rejected
+    assert selected["status"] == "PROVISIONAL" and selected["audio_sha256"] is None
+    assert selected["sample_id"] != failed["sample_id"]
+    assert selected["source_sha256"] == shard["lfs"]["sha256"]
+    assert changes == [{
+        "old_sample_id": failed["sample_id"], "new_sample_id": selected["sample_id"],
+        "reason": "outside_2_to_15_seconds", "partition": "validation", "binary_label": "spoof",
+    }]
+    splits = {}
+    for record in replaced:
+        assert splits.setdefault(record["speaker_id"], record["partition"]) == record["partition"]
+
+
+def test_full_v3_replacements_do_not_borrow_an_existing_test_speaker():
+    records = full_materialization_records()
+    failed = records[1]
+    candidate = replacement_row(failed, 10, speaker=records[3]["speaker_id"])
+    shard = source_shard(0, b"mock shard")
+
+    with pytest.raises(ValueError, match="same split and label"):
+        shared_data._replace_full_rejections(
+            records, [candidate], {shard["path"]: shard}, {failed["source_file"]: "invalid_audio"}
+        )
+
+
+def test_full_v3_replacements_never_replace_a_failed_locked_pilot_member():
+    records = full_materialization_records()
+    original = json.dumps(records, sort_keys=True)
+    shard = source_shard(0, b"mock shard")
+
+    with pytest.raises(ValueError, match="locked pilot"):
+        shared_data._replace_full_rejections(
+            records, [replacement_row(records[0], 10)], {shard["path"]: shard},
+            {records[0]["source_file"]: "invalid_audio"},
+        )
+    assert json.dumps(records, sort_keys=True) == original

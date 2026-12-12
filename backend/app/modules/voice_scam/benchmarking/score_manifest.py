@@ -286,7 +286,8 @@ def load_scores(
         or metadata["type"] != "metadata"
         or type(metadata["schema_version"]) is not int
         or metadata["schema_version"] not in (1, 2)
-        or metadata["latency_scope"] != "warm_end_to_end"
+        or not isinstance(metadata["latency_scope"], str)
+        or metadata["latency_scope"] not in {"warm_end_to_end", "warm_preprocessed_batch"}
     ):
         raise ValueError("Invalid score metadata")
     if metadata["manifest_sha256"] != manifest_hash:

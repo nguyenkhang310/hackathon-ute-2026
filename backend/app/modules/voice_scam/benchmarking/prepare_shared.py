@@ -59,6 +59,28 @@ def prepare(mode: str = "inspect", target: int = 5000, manifest_sha: str = "") -
         }
 
 
+@app.function(
+    image=image,
+    secrets=[modal.Secret.from_name(os.environ.get("VSASV_HF_SECRET", "huggingface-secret"))],
+    volumes={"/data": volume},
+    cpu=2,
+    memory=8192,
+    timeout=7200,
+    max_containers=1,
+    retries=0,
+)
+def prepare_full(manifest_sha: str) -> dict:
+    """Bounded CPU-only full export, independently runnable from GPU training."""
+    try:
+        return run("full", 50000, manifest_sha)
+    except Exception as exc:
+        # Upstream exception messages may contain signed URLs or credentials.
+        return {
+            "status": "FAILED", "stage": "full", "error_type": type(exc).__name__,
+            "resume": "Inspect full-v3 and committed audio receipts before retry",
+        }
+
+
 def run(mode: str, target: int, manifest_sha: str = "") -> dict:
     import json
     from pathlib import Path
@@ -78,11 +100,17 @@ def run(mode: str, target: int, manifest_sha: str = "") -> dict:
         "replicate",
         "smoke",
         "verify",
+        "full",
     }
     if mode not in modes:
         raise ValueError("Unknown preparation mode")
     volume.reload()
     root = Path("/data/vsasv-shared-v1")
+    if mode == "full":
+        from app.modules.voice_scam.benchmarking.shared_data import _read_protocol
+
+        if target != 50000 or _read_protocol(root)[1]["manifest_sha256"] != manifest_sha:
+            raise ValueError("Full preparation needs the explicit locked parent manifest hash")
     if mode == "verify":
         from app.modules.voice_scam.benchmarking.training import AudioDataset, load_cohort
 
@@ -112,6 +140,10 @@ def run(mode: str, target: int, manifest_sha: str = "") -> dict:
         if payload is None:
             return metadata
         root.mkdir(parents=True, exist_ok=True)
+        if mode == "full":
+            from app.modules.voice_scam.benchmarking.shared_data import prepare_full_v3
+
+            return prepare_full_v3(client, metadata, root, volume.commit)
         if mode == "smoke":
             from app.modules.voice_scam.benchmarking.shared_data import smoke
 
@@ -173,7 +205,11 @@ def main(mode: str = "inspect", target: int = 5000, manifest_sha: str = ""):
     }
     record_path = destination / f"run-{mode}-{target}.json"
     record_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
-    result = prepare.remote(mode, target, manifest_sha)
+    result = (
+        prepare_full.remote(manifest_sha)
+        if mode == "full"
+        else prepare.remote(mode, target, manifest_sha)
+    )
     record.update(state=result.get("status", "UNKNOWN"), result=result)
     record_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))

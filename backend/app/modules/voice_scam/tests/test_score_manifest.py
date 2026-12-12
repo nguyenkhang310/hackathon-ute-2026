@@ -276,6 +276,49 @@ def test_pinned_provenance_is_required(comparison, field, bad, error):
         score_manifest.evaluate(manifest, score_file)
 
 
+@pytest.mark.parametrize("version", [1, 2])
+@pytest.mark.parametrize("scope", ["warm_end_to_end", "warm_preprocessed_batch"])
+def test_load_scores_preserves_declared_latency_scope(comparison, version, scope):
+    manifest, score_file, _, header, scores = comparison
+    header.update(schema_version=version, latency_scope=scope)
+    write_scores(score_file, header, scores)
+    entries, manifest_hash = score_manifest.load_shared_manifest(manifest)
+
+    metadata, observations, scores_hash = score_manifest.load_scores(
+        score_file, entries, manifest_hash
+    )
+
+    assert metadata["latency_scope"] == scope
+    assert observations["test-0", "raw"].latency_ms == 10
+    assert scores_hash == hashlib.sha256(score_file.read_bytes()).hexdigest()
+
+
+@pytest.mark.parametrize("version", [1, 2])
+@pytest.mark.parametrize(
+    "scope", ["inference_only", "", "WARM_END_TO_END", [], {}, True, False, None]
+)
+def test_load_scores_rejects_invalid_latency_scope(comparison, version, scope):
+    manifest, score_file, _, header, scores = comparison
+    header.update(schema_version=version, latency_scope=scope)
+    write_scores(score_file, header, scores)
+    entries, manifest_hash = score_manifest.load_shared_manifest(manifest)
+
+    with pytest.raises(ValueError, match="Invalid score metadata"):
+        score_manifest.load_scores(score_file, entries, manifest_hash)
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_load_scores_requires_latency_scope(comparison, version):
+    manifest, score_file, _, header, scores = comparison
+    header["schema_version"] = version
+    del header["latency_scope"]
+    write_scores(score_file, header, scores)
+    entries, manifest_hash = score_manifest.load_shared_manifest(manifest)
+
+    with pytest.raises(ValueError, match="Invalid score metadata"):
+        score_manifest.load_scores(score_file, entries, manifest_hash)
+
+
 @pytest.mark.parametrize(
     "field,error",
     [("speaker_id", "Split leakage through speaker_id"), ("sha256", "Duplicate sha256")],

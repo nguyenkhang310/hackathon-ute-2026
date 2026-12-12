@@ -771,7 +771,9 @@ def _read_protocol(root: Path, source: Path | None = None) -> tuple[list[dict], 
     return records, info
 
 
-def _pilot_materialize(client, metadata, root, records, known, rejected, commit):
+def _pilot_materialize(
+    client, metadata, root, records, known, rejected, commit, *, keep_shards=False
+):
     """Reuse exporter receipts; download only shards containing missing pilot audio."""
     import gc
 
@@ -892,7 +894,8 @@ def _pilot_materialize(client, metadata, root, records, known, rejected, commit)
             raise ValueError("Missing source row in shard")
         atomic_json(root / "pilot-audio-receipts.json", known)
         atomic_json(root / "pilot-rejections.json", rejected)
-        local.unlink(missing_ok=True)
+        if not keep_shards:
+            local.unlink(missing_ok=True)
         commit()
         print(
             json.dumps(
@@ -1032,6 +1035,240 @@ def prepare_pilot(
     result = _protocol_write(root, records, info)
     commit()
     return result
+
+
+def materialize_full(client, metadata, root: Path, commit=lambda: None) -> dict:
+    """Materialize locked candidates without publishing a different cohort."""
+    records, info = _read_protocol(root)
+    original = {name: (root / name).read_bytes() for name in (
+        "dataset_manifest.jsonl", "dataset_info.json"
+    )}
+    known = _known_audio(root)
+    rejection_path = root / "pilot-rejections.json"
+    rejected = json.loads(rejection_path.read_text()) if rejection_path.exists() else {}
+    requested = [{**record, "pilot_partition": record["partition"]} for record in records]
+    downloaded = _pilot_materialize(
+        client, metadata, root, requested, known, rejected, commit
+    )
+    digests: dict[str, list[str]] = {}
+    for record in records:
+        cached = known.get(record["sample_id"])
+        if cached:
+            digests.setdefault(cached["sha256"], []).append(record["source_file"])
+    for files in digests.values():
+        if len(files) > 1:
+            rejected.update(dict.fromkeys(files, "duplicate_audio_in_full_candidate"))
+    rejected_count = sum(r["source_file"] in rejected for r in records)
+    missing = sum(
+        r["sample_id"] not in known and r["source_file"] not in rejected for r in records
+    )
+    report = {
+        "status": (
+            "MATERIALIZED_WITH_REJECTIONS" if rejected_count or missing
+            else "MATERIALIZED_ALL_CANDIDATES"
+        ),
+        "candidate_provenance": "LOCKED_METADATA_NO_REPLACEMENT",
+        "source_manifest_sha256": info["manifest_sha256"],
+        "dataset_revision": VERIFIED_REVISION,
+        "expected_samples": len(records),
+        "cached_samples": sum(r["sample_id"] in known for r in records),
+        "rejected_samples": rejected_count,
+        "missing_samples": missing,
+        "downloaded_bytes": downloaded,
+    }
+    if any((root / name).read_bytes() != data for name, data in original.items()):
+        raise ValueError("Locked source protocol changed during full materialization")
+    atomic_json(rejection_path, rejected)
+    atomic_json(root / "full-materialization.json", report)
+    commit()
+    return report
+
+
+def _replace_full_rejections(
+    records: list[dict], rows: list[dict], members: dict, rejected: dict,
+    *, seed: str = "shipcode-vsasv-full-v3",
+) -> tuple[list[dict], list[dict]]:
+    """Replace only rejected nonpilot rows, preserving the frozen speaker split rule."""
+    from collections import defaultdict, deque
+
+    from .import_vsasv import source_identity
+    from .shared_plan import speaker_split
+
+    speaker_splits = {r["speaker_id"]: r["partition"] for r in records}
+    used = {r["source_file"] for r in records} | set(rejected)
+    pools = defaultdict(deque)
+    ordered = sorted(rows, key=lambda row: (
+        members[row["shard"]]["size"],
+        hashlib.sha256(f"{seed}:{row['file']}".encode()).hexdigest(),
+        row["file"],
+    ))
+    for row in ordered:
+        speaker, label, kind = source_identity(row)
+        split = speaker_splits.get(speaker, speaker_split(speaker))
+        pools[("speaker", speaker, label, kind)].append(row)
+        pools[("type", split, label, kind)].append(row)
+        pools[("label", split, label)].append(row)
+    result, changes = [], []
+    for record in records:
+        if record["source_file"] not in rejected:
+            result.append(dict(record))
+            continue
+        if record["pilot_partition"]:
+            raise ValueError("A locked pilot member failed full validation")
+        selected = None
+        for key in (
+            ("speaker", record["speaker_id"], record["binary_label"], record["utt_type"]),
+            ("type", record["partition"], record["binary_label"], record["utt_type"]),
+            ("label", record["partition"], record["binary_label"]),
+        ):
+            pool = pools[key]
+            while pool and pool[0]["file"] in used:
+                pool.popleft()
+            if pool:
+                selected = pool.popleft()
+                break
+        if selected is None:
+            raise ValueError("Insufficient replacement rows in the same split and label")
+        used.add(selected["file"])
+        identity = hashlib.sha256(
+            f"{REPO}@{VERIFIED_REVISION}:{selected['file']}".encode()
+        ).hexdigest()[:24]
+        source = members[selected["shard"]]
+        replacement = {
+            **record,
+            "source_file": selected["file"], "speaker_id": selected["label"],
+            "source_shard": selected["shard"], "row_id": selected["row"],
+            "source_sha256": source["lfs"]["sha256"], "source_bytes": source["size"],
+            "utt_type": selected["utt_type"], "sample_id": identity,
+            "path": f"audio/{identity}.wav", "audio_sha256": None,
+            "sample_rate_hz": None, "duration_seconds": None, "status": "PROVISIONAL",
+        }
+        changes.append({
+            "old_sample_id": record["sample_id"], "new_sample_id": identity,
+            "reason": rejected[record["source_file"]],
+            "partition": record["partition"], "binary_label": record["binary_label"],
+        })
+        result.append(replacement)
+    return result, changes
+
+
+def prepare_full_v3(client, metadata, root: Path, commit=lambda: None) -> dict:
+    """Separate, resumable full cohort; never rewrite the team's locked pilot protocol."""
+    if metadata["revision"] != VERIFIED_REVISION or metadata["dataset"] != REPO:
+        raise ValueError("Full source revision differs from the locked source")
+    original = {name: (root / name).read_bytes() for name in (
+        "dataset_manifest.jsonl", "dataset_info.json"
+    )}
+    parent_records, parent_info = _read_protocol(root)
+    if len(parent_records) != 50000 or parent_info.get("pilot_status") != "VERIFIED":
+        raise ValueError("Full preparation requires the locked 50k metadata and verified pilot")
+    destination = root / "full-v3"
+    destination.mkdir(exist_ok=True)
+    if destination.is_symlink():
+        raise ValueError("Full protocol symlink forbidden")
+    records, info = (
+        _read_protocol(root, destination)
+        if (destination / "dataset_manifest.jsonl").exists()
+        else (parent_records, parent_info)
+    )
+    if info.get("parent_manifest_sha256", parent_info["manifest_sha256"]) != (
+        parent_info["manifest_sha256"]
+    ):
+        raise ValueError("Full resume parent identity differs")
+    members = {item["path"]: item for item in metadata["files"]}
+    rows = []
+    excluded = set(parent_info.get("survey", {}).get("pilot_excluded_test_speakers", []))
+    from .shared_plan import speaker_split
+
+    for name in sorted(p for p in members if p.endswith(".parquet")):
+        receipt = json.loads((root / "metadata" / (Path(name).stem + ".json")).read_text())
+        if receipt["revision"] != VERIFIED_REVISION or receipt["source"] != members[name]:
+            raise ValueError("Full metadata cache fingerprint mismatch")
+        rows.extend(
+            {**row, "shard": name, "row": index}
+            for index, row in enumerate(receipt["rows"])
+            if not (row["label"] in excluded and speaker_split(row["label"]) == "test")
+        )
+    invalid: dict[str, str] = {}
+    known = _known_audio(root, invalid)
+    rejection_path = root / "pilot-rejections.json"
+    rejected = json.loads(rejection_path.read_text()) if rejection_path.exists() else {}
+    rejected.update({
+        row["source_file"]: invalid[row["sample_id"]]
+        for row in records if row["sample_id"] in invalid
+    })
+    changes_path = destination / "replacements.json"
+    changes = json.loads(changes_path.read_text()) if changes_path.exists() else []
+    downloaded = 0
+    started = time.monotonic()
+    pinned = {r["sample_id"]: r for r in parent_records if r["pilot_partition"]}
+    for attempt in range(8):
+        digests: dict[str, str] = {}
+        priority = sorted(records, key=lambda r: (not bool(r["pilot_partition"]), r["sample_id"]))
+        for record in priority:
+            cached = known.get(record["sample_id"])
+            if cached and record["source_file"] not in rejected:
+                if not 2 <= cached["duration_seconds"] <= 15:
+                    rejected[record["source_file"]] = "outside_2_to_15_seconds"
+                elif cached["sha256"] in digests:
+                    rejected[record["source_file"]] = "duplicate_audio_in_full_candidate"
+                else:
+                    digests[cached["sha256"]] = record["sample_id"]
+        records, replaced = _replace_full_rejections(records, rows, members, rejected)
+        changes.extend(replaced)
+        # Selector is temporary: the persisted pilot membership never changes.
+        requested = [{**r, "pilot_partition": r["partition"]} for r in records]
+        downloaded += _pilot_materialize(
+            client, metadata, root, requested, known, rejected, commit, keep_shards=True
+        )
+        for record in records:
+            cached = known.get(record["sample_id"])
+            if cached and record["source_file"] not in rejected:
+                record.update(
+                    audio_sha256=cached["sha256"], status="VERIFIED",
+                    **{field: cached[field] for field in PILOT_AUDIO_FIELDS},
+                )
+        # New downloads may reveal cross-shard duplicates; resolve before publishing.
+        digest_owners = {}
+        priority = sorted(records, key=lambda r: (not bool(r["pilot_partition"]), r["sample_id"]))
+        for record in priority:
+            digest = record.get("audio_sha256")
+            if digest and digest in digest_owners:
+                rejected[record["source_file"]] = "duplicate_audio_in_full_candidate"
+            elif digest:
+                digest_owners[digest] = record["sample_id"]
+            if record["source_file"] in rejected:
+                record.update(audio_sha256=None, status="PROVISIONAL")
+        if {r["sample_id"]: r for r in records if r["pilot_partition"]} != pinned:
+            raise ValueError("Full cohort changed the locked pilot rows")
+        bad = sum(r["source_file"] in rejected for r in records)
+        missing = sum(r["sample_id"] not in known for r in records)
+        complete = not bad and not missing and all(r["status"] == "VERIFIED" for r in records)
+        info = _protocol_write(destination, records, {
+            **parent_info, "cohort_version": "full-v3",
+            "replacement_seed": "shipcode-vsasv-full-v3",
+            "parent_manifest_sha256": parent_info["manifest_sha256"],
+            "audio_root": "..", "replaced_samples": len(changes),
+            "full_status": "VERIFIED" if complete else "PROVISIONAL",
+        })
+        info.update(
+            status="VERIFIED_FULL" if complete else "PROVISIONAL",
+            full_audio_authorized=complete,
+            expected_samples=len(records), cached_samples=len(records) - missing,
+            rejected_samples=bad, missing_samples=missing,
+            downloaded_bytes=downloaded, seconds_this_run=time.monotonic() - started,
+            validation_round=attempt + 1,
+        )
+        atomic_json(destination / "dataset_info.json", info)
+        atomic_json(changes_path, changes)
+        atomic_json(rejection_path, rejected)
+        if any((root / name).read_bytes() != value for name, value in original.items()):
+            raise ValueError("Locked parent protocol changed during full preparation")
+        commit()
+        print(json.dumps({"stage": "full_v3", **info}), flush=True)
+        if complete:
+            return info
+    return info
 
 
 def smoke(client, metadata, root: Path, commit=lambda: None) -> dict:
