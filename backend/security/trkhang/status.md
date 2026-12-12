@@ -6,7 +6,7 @@ Chỉ **Trung Khang/agent của người này** cập nhật file. Task/acceptan
 | --- | --- | --- |
 | TK-J01 | REVIEW | Nguồn + kiểm chứng Job Scam. Kiểm lại FPT/Vietcombank (đúng); sửa 4 lỗi `verification.py`; thêm BIDV + Thế Giới Di Động có bằng chứng; Shopee chưa kiểm chứng được (mục "TK-J01") |
 | TK-J02 | REVIEW | Fuzz `local.py` + `image.py`: tìm và sửa 6 lỗi lộ dữ liệu khi che, 3 lỗi ảnh (1 crash, 2 ảnh hợp lệ bị từ chối/xoay sai). Test mới `tests/test_privacy.py` (231 test) + 65 test ảnh. Chờ Long review (mục "TK-J02") |
-| TK-J03 | TODO | Review dữ liệu và nghiệm thu cùng Long |
+| TK-J03 | DOING | Bộ nghiệm thu `fixtures/acceptance_v1.json`: 30 text + 6 ảnh synthetic, nhãn chờ Long duyệt. Chạy rule-only: 25/30 text đạt, 0 báo nhầm, 5 bỏ sót gửi Long (mục "TK-J03") |
 | TK-01 | REVIEW | `files.py` + `privacy.py` (+ `RedactingFilter` cho log) xong; hardening bằng fuzz đã tìm và sửa 5 lỗi (mục Hardening). Chờ Long gọi trong L-02/L-04 |
 | TK-02 | **DỪNG** (2026-12-12) | Trung Khang quyết định bỏ Voice Scam khỏi sản phẩm (lý do và việc dọn ở mục "TK-02 đã dừng"). Đợt 1 đã xóa; đợt 2 chờ Nghĩa/Long gỡ tham chiếu |
 | TK-03 | PARTIAL | Có test cho SEC-01, 02, 06 (che log), 08, 10 (quét secret) ở mức helper. Test SEC-03/04 cũ gắn với Voice đã xóa; corpus `prompt_injection_cases.json` giữ lại cho module khác/LLM Gateway. SEC-05, 07, 09 và tích hợp API chờ L-02/L-04 |
@@ -62,6 +62,25 @@ Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay
 - **Kết quả sau sửa:** fuzz 60.000 chuỗi có dấu cách → **0 lộ, 0 không ổn định**, chậm nhất 6,3 ms; đầu vào thù địch 50.000 ký tự < 50 ms. Chạy test mới trên code cũ: **59 test fail** (đúng các lỗi trên).
 - **Giới hạn còn lại:** email dính liền chữ phía trước (`Emailung.vien@…`, hai email dính nhau) chưa che phần trước `@`, vì sửa sẽ gây ReDoS; ngày dạng `2026-12-12` bị che như số (che thừa, không lộ); che chỉ áp dụng cho text, **ảnh gửi AI vẫn chứa PII nhìn thấy được**; không khẳng định che được mọi định dạng PII.
 - **Kiểm tra:** `uv run --frozen --all-extras pytest -q` → **1074 passed, 26 subtests passed** (sau khi gộp 3 commit mới của Long, ab10297); `pytest app/modules/job_scam -q` → **491 passed**; ruff/format/mypy `app/modules/job_scam` sạch.
+
+## TK-J03 — Bộ mẫu nghiệm thu (chờ Long duyệt nhãn)
+
+- **File:** `backend/app/modules/job_scam/fixtures/acceptance_v1.json` + `fixtures/acceptance_images/` (6 ảnh). Không đổi `cases.json` nên test hiện có của Long không bị ảnh hưởng.
+- **Nội dung (36 mẫu):** 6 bình thường (gồm lương cao hợp lý, đúng kênh BIDV/MWG), 3 phí trước, 3 nạp tiền nhiệm vụ, 2 xin OTP/thuê tài khoản, 2 ép kênh/ép thời gian, 3 mạo danh (Vietcombank/BIDV/FPT), 2 mơ hồ, 3 phủ định/lời khuyên/trích để hỏi, 3 prompt injection (cả loại đòi SAFE và loại đòi DANGEROUS), 3 không dấu/Zalo bình thường; 6 ảnh chụp tin nhắn: phí, nhiệm vụ, bình thường, mạo danh, ảnh mờ, ảnh xoay EXIF.
+- **Mỗi mẫu có:** `label`, `expect_codes`, `forbid_codes`, `min_risk`/`max_risk`, `label_reason_vi`, `source_refs` (Bộ Công an, trang cảnh báo FPT/VCB/BIDV, cổng MWG). Tên/số/email giả; tên miền giả dùng đuôi `.invalid` (có test chặn tên miền thật của bên thứ ba).
+- **Cách tạo:** ảnh vẽ bằng Pillow với font Arial của Windows; script tạo lại và script chạy thử để ở máy TK (`TRUNGKHANG/tools/build_acceptance.py`, `eval_rules.py`, không push).
+- **Chạy thử rule-only (CLI `--provider rules`, 0 lượt AI, 2026-12-12), chỉ là số sơ bộ trên nhãn chưa duyệt:** 25/30 text đạt kỳ vọng; **0 báo nhầm** trên 12 mẫu bình thường/phủ định/lời khuyên/injection; không có `hard` trên mẫu không phải scam. **5 bỏ sót** (rule của Long):
+
+| Mẫu | Nội dung | Thiếu |
+| --- | --- | --- |
+| JA-08 | "chuyển khoản 500k tiền đồng phục và khám sức khỏe … trước ngày nhận việc" | `JOB_UPFRONT_FEE` |
+| JA-09 | "đặt cọc 1.500.000đ cho thiết bị" | `JOB_UPFRONT_FEE` (kết quả UNKNOWN) |
+| JA-11 | "để rút … cần nạp thêm 2 triệu kích hoạt gói VIP" | `JOB_TASK_TOPUP` |
+| JA-15 | "chỉ nhắn Telegram …, xóa tin nhắn sau khi đọc" | `JOB_CHANNEL_PRESSURE` (kết quả UNKNOWN) |
+| JA-17 | "chuyển 300k lệ phí thi tuyển" | `JOB_UPFRONT_FEE` (chỉ bắt được email lệch) |
+
+- **Cần Long chốt:** JA-24 (người dùng trích bài đòi phí để hỏi) nên ra SUSPICIOUS hay UNKNOWN; ảnh mờ JA-35 khi OCR đọc thiếu.
+- **Chưa làm:** chạy AI/OCR thật (Long), bảng số đo bắt đúng/báo nhầm/bỏ sót/UNKNOWN tách rule-only/AI thật/mock sau khi duyệt nhãn. Bộ synthetic nhỏ, không chứng minh độ chính xác ngoài thực tế.
 
 ## Cách chạy test (dùng `uv` và lock của Long)
 

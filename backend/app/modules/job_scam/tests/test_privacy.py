@@ -4,12 +4,18 @@ Every case below is synthetic. The named regressions were real leaks found by fu
 2026-12-12; the seeded fuzz keeps that net in the normal test run.
 """
 
+import json
 import random
+import re
 import time
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 
 from app.modules.job_scam.local import extract_entities, extract_facts, mask_text
+from app.modules.job_scam.verification import ReferenceCatalog
 
 PHONE, ACCOUNT, CCCD, INTL = "0912345678", "1903456789012", "079203001234", "+84987654321"
 LEAK_MARKERS = (PHONE, ACCOUNT, CCCD, "987654321", "u:p@", "t=1", "ung.vien")
@@ -122,3 +128,55 @@ def test_hostile_input_stays_fast(text: str) -> None:
     mask_text(text)
     extract_entities(text)
     assert time.perf_counter() - start < 2.0
+
+
+# ---- TK-J03 acceptance dataset integrity (labels are PENDING_LONG_REVIEW; no outcome asserts) ----
+
+ACCEPTANCE = Path(__file__).resolve().parents[1] / "fixtures" / "acceptance_v1.json"
+KNOWN_CODES = {
+    "JOB_UPFRONT_FEE",
+    "JOB_TASK_TOPUP",
+    "JOB_CREDENTIAL_REQUEST",
+    "JOB_PAYMENT_URGENCY",
+    "JOB_CHANNEL_PRESSURE",
+    "JOB_INCOME_PROMISE",
+    "JOB_APPLICATION_DOMAIN_MISMATCH",
+    "JOB_CONTACT_DOMAIN_MISMATCH",
+    "JOB_OFFICIAL_SALARY_MISMATCH",
+}
+RISKS = {None, "SAFE", "UNKNOWN", "SUSPICIOUS", "DANGEROUS"}
+
+
+def _acceptance() -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(ACCEPTANCE.read_text(encoding="utf-8"))
+    return data
+
+
+def test_acceptance_cases_are_well_formed_and_synthetic() -> None:
+    data = _acceptance()
+    assert data["synthetic"] is True and data["review_status"] == "PENDING_LONG_REVIEW"
+    cases = data["cases"]
+    assert len({c["id"] for c in cases}) == len(cases) >= 30
+    for c in cases:
+        assert c["label"] in {"scam", "suspicious", "normal", "needs_review"}
+        assert set(c["expect_codes"]) | set(c["forbid_codes"]) <= KNOWN_CODES
+        assert not set(c["expect_codes"]) & set(c["forbid_codes"])
+        assert c["min_risk"] in RISKS and c["max_risk"] in RISKS
+        assert set(c["source_refs"]) <= set(data["sources"])
+        assert c["label_reason_vi"].strip()
+        assert len(c["text"]) <= 10_000
+        if c["input_type"] == "image":
+            assert (ACCEPTANCE.parent / c["image"]).is_file()
+
+
+def test_acceptance_cases_use_no_real_third_party_domains() -> None:
+    """Fake sites must use the reserved .invalid TLD; only catalog domains may be real."""
+    official = {d for p in ReferenceCatalog.load().profiles for d in p.official_domains}
+    allowed = official | {"gmail.com"}  # free-mail local parts here are invented
+    for c in _acceptance()["cases"]:
+        hosts = [m.group(1).lower() for m in re.finditer(r"@([a-z0-9.-]+\.[a-z]{2,})", c["text"])]
+        hosts += [urlsplit(u).hostname or "" for u in re.findall(r"https?://[^\s,]+", c["text"])]
+        for host in hosts:
+            assert host.endswith(".invalid") or any(
+                host == d or host.endswith("." + d) for d in allowed
+            ), (c["id"], host)
