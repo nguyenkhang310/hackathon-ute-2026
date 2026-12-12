@@ -82,6 +82,16 @@ Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay
 - **Cần Long chốt:** JA-24 (người dùng trích bài đòi phí để hỏi) nên ra SUSPICIOUS hay UNKNOWN; ảnh mờ JA-35 khi OCR đọc thiếu.
 - **Chưa làm:** chạy AI/OCR thật (Long), bảng số đo bắt đúng/báo nhầm/bỏ sót/UNKNOWN tách rule-only/AI thật/mock sau khi duyệt nhãn. Bộ synthetic nhỏ, không chứng minh độ chính xác ngoài thực tế.
 
+## Review bảo mật `ai.py` + `config.py` của Long (chỉ đọc, 2026-12-12, commit d8fab3a)
+
+- **Không tìm thấy lỗ hổng.** Đã kiểm thực tế:
+  - `.env` không phải UTF-8, `.env` là thư mục, key có dấu cách → CLI trả `INPUT_OR_CONFIG_INVALID`, không traceback, không in nội dung file.
+  - Lỗi SDK 429 có chứa key giả trong message → ra `PROVIDER_UNAVAILABLE`; traceback và `repr(provider)` không chứa key.
+  - Đọc code: không tool/function calling, `automatic_function_calling` tắt, JSON trùng key/`NaN`/>128 KB bị từ chối trước khi validate schema, schema bắt buộc `extra=forbid`, timeout kép (SDK + `asyncio.timeout`), mỗi lần thử đều trừ ngân sách gọi AI, nội dung đi qua cùng `privacy_filter` với detector.
+- **Góp ý (không phải lỗi bảo mật):**
+  1. `ai.py` `_generate`: lỗi 429 được thử lại ngay lập tức (đã đo: 2 lần gọi). Với free tier hết hạn mức ngày (20 request/ngày/model), lần thử lại chắc chắn thất bại và tốn thêm một suất trong 3 lần gọi của case. Đề xuất: không retry 429 `RESOURCE_EXHAUSTED`, chỉ retry 5xx.
+  2. Ảnh gửi OCR chưa che PII nhìn thấy được (đã có opt-in `--allow-external-ai`); giữ đúng câu chữ này khi trình bày.
+
 ## Cách chạy test (dùng `uv` và lock của Long)
 
 Từ `backend/`:
