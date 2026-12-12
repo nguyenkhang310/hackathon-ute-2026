@@ -6,6 +6,10 @@ Ngày 12/12/2026 (giờ Việt Nam), baseline `3172bc5`. Manager/Writer báo cá
 **không phải Gatekeeper PASS**. Nghĩa tiếp quản Assistant theo user giao; không sửa
 Job/Voice/app native. Các checkpoint dưới đây là lịch sử.
 
+Implementation `4d3c2fa`; merge `1104676` nhận Job/app mới và giải conflict API bằng
+cách giữ cả OCR gap và posting_note. Merge `aabd4b9` nhận tiếp `5aec4ad`/`afd3c65`,
+không conflict. Source Job/app/dependency lấy nguyên commit owner, không tự viết lại.
+
 - **N-SA01 DONE trong phạm vi nội dung:** hóa đơn/biên lai có nhận xét rõ, UNKNOWN
   hiện “Chứng từ cần đối chiếu”. Hai cờ tiền/ảnh luôn UNVERIFIED; không xác minh ngân
   hàng, hóa đơn thuế hoặc phát hiện chỉnh sửa pixel.
@@ -20,7 +24,8 @@ Job/Voice/app native. Các checkpoint dưới đây là lịch sử.
 - **Docker VERIFIED hiện hữu:** PostgreSQL17.12 loopback5432, migration
   `0001_analysis_metadata`, 127 case trước smoke. Container tạo ngoài Compose nên
   Compose báo trùng tên; giữ nguyên container/volume/data. README tách máy cũ và
-  fresh-install; không xóa/cài lại database.
+  fresh-install; không xóa/cài lại database. Snapshot chỉ đọc sau smoke: 135 case,
+  154 signal, 150 module_execution; dashboard private đã refresh.
 - **Telegram VERIFIED live trong chat riêng:** sửa token từ nhầm biến allowlist về TELEGRAM_BOT_TOKEN;
   getMe HTTP200 đúng @shipcode_sentinel_bot. Nonce của Nghĩa xác minh chat riêng,
   lưu allowlist ID số. Text qua backend thật và reply đã giao. Ảnh user gửi qua bot
@@ -30,7 +35,9 @@ Job/Voice/app native. Các checkpoint dưới đây là lịch sử.
 
 | Kiểm tra mới | Kết quả quan sát | Giới hạn |
 | --- | --- | --- |
-| Scoped backend: Phishing/Job/Assistant/provider/database/bot/tests | **1.734 passed +198 subtests**, 82,68s, exit0; gồm 9 PostgreSQL tests thật | Không gồm toàn repo Voice/worker/native; 1 warning Starlette/httpx |
+| Scoped backend sau merge1104676: Phishing/Job/Assistant/provider/database/bot/tests | **1.743 passed +198 subtests**, 84,56s, exit0; gồm 9 PostgreSQL tests thật | Không gồm toàn repo Voice/worker/native; 1 warning Starlette/httpx |
+| Sau mergeaabd4b9: posting/HTTP Job/HTTP ảnh/visual contract | **96 passed**, 6,67s, exit0 | Fake external services; 2 warnings Starlette/httpx và optional PySocks, không cài dependency thêm để che warning |
+| Scoped backend trước merge mới | 1.734 passed +198 subtests, 82,68s | Bằng chứng trước thay đổi Job của team, không thay thế lượt sau merge |
 | Lượt đầu full scope | 1 failed,1.733 passed +198 subtests | Fixture cũ truyền None thay Request; QA cập nhật state giả, giữ assertion; rerun xanh |
 | CUSTOM qa-tester | HTTP43 passed,5,17s; visual fixture12 passed,2,45s | Fake provider/offline; không đo OCR accuracy |
 | Web/extension | **66 web tests**, TypeScript/Vite build, **8 extension tests** đạt | Điện thoại/Chrome profile của user vẫn cần tự thử |

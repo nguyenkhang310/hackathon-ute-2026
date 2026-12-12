@@ -85,8 +85,10 @@ Bot chỉ nhận text hoặc ảnh/caption trong chat private được cho phép
 ## Kiểm chứng thực tế
 
 **Checkpoint sửa OCR/runtime ngày 12/12/2026:** Manager chạy scoped backend gồm Phishing,
-Job, Assistant, provider, database, bot và `tests`: **1.734 passed +198 subtests**,
-82,68 giây, gồm 9 tests PostgreSQL thật. Web **66 tests**, TypeScript/build và extension
+Job, Assistant, provider, database, bot và `tests`: sau merge `1104676`, **1.743 passed +198 subtests**,
+84,56 giây, gồm 9 tests PostgreSQL thật. Sau merge tiếp `aabd4b9`, **96 tests** posting/HTTP
+Job/HTTP ảnh/visual contract đạt trong 6,67 giây; không rerun toàn repo native/Voice.
+Web **66 tests**, TypeScript/build và extension
 **8 tests** đạt. Một warning Starlette/httpx deprecation; không chứng minh toàn repo
 Voice Windows đã chạy. Ruff/mypy file API đã đạt.
 
