@@ -298,14 +298,25 @@ Mock có thể minh họa risk của **fixture giả lập đã biết**, nhưng
 | threat_intelligence | `status: MATCH/NO_MATCH/UNAVAILABLE/SKIPPED_SENSITIVE/NOT_CONFIGURED`, `provider`, `checked_at`, `threat_types[]`, `limitations_vi[]` |
 | stages | Mảng `{name: rules/ml/threat_intelligence/gemini, status, detail_vi}` |
 | explanation_vi | Chuỗi tùy chọn, chỉ có khi Gemini giải thích thành công |
+| url_findings | Mảng tùy chọn, tối đa 10 phần tử `{display_url, ascii_hostname, unicode_hostname, observations[]}`; chỉ origin đã che, không raw URL |
+
+Mỗi observation gồm `{code, severity, start, end, message_vi, example_vi}`; tối đa 12/URL.
+`start/end` là khoảng `[start,end)` trên chuỗi **ASCII display_url**, có thể chồng lấp; không áp
+tọa độ lên Unicode hostname. UI gạch đỏ cho medium trở lên, vàng cho low, nối số tới giải thích.
+`example_vi` là minh họa, không phải nguồn cảnh báo hoặc bằng chứng đang quan sát. Control chars
+không được hiển thị; Unicode mixed-script/confusable là heuristic hữu hạn, chưa đầy đủ UTS #39.
 
 Với nhiều URL, ML hiển thị ước lượng lớn nhất; không phải xác suất rủi ro toàn case và chưa hiệu chuẩn. Model hiện dùng hostname-only; rules vẫn đọc toàn URL trong RAM. Tối đa 10 URL/case; vượt hoặc thiếu ML/TI/extraction → PARTIAL. Không tự truy cập website/redirect.
 
 Policy riêng Hybrid Phishing tại `services/phishing_pipeline.py` (D-11): verified TI MATCH → DANGEROUS (`source=reputation`, `hard=false`); ML positive/rule medium trở lên/hai low khác nhau sau dedup → SUSPICIOUS; còn lại UNKNOWN. Không trả SAFE. `risk_score=null`. Đây là bổ sung phạm vi Phishing, chưa thay shared fusion của Long.
 
-Gemini mặc định tắt. Khi bật, nhận code/message/source của bằng chứng, không nhận URL hoặc text người dùng trong bước giải thích; không có quyền đổi risk. Timeout 15 giây và budget chung tính retry/rotation. Lỗi Gemini/TI không chặn rules/ML; DB lỗi trả PARTIAL + PERSISTENCE_UNAVAILABLE.
+Gemini mặc định tắt. Khi bật, nhận code/message/source của bằng chứng, không nhận URL hoặc text người dùng trong bước giải thích; không có quyền đổi risk. Response schema enum được tạo riêng từ catalog bằng chứng, backend kiểm membership trước hiển thị; không nhận lời giải thích tự do bịa blacklist. Timeout 15 giây và budget chung tính retry/rotation. Lỗi Gemini/TI không chặn rules/ML; DB lỗi trả PARTIAL + PERSISTENCE_UNAVAILABLE. Live explanation đã kiểm 1 attempt/9,862 giây với evidence synthetic, không đại diện OCR/Job/Assistant live.
 
-Safe Browsing v5 chỉ nhận root/`www` thuộc registrable domain công khai theo PSL offline, không path/query/fragment/userinfo/port/IP hoặc subdomain khác. URL không phù hợp → SKIPPED_SENSITIVE. Chỉ so root làm giảm coverage; không cam kết phát hiện mọi URL chứa token. Local registry chỉ nhận entry có xác minh và hạn dùng; không đưa test dataset vào threat registry. NO_MATCH không chứng minh an toàn. Adapter đã test offline, chưa test Google live do chưa có key.
+Safe Browsing v5 chỉ nhận root/`www` thuộc registrable domain công khai theo PSL offline, không path/query/fragment/userinfo/port/IP hoặc subdomain khác. URL không phù hợp → SKIPPED_SENSITIVE. Chỉ so root làm giảm coverage; không cam kết phát hiện mọi URL chứa token. Local registry chỉ nhận entry có xác minh và hạn dùng; không đưa test dataset vào threat registry. NO_MATCH không chứng minh an toàn. Adapter live `https://example.com/` đã trả HTTP 200/NO_MATCH; hỗ trợ response JSON và Protobuf với strict bounded parser. Positive response wire đã kiểm bằng URL test chính thức Google qua API, chưa phải positive live toàn adapter root-only.
+
+Chrome extension tùy chọn dùng cùng endpoint, JSON `source=manual`, không server riêng. Origin chỉ
+được chấp nhận khi `CHROME_EXTENSION_ID` ở backend khớp chính xác 32 ký tự `[a-p]`; biến trống
+tắt extension origin. Không wildcard `chrome-extension://*`, không gửi key ra extension.
 
 Giới hạn HTTP hiện thực: 20 request/phút/socket-peer/process; tối đa 4 request nhận body đồng thời, request thứ 5 trả 503 trước khi đọc body. Body tối đa 10 MiB +128 KiB overhead, nhận trong 30 giây; analysis 60 giây. Không tin forwarded header; cần cấu hình lại theo deployment/proxy, không coi đây là chống DDoS hoàn chỉnh. Health là liveness, không xác minh readiness bằng inference/DB/API ngoài.
 

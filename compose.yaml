@@ -1,0 +1,22 @@
+name: shipcode-sentinal
+services:
+  postgres:
+    image: postgres:17.12
+    container_name: shipcode-sentinal-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-shipcode_sentinal}
+      POSTGRES_USER: ${POSTGRES_USER:-shipcode}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the ignored root .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+volumes:
+  pgdata:
+    name: shipcode_sentinal_pgdata
