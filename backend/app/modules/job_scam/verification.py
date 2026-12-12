@@ -124,7 +124,11 @@ class OfficialPage(HTMLParser):
                 for item in node[:50]:
                     walk(item, depth + 1)
             elif isinstance(node, dict):
-                if node.get("@type") == "JobPosting" and isinstance(node.get("title"), str):
+                kind = node.get("@type")
+                is_posting = kind == "JobPosting" or (
+                    isinstance(kind, list) and "JobPosting" in kind
+                )
+                if is_posting and isinstance(node.get("title"), str):
                     title, url = node["title"], node.get("url", page_url)
                     organization = node.get("hiringOrganization")
                     company = organization.get("name") if isinstance(organization, dict) else None
@@ -165,6 +169,15 @@ class OfficialPage(HTMLParser):
             except (ValueError, TypeError, RecursionError):
                 continue
         return result
+
+
+def _within(host: str, domains: set[str]) -> bool:
+    """Exact registered domain or one of its subdomains; only the domain owner controls those.
+
+    "jobs.employer.vn" matches "employer.vn"; "employer.vn.evil.com" and "xemployer.vn" do not.
+    """
+    host = host.removeprefix("www.")
+    return any(host == d or host.endswith("." + d) for d in domains)
 
 
 def _signal(code: str, message: str, evidence: str) -> Signal:
@@ -218,7 +231,7 @@ async def verify(
         "Chưa tra cứu trạng thái đăng ký pháp lý doanh nghiệp.",
     ]
     for domain in facts.email_domains:
-        if profile.email_domains and domain not in profile.email_domains:
+        if profile.email_domains and not _within(domain.casefold(), set(profile.email_domains)):
             signals.append(
                 _signal(
                     "JOB_CONTACT_DOMAIN_MISMATCH",
@@ -239,7 +252,7 @@ async def verify(
             host = public_host(comparable)
         except SourceFailure:
             host = "[URL không hợp lệ/không hỗ trợ]"
-        if host not in allowed and host.removeprefix("www.") not in allowed:
+        if not _within(host, allowed):
             signals.append(
                 _signal(
                     "JOB_APPLICATION_DOMAIN_MISMATCH",
@@ -293,7 +306,11 @@ async def verify(
                             continue
                     except ValueError:
                         continue
-                if public_host(posting.url) not in {public_host(u) for u in profile.careers_urls}:
+                try:
+                    posting_host = public_host(posting.url)
+                except SourceFailure:
+                    continue  # One malformed posting must not hide the rest of the page.
+                if posting_host not in {public_host(u) for u in profile.careers_urls}:
                     continue
                 job.status = "CORROBORATED"
                 job.summary_vi = "Tìm thấy vị trí tương ứng trên nguồn tuyển dụng chính thức."

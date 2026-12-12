@@ -406,3 +406,83 @@ def test_malformed_source_salary_and_deep_json_do_not_create_false_mismatch() ->
         facts, '<script type="application/ld+json">' + "[" * 1500 + "0" + "]" * 1500 + "</script>"
     )
     assert job.status == "UNKNOWN" and not signals
+
+
+# ---- TK-J01 regressions (lỗi thật tìm bằng probe, 2026-12-12) ----
+
+
+def facts(**extra: object) -> JobFacts:
+    return JobFacts.model_validate(
+        {"company_name": "Doanh nghiệp mẫu", "job_title": "Kế toán", **extra}
+    )
+
+
+def test_malformed_posting_url_does_not_hide_valid_posting_on_same_page() -> None:
+    page = posting(url="ftp://careers.employer.example.org/x") + posting()
+    _, job, signals = run_check(facts(), page)
+    assert job.status == "CORROBORATED"
+    assert job.posting_url == ROOT + "jobs/accountant"
+    assert signals == []
+
+
+def test_json_ld_type_list_is_read_as_job_posting() -> None:
+    _, job, _ = run_check(facts(), posting(**{"@type": ["JobPosting", "Thing"]}))
+    assert job.status == "CORROBORATED"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://jobs.employer.example.org/apply",
+        "https://www.employer.example.org/tuyen-dung",
+        "https://careers.employer.example.org/jobs/1",
+        "http://employer.example.org/apply",
+    ],
+)
+def test_official_subdomain_application_link_is_not_a_mismatch(url: str) -> None:
+    company, job, signals = run_check(facts(application_urls=[url]), posting())
+    assert company.status == "CORROBORATED"
+    assert job.status == "CORROBORATED"
+    assert signals == []
+
+
+@pytest.mark.parametrize("domain", ["employer.example.org", "hr.employer.example.org"])
+def test_official_email_domain_or_subdomain_is_not_a_mismatch(domain: str) -> None:
+    company, _, signals = run_check(facts(email_domains=[domain]), posting())
+    assert company.status == "CORROBORATED"
+    assert signals == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://employer.example.org.evil.example/apply",
+        "https://xemployer.example.org/apply",
+        "https://employer-example.org/apply",
+        "https://employer.example.com/apply",
+        "javascript:alert(1)",
+    ],
+)
+def test_lookalike_application_link_is_still_a_mismatch(url: str) -> None:
+    company, job, signals = run_check(facts(application_urls=[url]), posting())
+    assert company.status == "MISMATCH"
+    assert job.status == "MISMATCH"
+    assert [s.code for s in signals] == ["JOB_APPLICATION_DOMAIN_MISMATCH"]
+    assert all(not s.hard for s in signals)
+
+
+@pytest.mark.parametrize(
+    "domain", ["employer-example.org", "xemployer.example.org", "employer.example.org.evil.example"]
+)
+def test_lookalike_email_domain_is_still_a_mismatch(domain: str) -> None:
+    company, _, signals = run_check(facts(email_domains=[domain]), posting())
+    assert company.status == "MISMATCH"
+    assert [s.code for s in signals] == ["JOB_CONTACT_DOMAIN_MISMATCH"]
+
+
+def test_bundled_reference_catalog_loads_with_checked_official_sources() -> None:
+    profiles = {p.name: p for p in ReferenceCatalog.load().profiles}
+    assert {"Tập đoàn FPT", "Vietcombank"} <= set(profiles)
+    for profile in profiles.values():
+        assert public_host(profile.source_url).removeprefix("www.") in profile.official_domains
+        date.fromisoformat(profile.checked_at)
