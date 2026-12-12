@@ -474,6 +474,59 @@ describe("API boundary", () => {
     expect(body.get("module_hint")).toBe("voice_scam");
     expect(body.has("fixtureId")).toBe(false);
   });
+  it("keeps a bonafide-like acoustic result separate from a dangerous transcript", () => {
+    const response = parseApiResponse({ ...result(), transcript_masked_vi: "Gửi mã OTP cho tôi",
+      voice_assessment: {
+        model: "Ishiki Compact", status: "SCORED_PILOT", authenticity: "UNKNOWN", vietnamese_validated: false,
+        duration_seconds: 5, elapsed_seconds: 2, error_code: null, limitations_vi: [],
+        pilot_detection: { score: -0.5, threshold: -0.1677, decision: "BONAFIDE_LIKE", analyzed_seconds: 4.0375,
+          scope: "first_window_64600", calibration_scope: "pilot_development", manifest_sha256: "a".repeat(64) },
+      },
+    });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("voice"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Chưa thấy dấu hiệu giọng tổng hợp");
+    expect(html).toContain("Nội dung lời nói");
+    expect(html).toContain("Gửi mã OTP cho tôi");
+    expect(html).toContain("Nguy cơ cao");
+    expect(html).not.toContain("<details open");
+    expect(html).not.toMatch(/\d+(?:[.,]\d+)?%/);
+  });
+  it("keeps transcript warnings when the acoustic worker is unavailable", () => {
+    const response = parseApiResponse({ ...result(), status: "PARTIAL", transcript_masked_vi: "Gửi mã OTP",
+      voice_assessment: { model: "Ishiki Compact", status: "NEED_REVIEW", authenticity: "UNKNOWN", vietnamese_validated: false,
+        duration_seconds: 3, elapsed_seconds: 1, error_code: "MODEL_ENV_UNAVAILABLE", limitations_vi: [] },
+    });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("voice"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Model chưa sẵn sàng");
+    expect(html).toContain("Nguy cơ cao");
+    expect(html).toContain("Gửi mã OTP");
+    expect(html).not.toContain("Có dấu hiệu giọng tổng hợp");
+  });
+  it.each([false, true])("shows explicit optional consent and honest loading feedback: busy=%s", (busy) => {
+    const noop = () => {};
+    const html = renderToStaticMarkup(createElement(AnalysisForm, {
+      config: screenById("voice"), draft: { ...EMPTY_DRAFT,
+        file: { file: new File(["test"], "voice.wav", { type: "audio/wav" }), url: "blob:test", duration: 5 } },
+      active: true, busy, loadingSample: false, canSubmit: true, fieldError: null,
+      samples: [], formRef: null, submitRef: null,
+      onText: noop, onUrl: noop, onLinkMode: noop, onJobMode: noop, onFile: noop,
+      onAudioExternalAi: noop, onRemoveFile: noop, onViewImage: noop, onClear: noop,
+      onSubmit: noop, onCancel: noop, onPickSample: noop,
+    }));
+    expect(html).toContain("Tôi đồng ý gửi bản ghi tới Gemini");
+    expect(html).not.toMatch(/<input[^>]*type="checkbox"[^>]*\schecked/);
+    expect(html).toContain(`aria-busy="${busy}"`);
+    expect(html).not.toContain("Ví dụ");
+    if (busy) {
+      expect(html).toContain("Đang phân tích bản ghi");
+      expect(html).toContain("Hủy");
+      expect(html).not.toMatch(/\d+%/);
+    } else expect(html).toContain("Kiểm tra giọng nói");
+  });
   it("maps evidence, severity, mode and contributors without inventing a score", () => {
     const parsed = parseApiResponse(result());
     expect(parsed.signals[0].evidence).toEqual([{ kind: "quote", text: "Gửi mã OTP" }]);

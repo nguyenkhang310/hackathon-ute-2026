@@ -9,6 +9,7 @@ import ScamExplanation from './ScamExplanation'
 import I from './icons'
 import PhishingDetails from './PhishingDetails'
 import JobDetails from './JobDetails'
+import VoiceDetails from './VoiceDetails'
 
 interface Props {
   ref?: Ref<HTMLElement>
@@ -69,9 +70,15 @@ function visibleResultReasons(r: AnalyzeResponse, screen: ScreenConfig): string[
 function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
   const clearJob = screen.id === 'job' && clearJobObservation(r)
   const warn = r.risk_level === 'SUSPICIOUS' || r.risk_level === 'DANGEROUS'
-  const verdict = clearJob ? CLEAR_JOB.title : jobHeadline(r)?.label ?? (r.receipt_assessment && r.risk_level === 'UNKNOWN'
+  const verdict = screen.id === 'voice' ? 'Kết quả bản ghi' : clearJob ? CLEAR_JOB.title : jobHeadline(r)?.label ?? (r.receipt_assessment && r.risk_level === 'UNKNOWN'
     ? 'Chứng từ cần đối chiếu' : RISK[r.risk_level].label)
   const lines = [`ShipCODE SENTINAL · ${screen.nav}`, `Kết quả: ${verdict}`]
+  if (screen.id === 'voice') {
+    const pilot = r.voice_assessment?.pilot_detection
+    lines.push(`Âm thanh: ${pilot ? pilot.decision === 'SPOOF_LIKE' ? 'Có dấu hiệu giọng tổng hợp' : 'Chưa thấy dấu hiệu giọng tổng hợp' : 'Chưa có kết luận'}.`)
+    lines.push(`Nội dung lời nói: ${r.transcript_masked_vi ? RISK[r.risk_level].label : 'Chưa có bản chép lời'}.`)
+    lines.push('Không xác nhận danh tính hoặc kết luận giọng thật/giả.')
+  }
   if (r.status === 'PARTIAL' && !clearJob) lines.push('Lưu ý: Một phần nội dung chưa được kiểm tra.')
   if (r.receipt_assessment) lines.push('Chứng từ: chưa xác minh tiền vào hoặc tính xác thực của ảnh.')
   if (clearJob) {
@@ -127,7 +134,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
   const hasExplanation = explanation.findings.length > 0
   const onlyPhishing = r.modules_run.length === 1 && r.modules_run[0] === 'phishing' && !!r.phishing_details
   const showEvidence = !compactJob && !onlyPhishing && (!hasExplanation || r.signals.some(s => s.module !== 'scam_assistant'))
-  const visibleReasons = clearJob ? [] : showEvidence ? reasons : !compactJob && !onlyPhishing && r.status === 'PARTIAL' ? reasons.slice(-1) : []
+  const visibleReasons = clearJob || (screen.id === 'voice' && !r.transcript_masked_vi) ? [] : showEvidence ? reasons : !compactJob && !onlyPhishing && r.status === 'PARTIAL' ? reasons.slice(-1) : []
   const recs = clearJob ? [] : r.recommendations_vi.slice(0, onlyPhishing ? 1 : 3)
   const statuses = r.module_statuses.length
     ? r.module_statuses
@@ -156,7 +163,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-medium text-muted">Kết quả{r.analysis_mode === 'MOCK' ? ' · Ví dụ có sẵn' : ''}</p>
           <h2 id={headingId} className={`text-[20px] leading-snug font-medium sm:text-[22px] ${tone.title}`}>
-            {clearJob ? CLEAR_JOB.title
+            {screen.id === 'voice' ? 'Kết quả bản ghi' : clearJob ? CLEAR_JOB.title
               : compactJob && r.risk_level === 'UNKNOWN'
               ? r.job_details?.read_method === 'UNREADABLE' ? 'Chưa đọc được bài' : 'Cần xác minh nhà tuyển dụng'
               : compactJob ? RISK[r.risk_level].label
@@ -184,24 +191,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </p>
         )}
 
-        {r.voice_assessment && <div className={`mt-4 rounded-[14px] border p-4 text-[14px] ${r.voice_assessment.pilot_detection?.decision === 'SPOOF_LIKE' ? 'border-amber-300 bg-amber-50' : 'border-line bg-white'}`}>
-          <h3 className="font-medium text-navy">Phân tích âm thanh thử nghiệm · {r.voice_assessment.model}</h3>
-          <p className="mt-2 font-medium">{r.voice_assessment.pilot_detection
-            ? r.voice_assessment.pilot_detection.decision === 'SPOOF_LIKE'
-              ? 'Có dấu hiệu giọng tổng hợp theo ngưỡng pilot.'
-              : 'Chưa thấy dấu hiệu giọng tổng hợp theo ngưỡng pilot.'
-            : r.voice_assessment.status === 'SCORED_UNVALIDATED' ? 'Đã có điểm thử nghiệm; cần xác minh độc lập.' : 'Chưa đủ điều kiện chạy model âm thanh.'}</p>
-          <p className="mt-1 text-[13px] text-muted">{r.voice_assessment.pilot_detection
-            ? `Đã xét ${r.voice_assessment.pilot_detection.analyzed_seconds.toFixed(2)} giây đầu. Kết quả pilot, không xác nhận giọng thật hay danh tính.`
-            : 'Chưa được xác nhận cho sử dụng thực tế trên tiếng Việt; không xác nhận danh tính người nói.'}</p>
-          <details className="mt-2 text-[12px] text-muted"><summary className="cursor-pointer">Chi tiết âm thanh</summary>
-            {r.voice_assessment.error_code && <p className="mt-2">Trạng thái: {r.voice_assessment.error_code}</p>}
-            <p>{r.voice_assessment.duration_seconds.toFixed(1)} giây · {r.voice_assessment.elapsed_seconds.toFixed(2)} giây xử lý</p>
-            {r.voice_assessment.acoustic_summary && <p>Chênh điểm thô spoof − bonafide: {r.voice_assessment.acoustic_summary.spoof_margin.toFixed(3)} (không phải xác suất).</p>}
-            {r.voice_assessment.pilot_detection && <p>Điểm thô {r.voice_assessment.pilot_detection.score.toFixed(3)} · ngưỡng {r.voice_assessment.pilot_detection.threshold.toFixed(3)}. Điểm cao hơn ngưỡng nghiêng về giọng tổng hợp; không phải xác suất.</p>}
-            {r.voice_assessment.limitations_vi.map(line => <p key={line} className="mt-1">{line}</p>)}
-          </details>
-        </div>}
+        {(screen.id === 'voice' || r.voice_assessment) && <VoiceDetails response={r} />}
         {r.receipt_assessment && <div className="evidence-row mt-4 text-[15px]">
           <h3 className="font-medium text-warn-ink">{r.receipt_assessment.document_type === 'invoice' ? 'Hóa đơn' : 'Biên lai chuyển tiền'} · Cần đối chiếu</h3>
           <p className="mt-1 text-ink">{r.receipt_assessment.document_type === 'invoice'
@@ -324,7 +314,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         )}
 
         <div className="result-disclosure mt-5">
-          {r.transcript_masked_vi && (
+          {r.transcript_masked_vi && screen.id !== 'voice' && (
             <details className="border-b border-line">
               <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 px-4 text-[16px] font-medium text-ink">
                 Nội dung ghi âm

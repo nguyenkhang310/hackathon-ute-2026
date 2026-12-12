@@ -303,6 +303,17 @@ export default function AnalysisScreen({
 
   return (
     <section hidden={!active} aria-label={config.nav} className="w-full min-w-0">
+      {config.id === "voice" && (
+        <div className="voice-intro mb-5 flex items-start gap-3 px-1">
+          <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-navy text-white">
+            <I.Waveform className="size-6" />
+          </span>
+          <div>
+            <h2 className="text-[23px] font-semibold tracking-tight text-navy">DeepVoice</h2>
+            <p className="mt-1 text-[15px] text-muted">Kiểm tra dấu hiệu giọng giả trong bản ghi cuộc gọi hoặc tin nhắn thoại.</p>
+          </div>
+        </div>
+      )}
       <AnalysisForm
         config={config}
         draft={draft}
@@ -332,8 +343,9 @@ export default function AnalysisScreen({
           setPhase("idle");
         }}
         onFile={handleFile}
+        onAudioExternalAi={(audioExternalAi) => setDraft((d) => ({ ...d, audioExternalAi }))}
         onRemoveFile={() => {
-          setDraft((d) => ({ ...d, file: null, fixtureId: null }));
+          setDraft((d) => ({ ...d, file: null, fixtureId: null, audioExternalAi: false }));
           setFieldError(null);
           setAnnounce("Đã xóa tệp.");
         }}
@@ -343,13 +355,6 @@ export default function AnalysisScreen({
         onCancel={() => abortRef.current?.abort()}
         onPickSample={pickSample}
       />
-
-      {config.kind === "media" && <div className="mt-3 px-2 text-[13px] text-muted">
-        <p>Phân tích âm thanh thử nghiệm; chưa xác minh giọng thật/giả tiếng Việt.</p>
-        <label className="mt-2 flex cursor-pointer items-start gap-2"><input type="checkbox" className="mt-1" checked={!!draft.audioExternalAi} disabled={busy}
-          onChange={e => setDraft(d => ({ ...d, audioExternalAi: e.target.checked }))} />
-          Đồng ý gửi bản ghi tới Gemini để đọc lời nói và tìm dấu hiệu lừa đảo.</label>
-      </div>}
 
       <div aria-live="polite" className="sr-only">
         {announce}
@@ -394,7 +399,7 @@ export default function AnalysisScreen({
           onViewImage={viewImage}
         />
       )}
-      {phase === "result" && result && <AgentSuggestion response={result.response} />}
+      {phase === "result" && result && config.id !== "voice" && <AgentSuggestion response={result.response} />}
     </section>
   );
 }

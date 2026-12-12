@@ -487,3 +487,43 @@ Còn NOT TESTED: phone camera thật, Safe Browsing live MATCH qua adapter, exte
 - **Quét QR và chữ giống nhau xử lý ra sao?** QR giải mã local lấy URL rồi dùng cùng pipeline, không cần Gemini OCR. Unicode có heuristic hữu hạn mixed-script/confusable; chưa bắt mọi kiểu giả chữ hay xác nhận brand impersonation.
 
 Skills thực đọc thủ công theo task: `repo-file-lifecycle`, `frontend-design`, `hackathon-guarded-data`, `hackathon-test-evidence`, `hackathon-threat-check`; nội dung được áp dụng theo write-set. Auto-trigger NOT VERIFIED. Danh sách agent thực tế và phân biệt CUSTOM/BUILT-IN ở HANDOFF cá nhân; không chỉnh TOML/skill runtime trong đợt này.
+
+## Bàn giao DeepVoice UI — 13/12/2026, nhánh long_fix
+
+Theo yêu cầu mới của Nghĩa: hoàn thiện màn upload DeepVoice trước, giữ pipeline Modal
+detached đang chạy; **chỉ push long_fix, không push main**. Đã merge origin/long_fix
+bằng f327a6f và giữ thay đổi Job của Long. Đợt này không sửa backend runtime/dependency.
+
+- Write-set UI: `AnalysisScreen.tsx`, `AnalysisForm.tsx`, `ResultCard.tsx`,
+  `VoiceDetails.tsx`, `index.css`, `apiResponse.test.ts` trong `frontend/web/src/`.
+  Tái sử dụng audio preview và client API; thêm dropzone, waveform animation, loading/Hủy,
+  Gemini consent tắt mặc định và bỏ consent khi đổi/xóa tệp. Âm thanh và nội dung lời nói
+  tách riêng; điểm thô/ngưỡng nằm trong chi tiết thu gọn, không trình bày thành xác suất.
+- Tài liệu runtime và demo: `backend/app/modules/voice_scam/README.md`.
+  Hướng dẫn cá nhân ở `GUIDE.md` được ignore. Giữ nguyên thay đổi chưa commit của
+  `docs/PRESENTATION_OUTLINE.md` và dữ liệu riêng của nkhang.
+- `npm test -- --run`: **94 tests / 5 files passed**. `npm run build`: TypeScript + Vite
+  thành công; còn cảnh báo bundle trên 500 kB. Không chạy lại toàn backend do không sửa
+  backend runtime. Không nhận số backend cũ làm bằng chứng mới.
+- Browser Chromium thật qua API loopback: bonafide_01 và voice_conversion_01 trả
+  HTTP 200 / REAL / Ishiki Compact / SCORED_PILOT, lần lượt BONAFIDE_LIKE và SPOOF_LIKE,
+  khoảng 3 giây mỗi lượt. Đã kiểm loading/Hủy hiện đúng, file sai bị chặn, mặc định không
+  external AI, consent reset, chi tiết đóng sẵn, mobile 390 × 844 không tràn, không lỗi JS.
+  Ca opt-in chặn network có chủ đích; **Gemini ASR live NOT_TESTED trong đợt UI**.
+- Sáu audio có nhãn và SHA-256 đã kiểm ở `docs-nghia/voice-data/demo/`, không commit.
+  Lấy theo sample ID trong pilot evaluation development, không lọc theo điểm; dùng
+  demo tích hợp, không coi là accuracy độc lập hoặc final test. Máy mới không có audio
+  chỉ nhờ pull source. Bản local vẫn dùng head pilot H100, không giả nhận checkpoint full.
+  Bốn file còn lại đã qua HTTP thật, đều 200/REAL/SCORED_PILOT; model báo nhầm
+  `bonafide_02.wav` thành SPOOF_LIKE, giữ nguyên mẫu/kết quả để giải thích false positive.
+- Modal: batch H100 32, checkpoint/Volume commit mỗi 1.024 dòng đã có trong a5cf709;
+  giữ controller `ap-kpDFzGKwBfcsT7J4X72las`. Lúc 02:14 giờ VN, ba worker còn
+  PREPARE_DATA, tổng 48.374/65.000 đầu vào (50k gốc + 15k stress), chưa có full_report.
+  Nhãn controller PARALLEL_CPU_AND_H100 không phải bằng chứng GPU đã được cấp.
+- Skills đọc thủ công và áp dụng: `ui-ux-pro-max`, `frontend-design`,
+  `repo-file-lifecycle`, `modal-run-lifecycle`. Không spawn thêm agent trong đợt này.
+
+Demo: mở `http://127.0.0.1:5173/#/voice`, chọn WAV/MP3 2–60 giây, nghe lại rồi kiểm tra;
+mở chi tiết để xem score/ngưỡng. Detector tìm dấu hiệu tổng hợp, không cần giọng mẫu
+đăng ký và không xác thực danh tính. Muốn tạo clone của thành viên cần bản ghi do chính
+người đó cung cấp/đồng ý; đợt này chưa tạo clone hoặc cài thêm TTS.

@@ -78,6 +78,47 @@
 }
 
 @layer components {
+  .voice-composer {
+    padding: 16px;
+  }
+
+  .voice-wave {
+    display: inline-flex;
+    height: 64px;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    color: var(--color-navy);
+  }
+
+  .voice-wave > span {
+    width: 5px;
+    border-radius: 8px;
+    background: currentColor;
+    opacity: 0.7;
+    transition: transform 180ms ease;
+  }
+
+  .voice-dropzone:hover .voice-wave > span:nth-child(even) {
+    transform: scaleY(1.15);
+  }
+
+  .voice-wave-processing {
+    height: 32px;
+    flex-shrink: 0;
+    gap: 3px;
+  }
+
+  .voice-wave-processing > span {
+    width: 3px;
+    animation: voice-processing 900ms ease-in-out infinite alternate;
+  }
+
+  @keyframes voice-processing {
+    from { transform: scaleY(0.5); }
+    to { transform: scaleY(1); }
+  }
+
   .app-backdrop {
     display: none;
   }
