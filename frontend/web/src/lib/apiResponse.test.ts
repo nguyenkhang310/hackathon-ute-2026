@@ -60,6 +60,53 @@ describe("Receipt content boundary", () => {
     expect(html).toContain("Nội dung còn thiếu");
     expect(html).not.toContain("<details open");
   });
+  it("explains an unverified invoice without calling it a completed bank transfer", () => {
+    const response = parseApiResponse({
+      ...result(), risk_level: "UNKNOWN", status: "NEED_REVIEW", signals: [],
+      reasons_vi: ["Đã đọc được nội dung hóa đơn; chưa xác minh tính xác thực."],
+      receipt_assessment: { ...receipt(), document_type: "invoice" },
+    });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("message"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain("Chứng từ cần đối chiếu");
+    expect(html).toContain("Chưa xác minh hóa đơn với đơn vị phát hành.");
+    expect(html).not.toContain("Ảnh biên lai chưa chứng minh tiền đã vào.");
+    expect(html).toContain("Đã đọc được nội dung hóa đơn");
+  });
+  it("shows the OCR failure and next action before any collapsed details", () => {
+    const response = parseApiResponse({
+      ...result(), risk_level: "UNKNOWN", status: "NEED_REVIEW", signals: [],
+      reasons_vi: ["Chưa đọc được chữ trong ảnh vì dịch vụ đọc ảnh chưa sẵn sàng."],
+      recommendations_vi: ["Thử lại sau hoặc nhập nội dung trong ảnh để kiểm tra bằng chữ."],
+      module_statuses: [{ module: "scam_assistant", status: "PARTIAL", error_code: "PROVIDER_UNAVAILABLE" }],
+    });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("message"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    const detailIndex = html.indexOf("<details");
+    expect(html).toContain("dịch vụ đọc ảnh chưa sẵn sàng");
+    expect(html).toContain("nhập nội dung trong ảnh");
+    expect(detailIndex < 0 || html.indexOf("dịch vụ đọc ảnh chưa sẵn sàng") < detailIndex).toBe(true);
+    expect(detailIndex < 0 || html.indexOf("nhập nội dung trong ảnh") < detailIndex).toBe(true);
+  });
+  it("keeps the image gap visible beside a sourced OTP warning", () => {
+    const gap = "Chưa đọc được nội dung đủ rõ từ ảnh.";
+    const response = parseApiResponse({
+      ...result(), status: "PARTIAL",
+      reasons_vi: ["Xin OTP", "Không chia sẻ mã bí mật", gap],
+      module_statuses: [{ module: "scam_assistant", status: "PARTIAL", error_code: "EXTRACTION_FAILED" }],
+    });
+    const html = renderToStaticMarkup(createElement(ResultCard, {
+      response, screen: screenById("message"), file: null, onCopy: () => {}, onViewImage: () => {},
+    }));
+    expect(html).toContain(gap);
+    const beforeGap = html.slice(0, html.indexOf(gap));
+    expect((beforeGap.match(/<details\b/gu) ?? []).length)
+      .toBe((beforeGap.match(/<\/details>/gu) ?? []).length);
+    expect(html).toContain("Một phần nội dung chưa được kiểm tra.");
+    expect(html).toContain("Gửi mã OTP");
+  });
 });
 
 describe("Phishing presentation", () => {

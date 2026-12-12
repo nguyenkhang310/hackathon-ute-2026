@@ -263,6 +263,15 @@ async def _finish(
             if result["risk_level"] == "SAFE":
                 result["risk_level"] = "UNKNOWN"
                 result["status"] = "NEED_REVIEW"
+            if not result["signals"]:
+                document = (
+                    "biên lai chuyển tiền"
+                    if receipt.document_type == "transfer_receipt"
+                    else "hóa đơn"
+                )
+                result["reasons_vi"] = [
+                    f"Đã đọc được nội dung {document}; chưa xác minh tính xác thực."
+                ]
             result["recommendations_vi"] = [
                 "Tự mở ứng dụng ngân hàng để kiểm tra tiền vào; "
                 "với hóa đơn, đối chiếu đơn vị phát hành qua kênh chính thức.",
@@ -285,8 +294,43 @@ async def _finish(
             for status in result["module_statuses"]:
                 if status["status"] == "SUCCEEDED":
                     status["status"] = "PARTIAL"
-                if status["error_code"] is None:
+                if extraction.error_code is not None and status["error_code"] in {
+                    None,
+                    "EXTRACTION_FAILED",
+                }:
                     status["error_code"] = extraction.error_code
+            if prepared.input_type == "image":
+                if extraction.text and extraction.text.strip():
+                    reason = "Chỉ đọc được một phần chữ trong ảnh; kết quả có thể thiếu cảnh báo."
+                    advice = (
+                        "Chụp rõ toàn bộ ảnh hoặc nhập thêm phần chữ còn thiếu rồi kiểm tra lại."
+                    )
+                elif (
+                    request.app.state.external_ai_allowed
+                    and not request.app.state.allow_external_media
+                ):
+                    reason = "Chưa đọc được chữ trong ảnh vì dịch vụ đọc ảnh đang tắt."
+                    advice = (
+                        "Nhập nội dung trong ảnh hoặc nhờ người vận hành bật dịch vụ đọc ảnh "
+                        "rồi thử lại."
+                    )
+                elif extraction.error_code == "PROVIDER_UNAVAILABLE":
+                    reason = "Chưa đọc được chữ trong ảnh vì dịch vụ đọc ảnh chưa sẵn sàng."
+                    advice = "Thử lại sau hoặc nhập nội dung trong ảnh để kiểm tra bằng chữ."
+                elif extraction.error_code in {"PROVIDER_TIMEOUT", "BUDGET_EXCEEDED"}:
+                    reason = (
+                        "Đọc ảnh quá thời gian hoặc hết lượt xử lý; ảnh chưa được phân tích đầy đủ."
+                    )
+                    advice = "Thử lại hoặc nhập nội dung trong ảnh để kiểm tra bằng chữ."
+                else:
+                    reason = "Chưa đọc được nội dung đủ rõ từ ảnh."
+                    advice = (
+                        "Chụp ảnh rõ hơn, đủ khung hoặc nhập nội dung trong ảnh rồi kiểm tra lại."
+                    )
+                result["reasons_vi"] = (
+                    [*result["reasons_vi"][:2], reason] if result["signals"] else [reason]
+                )[:3]
+                result["recommendations_vi"] = [advice, *result["recommendations_vi"]][:3]
     for field in ("reasons_vi", "recommendations_vi", "limitations_vi"):
         result[field] = list(dict.fromkeys(public_text(v, context) for v in result[field]))
     await _persist(request, prepared, result)
@@ -354,6 +398,15 @@ async def _media(request: Request, context: AnalysisContext) -> dict[str, Any]:
                                 extraction = ExtractionResult.model_validate(
                                     await extract_image_text(file, module_context(context))
                                 )
+                        except TimeoutError:
+                            extraction = ExtractionResult(
+                                complete=False,
+                                analysis_mode=context.analysis_mode,
+                                error_code="PROVIDER_TIMEOUT",
+                                limitations_vi=[
+                                    "Đọc ảnh quá thời gian; chưa có nội dung thay thế."
+                                ],
+                            )
                         except Exception:
                             extraction = ExtractionResult(
                                 complete=False,
@@ -365,8 +418,10 @@ async def _media(request: Request, context: AnalysisContext) -> dict[str, Any]:
                         extraction = ExtractionResult(
                             complete=False,
                             analysis_mode="RULES_ONLY",
-                            error_code="EXTRACTION_FAILED",
-                            limitations_vi=["OCR ngoài đang tắt; ảnh chỉ được thử giải QR local."],
+                            error_code="PROVIDER_UNAVAILABLE",
+                            limitations_vi=[
+                                "OCR ngoài chưa khả dụng; ảnh chỉ được thử giải QR local."
+                            ],
                         )
                 content = extraction.text or ""
                 extra_limits = []

@@ -211,6 +211,90 @@ def test_image_uses_same_budget_deletes_file_and_handles_unreadable(fail, comple
 
 
 @pytest.mark.parametrize(
+    "failure,expected_code,cause_words",
+    [
+        ("disabled", "PROVIDER_UNAVAILABLE", ("đang tắt",)),
+        ("missing", "PROVIDER_UNAVAILABLE", ("chưa sẵn sàng", "chưa có", "chưa khả dụng")),
+        (
+            "unavailable",
+            "PROVIDER_UNAVAILABLE",
+            ("chưa sẵn sàng", "không khả dụng", "chưa khả dụng"),
+        ),
+        ("timeout", "PROVIDER_TIMEOUT", ("quá thời gian", "hết thời gian")),
+        ("budget", "BUDGET_EXCEEDED", ("giới hạn", "ngân sách", "lượt")),
+        ("unreadable", "EXTRACTION_FAILED", ("đủ rõ", "không đọc được", "chưa đọc được")),
+    ],
+)
+def test_image_failure_explains_ocr_gap_and_next_step(failure, expected_code, cause_words):
+    class FailedOCR(FakeProvider):
+        async def extract_image_text(self, file, context):
+            result = await super().extract_image_text(file, context)
+            if failure == "timeout":
+                raise TimeoutError
+            if failure == "budget":
+                raise AnalysisFailure("BUDGET_EXCEEDED")
+            return result
+
+    provider = (
+        None if failure == "missing" else FailedOCR(fail=failure == "unavailable", complete=False)
+    )
+    settings = {"ALLOW_EXTERNAL_MEDIA": "false" if failure == "disabled" else "true"}
+    with TestClient(
+        create_app(provider=provider, load_environment=False, settings=settings)
+    ) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            data={"input_type": "image"},
+            files={"file": ("receipt.png", png(), "image/png")},
+        )
+    data = response.json()
+    assert response.status_code == 200
+    assert data["risk_level"] == "UNKNOWN" and data["status"] == "NEED_REVIEW"
+    assert data["signals"] == [] and data.get("receipt_assessment") is None
+    reasons = " ".join(data["reasons_vi"]).casefold()
+    advice = " ".join(data["recommendations_vi"]).casefold()
+    assert "ảnh" in reasons and any(word in reasons for word in cause_words)
+    assert any(word in advice for word in ("nhập", "chụp", "thử lại"))
+    if failure == "disabled":
+        assert "bật" in advice
+    assert len(data["reasons_vi"]) <= 3 and len(data["recommendations_vi"]) <= 3
+    assert data["module_statuses"] and all(
+        status["status"] == "PARTIAL" and status["error_code"] == expected_code
+        for status in data["module_statuses"]
+    )
+    if provider is not None:
+        if failure == "disabled":
+            assert not provider.contexts and not provider.files
+        else:
+            assert provider.files and all(not path.exists() for path in provider.files)
+            assert all(context.validated_file is None for context in provider.contexts)
+            assert provider.contexts[0].budget.calls_used == 1
+
+
+def test_unreadable_image_with_otp_caption_keeps_hard_warning_and_explains_image_gap():
+    provider = FakeProvider(complete=False)
+    with TestClient(create_app(provider=provider, load_environment=False, settings={})) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            data={"input_type": "image", "text": OTP},
+            files={"file": ("message.png", png(), "image/png")},
+        )
+    data = response.json()
+    assert response.status_code == 200
+    assert data["risk_level"] == "DANGEROUS" and data["status"] == "PARTIAL"
+    assert any(signal["hard"] and signal["code"] == "SA_OTP_REQUEST" for signal in data["signals"])
+    assert any("otp" in reason.casefold() for reason in data["reasons_vi"])
+    assert any("ảnh" in reason and "chưa đọc" in reason.casefold() for reason in data["reasons_vi"])
+    assert any(
+        "nhập" in item.casefold() or "chụp" in item.casefold()
+        for item in data["recommendations_vi"]
+    )
+    assert len(data["reasons_vi"]) <= 3 and len(data["recommendations_vi"]) <= 3
+    assert any("lời nhập" in limitation for limitation in data["limitations_vi"])
+    assert provider.files and all(not path.exists() for path in provider.files)
+
+
+@pytest.mark.parametrize(
     "payload",
     [
         {"input_type": "text", "text": ""},
@@ -419,7 +503,43 @@ def test_receipt_text_is_unverified_needs_review_and_does_not_expose_values():
     assert report["document_type"] == "transfer_receipt"
     assert report["settlement"] == report["image_authenticity"] == "UNVERIFIED"
     assert report["extraction_complete"] is True
+    assert any(
+        "biên lai chuyển tiền" in item.casefold() and "chưa xác minh" in item.casefold()
+        for item in data["reasons_vi"]
+    )
     assert any("ứng dụng ngân hàng" in item for item in data["recommendations_vi"])
+    for private in ("250000", "synthetic-private-ref", "090123456789", "synthetic-bank"):
+        assert private not in response.text
+
+
+def test_receipt_image_explains_document_without_claiming_payment_or_authenticity():
+    class ReceiptProvider(FakeProvider):
+        async def extract_image_text(self, file, context):
+            await super().extract_image_text(file, context)
+            return ExtractionResult(text=RECEIPT, complete=True, analysis_mode="REAL")
+
+    provider = ReceiptProvider()
+    with TestClient(create_app(provider=provider, load_environment=False, settings={})) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            data={"input_type": "image"},
+            files={"file": ("receipt.png", png(), "image/png")},
+        )
+    data = response.json()
+    assert response.status_code == 200
+    assert data["risk_level"] == "UNKNOWN" and data["status"] == "NEED_REVIEW"
+    assert data["signals"] == []
+    assert any(
+        "biên lai chuyển tiền" in item.casefold() and "chưa xác minh" in item.casefold()
+        for item in data["reasons_vi"]
+    )
+    report = data["receipt_assessment"]
+    assert report["document_type"] == "transfer_receipt" and report["extraction_complete"]
+    assert report["settlement"] == report["image_authenticity"] == "UNVERIFIED"
+    assert any("ứng dụng ngân hàng" in item for item in data["recommendations_vi"])
+    assert provider.contexts[0] is provider.contexts[1]
+    assert provider.contexts[0].budget.calls_used == 2
+    assert provider.files and all(not path.exists() for path in provider.files)
     for private in ("250000", "synthetic-private-ref", "090123456789", "synthetic-bank"):
         assert private not in response.text
 
@@ -470,5 +590,9 @@ def test_incomplete_receipt_ocr_or_caption_cannot_become_complete_or_safe(source
     assert data["risk_level"] == "UNKNOWN" and data["status"] == "PARTIAL"
     assert data["receipt_assessment"]["extraction_complete"] is False
     assert data["receipt_assessment"]["image_authenticity"] == "UNVERIFIED"
+    gap_words = "một phần" if source == "ocr" else "chưa đọc"
+    assert any(
+        "ảnh" in item.casefold() and gap_words in item.casefold() for item in data["reasons_vi"]
+    )
     assert provider.files and all(not path.exists() for path in provider.files)
     assert "090123456789" not in response.text

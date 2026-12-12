@@ -135,6 +135,11 @@ def test_real_extraction_does_not_hide_mock_or_replace_module_failure(monkeypatc
     extraction = ExtractionResult(
         complete=False, analysis_mode="REAL", error_code="EXTRACTION_FAILED"
     )
-    asyncio.run(analysis._finish(None, PreparedInput(input_type="image"), context, extraction))
+    request = SimpleNamespace(
+        app=SimpleNamespace(
+            state=SimpleNamespace(external_ai_allowed=True, allow_external_media=True)
+        )
+    )
+    asyncio.run(analysis._finish(request, PreparedInput(input_type="image"), context, extraction))
     assert captured["analysis_mode"] == "MOCK"
     assert captured["module_statuses"] == [{"status": "FAILED", "error_code": "MODULE_TIMEOUT"}]

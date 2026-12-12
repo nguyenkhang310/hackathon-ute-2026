@@ -82,6 +82,13 @@ Python 3.12, uv, Node >=22.12 và PostgreSQL. Copy `.env.example` thành `.env` 
 
 Máy mới có Docker Desktop đang chạy: trong `.env`, đặt `POSTGRES_PASSWORD` riêng, giữ `POSTGRES_DB=shipcode_sentinal`, `POSTGRES_USER=shipcode`, `POSTGRES_PORT=5432`, rồi đặt `DATABASE_URL=postgresql+asyncpg://shipcode:MAT_KHAU_CUA_BAN@127.0.0.1:5432/shipcode_sentinal` tương ứng. Dùng mật khẩu URL-safe hoặc percent-encode khi đưa vào DSN. Tại root:
 
+**Kiểm tra trước:** `docker ps -a --filter name=shipcode-sentinal-postgres`. Nếu máy đã
+có container đúng của dự án (như máy Nghĩa), dùng `docker start shipcode-sentinal-postgres`
+khi cần và `docker ps --filter name=shipcode-sentinal-postgres` để xem trạng thái.
+Giữ credential trong `.env` tương ứng database hiện hữu; đổi `POSTGRES_USER/PASSWORD`
+không đổi tài khoản trong volume đã có. Chỉ chạy khối Compose dưới đây khi **chưa có**
+container. Container được tạo ngoài Compose sẽ không xuất hiện trong `docker compose ps`.
+
 ```powershell
 docker compose config --quiet
 docker compose up -d postgres
@@ -101,6 +108,11 @@ uv sync --frozen --extra qr
 ```
 
 Alembic đọc biến môi trường, không tự nạp root `.env`; có thể nạp an toàn bằng python-dotenv trong process rồi gọi Alembic, không đưa secret vào tham số lệnh. HTTP startup tự đọc root `.env`. Trong terminal khác:
+
+Nếu cổng 8000 báo `WinError 10048`, backend cũ vẫn chiếm cổng. Dừng đúng terminal backend
+bằng `Ctrl+C`, rồi khởi động lại lệnh uvicorn để nạp `.env` mới. Đừng mở thêm server trên
+cùng cổng. `uv sync --extra qr` có thể gỡ thư viện train không được chọn; model Random
+Forest JSON vẫn suy luận được, chỉ train lại mới cần `--extra training`.
 
 ```powershell
 cd frontend/web
@@ -143,7 +155,21 @@ Dashboard riêng tạo snapshot chỉ đọc của ba bảng metadata, phân b�
 Start-Process ../docs-nghia/evaluation/dashboard.html
 ```
 
-Chạy lại CLI để refresh. File nằm trong thư mục ignored, không publish hoặc push; không có raw input/ảnh/prompt/key. Không phải public history API hoặc trang quản trị có auth. Muốn xem trực tiếp bảng bằng DBeaver/pgAdmin, dùng credential local trong `.env`, database `shipcode_sentinal`; không chia sẻ DSN chứa mật khẩu.
+Chạy lại CLI để refresh. File nằm trong thư mục ignored, không publish hoặc push; không có raw input/ảnh/prompt/key. Không phải public history API hoặc trang quản trị có auth.
+
+PostgreSQL là database server trong Docker, không phải file `.sqlite` để mở trực tiếp.
+Xem bảng bằng DBeaver, pgAdmin hoặc extension PostgreSQL của VS Code: kết nối host
+`127.0.0.1`, port `5432` (hoặc `POSTGRES_PORT`), database `shipcode_sentinal`, username và
+password từ `.env`. Chọn schema `public` → Tables → `analysis_case`, `signal`,
+`module_execution` → View Data. Với máy Nghĩa hiện tại, user là `shipcode_app`.
+Chỉ kết nối local; không chia sẻ DSN chứa mật khẩu. Ví dụ truy vấn chỉ đọc:
+
+```sql
+SELECT id, risk_level, created_at
+FROM analysis_case
+ORDER BY created_at DESC
+LIMIT 20;
+```
 
 Extension thật theo [hướng dẫn Load unpacked](frontend/extension/README.md): chọn `frontend/extension`, copy ID vào `CHROME_EXTENSION_ID` trong root `.env`, restart backend rồi **Kiểm tra link**. Chỉ gửi theo thao tác người dùng, không tự chặn truy cập và chưa có Chrome Web Store/production backend.
 

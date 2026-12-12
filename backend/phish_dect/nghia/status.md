@@ -1,5 +1,63 @@
 # ShipCODE SENTINAL — Status Trung Nghĩa
 
+## Checkpoint hiện hành — sửa OCR/runtime và kiểm chạy thật
+
+Ngày 12/12/2026 (giờ Việt Nam), baseline `3172bc5`. Manager/Writer báo cáo;
+**không phải Gatekeeper PASS**. Nghĩa tiếp quản Assistant theo user giao; không sửa
+Job/Voice/app native. Các checkpoint dưới đây là lịch sử.
+
+- **N-SA01 DONE trong phạm vi nội dung:** hóa đơn/biên lai có nhận xét rõ, UNKNOWN
+  hiện “Chứng từ cần đối chiếu”. Hai cờ tiền/ảnh luôn UNVERIFIED; không xác minh ngân
+  hàng, hóa đơn thuế hoặc phát hiện chỉnh sửa pixel.
+- **N-SA02 DONE hồi quy OCR:** hiển thị nguyên nhân/hành động khi tắt OCR, thiếu
+  provider, timeout, hết budget, ảnh mờ/đọc một phần. Giữ typed error và hard OTP từ
+  caption. Reviewer phát hiện catalog OTP che lý do ảnh; đã sửa và có regression
+  xác nhận dòng này ngoài details. Không đổi contract/risk policy.
+- **Runtime VERIFIED:** dừng backend cũ PID10944 (OCR tắt), khởi động lại để nạp env.
+  Gemini configured/OCR enabled đã kiểm thêm bằng các lượt HTTP thật, không chỉ
+  health. Env/example cùng tên biến; template giữ mock/media false, local bật thật.
+  Bốn key cấu hình; chưa kiểm cạn quota/reset live từng key.
+- **Docker VERIFIED hiện hữu:** PostgreSQL17.12 loopback5432, migration
+  `0001_analysis_metadata`, 127 case trước smoke. Container tạo ngoài Compose nên
+  Compose báo trùng tên; giữ nguyên container/volume/data. README tách máy cũ và
+  fresh-install; không xóa/cài lại database.
+- **Telegram VERIFIED live trong chat riêng:** sửa token từ nhầm biến allowlist về TELEGRAM_BOT_TOKEN;
+  getMe HTTP200 đúng @shipcode_sentinel_bot. Nonce của Nghĩa xác minh chat riêng,
+  lưu allowlist ID số. Text qua backend thật và reply đã giao. Ảnh user gửi qua bot
+  trả DANGEROUS/ANALYZED/REAL, nhận diện transfer_receipt và đã gửi reply thành công.
+  Không suy ra ảnh giả hoặc xác minh tiền vào từ kết quả này. Token cần thay do giá trị đã xuất hiện ở output chẩn đoán khi nằm
+  nhầm trường ID; không lặp giá trị trong tài liệu.
+
+| Kiểm tra mới | Kết quả quan sát | Giới hạn |
+| --- | --- | --- |
+| Scoped backend: Phishing/Job/Assistant/provider/database/bot/tests | **1.734 passed +198 subtests**, 82,68s, exit0; gồm 9 PostgreSQL tests thật | Không gồm toàn repo Voice/worker/native; 1 warning Starlette/httpx |
+| Lượt đầu full scope | 1 failed,1.733 passed +198 subtests | Fixture cũ truyền None thay Request; QA cập nhật state giả, giữ assertion; rerun xanh |
+| CUSTOM qa-tester | HTTP43 passed,5,17s; visual fixture12 passed,2,45s | Fake provider/offline; không đo OCR accuracy |
+| Web/extension | **66 web tests**, TypeScript/Vite build, **8 extension tests** đạt | Điện thoại/Chrome profile của user vẫn cần tự thử |
+| Gemini + HTTP + PostgreSQL thật | **4/4 synthetic đạt**: phòng tránh SAFE, receipt ép giao hàng SUSPICIOUS, invoice UNKNOWN, ảnh mờ UNKNOWN | Model gemini-3-flash-preview; không accuracy/SLA |
+| Chrome thật + backend Gemini | Hai ảnh receipt/unreadable POST200; thông báo nhìn thấy, desktop1440/mobile390 không tràn | Mobile emulation, chưa camera điện thoại |
+| Telegram thật | getMe đúng bot; text và ảnh private đi qua backend REAL, reply gửi thành công | Không lưu ảnh/nội dung/ID chat; chưa kiểm quota cạn hoặc group/public |
+| Lint/type/config | Ruff source/tests, API mypy, diff check, compose config exit0 | Phạm vi file thay đổi |
+
+Lệnh từ backend: `.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider -q app/modules/phishing app/modules/job_scam app/modules/scam_assistant app/services/ai_provider/test_provider.py app/database app/bots tests`.
+DB thật cần `PHISHING_TEST_DATABASE_URL` nạp kín từ DATABASE_URL local; suite tắt
+external key trong process. Không in DSN, không lấy mock làm bằng chứng DB.
+
+Write-set: API analysis, HTTP/visual tests, web ResultCard/apiResponse tests,
+env.example, README, Assistant INTEGRATION và status này. GUIDE/HANDOFF/report vẫn
+ignored; dữ liệu untracked của NK giữ nguyên. Không thêm dependency/schema/source
+file. Root tích hợp; CUSTOM qa-tester chỉ test, CUSTOM reviewer chỉ đọc. Không spawn
+mới/TOML/fallback. Skills đọc thủ công: repo-file-lifecycle, guarded-data,
+test-evidence, frontend-design; reviewer threat-check. Auto-trigger NOT VERIFIED.
+
+Nắm để báo cáo: OCR đọc chữ → detector tìm dấu hiệu → server giữ risk → DB lưu
+metadata che → UI/bot hiển thị. UNKNOWN không an toàn; ảnh biên lai không chứng minh
+tiền vào. Còn camera điện thoại, chất lượng dữ liệu thực và
+production/HTTPS cần manual; Voice thuộc owner riêng. Chi tiết chạy tại README và
+GUIDE private. Chưa tuyên bố đóng toàn bộ backend hoặc nghiệm thu Voice.
+
+---
+
 ## Đợt mới nhất — tiếp quản Assistant/OCR, biên lai và Telegram
 
 Ngày 12/12/2026, giờ Việt Nam. User giao Nghĩa nhận phần Assistant/OCR còn thiếu của Nguyên Khang; Khang chuyển sang DeepVoice. Baseline `6087b32`; implementation `f1483d0`; merge `9607cc4` đã nhận Job mới `09da70b` và bàn giao Voice `96160fb`. Không sửa source Job/Voice của đồng đội. Báo cáo Writer/Manager, **không phải Gatekeeper PASS**.

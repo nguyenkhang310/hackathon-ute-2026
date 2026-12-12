@@ -59,7 +59,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function summarize(r: AnalyzeResponse, screen: ScreenConfig) {
   const warn = r.risk_level === 'SUSPICIOUS' || r.risk_level === 'DANGEROUS'
-  const verdict = jobHeadline(r)?.label ?? RISK[r.risk_level].label
+  const verdict = jobHeadline(r)?.label ?? (r.receipt_assessment && r.risk_level === 'UNKNOWN'
+    ? 'Chứng từ cần đối chiếu' : RISK[r.risk_level].label)
   const lines = [`ShipCODE SENTINAL · ${screen.nav}`, `Kết quả: ${verdict}`]
   if (r.status === 'PARTIAL') lines.push('Lưu ý: Một phần nội dung chưa được kiểm tra.')
   if (r.receipt_assessment) lines.push('Chứng từ: chưa xác minh tiền vào hoặc tính xác thực của ảnh.')
@@ -101,6 +102,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
   const hasExplanation = explanation.findings.length > 0
   const onlyPhishing = r.modules_run.length === 1 && r.modules_run[0] === 'phishing' && !!r.phishing_details
   const showEvidence = !onlyPhishing && (!hasExplanation || r.signals.some(s => s.module !== 'scam_assistant'))
+  const visibleReasons = showEvidence ? reasons : r.status === 'PARTIAL' ? reasons.slice(-1) : []
   const recs = r.recommendations_vi.slice(0, 3)
   const statuses = r.module_statuses.length
     ? r.module_statuses
@@ -129,7 +131,7 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-medium text-muted">Kết quả{r.analysis_mode === 'MOCK' ? ' · Ví dụ có sẵn' : ''}</p>
           <h2 id={headingId} className={`text-[20px] leading-snug font-medium sm:text-[22px] ${tone.title}`}>
-            {job?.label ?? tone.label}
+            {job?.label ?? (r.receipt_assessment && r.risk_level === 'UNKNOWN' ? 'Chứng từ cần đối chiếu' : tone.label)}
           </h2>
           {job && <p className="text-[13px] text-muted">{job.note}</p>}
         </div>
@@ -166,7 +168,9 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
         </div>}
         {r.receipt_assessment && <div className="rise-in mt-4 rounded-[14px] border border-amber/30 bg-warn-bg p-4 text-[14px]">
           <h3 className="font-medium text-warn-ink">{r.receipt_assessment.document_type === 'invoice' ? 'Hóa đơn' : 'Biên lai chuyển tiền'} · Cần đối chiếu</h3>
-          <p className="mt-1 text-ink">Ảnh biên lai chưa chứng minh tiền đã vào.</p>
+          <p className="mt-1 text-ink">{r.receipt_assessment.document_type === 'invoice'
+            ? 'Chưa xác minh hóa đơn với đơn vị phát hành.'
+            : 'Ảnh biên lai chưa chứng minh tiền đã vào.'}</p>
           <details className="mt-2 text-[13px] text-muted">
             <summary className="cursor-pointer">Đã đọc được gì?</summary>
             <p className="mt-2">Nhãn thông tin: {r.receipt_assessment.observed_fields.map(f => receiptFields[f]).join(' · ')}.</p>
@@ -175,10 +179,10 @@ export default function ResultCard({ ref, response: r, screen, file, embedded, o
           </details>
         </div>}
         {hasExplanation && <ScamExplanation explanation={explanation} />}
-        {showEvidence && reasons.length > 0 && (
+        {visibleReasons.length > 0 && (
           <Section title={warn ? 'Điểm đáng ngờ' : 'Nhận xét'}>
             <ul className="overflow-hidden rounded-[14px] border border-line bg-white">
-              {reasons.map((x) => (
+              {visibleReasons.map((x) => (
                 <li key={x} className="flex items-start gap-3 border-b border-line px-4 py-3 text-[17px] text-ink last:border-0">
                   {warn ? (
                     <I.ExclamationmarkTriangleFill className={`mt-1 size-4 shrink-0 ${tone.iconColor}`} />

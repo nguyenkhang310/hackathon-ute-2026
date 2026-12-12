@@ -9,8 +9,8 @@ Hai terminal, bắt đầu từ repo root. Nếu server đã chạy thì mở UR
 ```sh
 # Terminal backend
 cd backend
-uv sync --frozen
-uv run --frozen uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+uv sync --frozen --extra qr
+uv run --frozen --extra qr uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 ```sh
@@ -22,7 +22,7 @@ npm run dev
 
 Mở **http://127.0.0.1:5173/#/message**. Vite proxy `/api` đến cổng 8000; có thể đổi `VITE_API_PROXY_TARGET` trong `.env.local` phía web. Backend dùng Python 3.12 và `backend/uv.lock`, gồm `google-genai==2.34.0`; không cài SDK/venv production riêng cho Assistant.
 
-Root `.env` private mặc định dev `AI_PROVIDER=mock`, cấu hình mẫu `GEMINI_MODEL=gemini-3-flash-preview`, `ALLOW_EXTERNAL_MEDIA=false`. Mock không chứng minh Gemini/OCR thật. Muốn gọi thật cần `AI_PROVIDER=gemini`, key hợp lệ và model/quota phù hợp; muốn OCR ngoài còn cần `ALLOW_EXTERNAL_MEDIA=true` và quyền gửi ảnh. Không copy key sang `VITE_*`, Git hoặc chat. Strip metadata không che thông tin trong pixel; người dùng cần che trước khi gửi.
+Root `.env.example` dùng mặc định dev `AI_PROVIDER=mock`, `GEMINI_MODEL=gemini-3-flash-preview`, `ALLOW_EXTERNAL_MEDIA=false`; `.env` local có thể bật Gemini/OCR thật. Tên biến giống nhau nhưng giá trị không cần giống template an toàn. Mock không chứng minh Gemini/OCR thật. Muốn gọi thật cần `AI_PROVIDER=gemini`, key hợp lệ và model/quota phù hợp; muốn OCR ngoài còn cần `ALLOW_EXTERNAL_MEDIA=true` và quyền gửi ảnh. **Restart backend sau khi sửa cấu hình**; server cũ vẫn giữ provider/quyền media đã nạp. Không copy key sang `VITE_*`, Git hoặc chat. Strip metadata không che thông tin trong pixel; người dùng cần che trước khi gửi.
 
 - Dán `Ngân hàng yêu cầu gửi mã OTP cho tôi để xác minh tài khoản.` → cảnh báo kèm quote và việc cần làm.
 - Dán `Không nên tiết lộ hay gửi mã OTP cho người lạ.` → kiểm tra phủ định/lời phòng tránh; không suy ra yêu cầu cung cấp OTP.
@@ -78,11 +78,32 @@ python -B -m app.bots.telegram --discover-chat
 python -B -m app.bots.telegram --run
 ```
 
-Trên PowerShell có thể thay `python` bằng `.venv/Scripts/python.exe`. `--discover-chat` gọi Telegram một lần để in ID private pending; không in nội dung/username, gửi reply hoặc cập nhật offset. `--run` yêu cầu allowlist ID số; `TELEGRAM_BACKEND_URL` mặc định `http://127.0.0.1:8000`, chỉ cho HTTP loopback.
+Trên PowerShell có thể thay `python` bằng `.venv/Scripts/python.exe`. `--discover-chat` gọi Telegram một lần để in ID private pending; không in nội dung/username, gửi reply hoặc cập nhật offset. `--run` yêu cầu allowlist ID số; `TELEGRAM_BACKEND_URL` mặc định `http://127.0.0.1:8000`, chỉ cho HTTP loopback. Token BotFather chỉ đặt ở `TELEGRAM_BOT_TOKEN`; `TELEGRAM_ALLOWED_CHAT_IDS` là ID số, không phải token hoặc tên bot.
 
-Bot chỉ nhận text hoặc ảnh/caption trong chat private được cho phép, tối đa 5 yêu cầu/phút/chat và xử lý tuần tự; không audio/Voice. Group/chat lạ bị bỏ qua. Ảnh có giới hạn 10 MiB, không tự mở URL. Output plain text đã che dữ liệu và tắt link preview. Telegram nhận nội dung người dùng; nếu bật OCR ngoài thì Google có thể nhận pixel ảnh. Chỉ thử bằng dữ liệu tổng hợp hoặc đã được phép. **Chưa test Telegram live vì chưa có token bot; test MockTransport không thay thế lượt chạy thật.**
+Bot chỉ nhận text hoặc ảnh/caption trong chat private được cho phép, tối đa 5 yêu cầu/phút/chat và xử lý tuần tự; không audio/Voice. Group/chat lạ bị bỏ qua. Ảnh có giới hạn 10 MiB, không tự mở URL. Output plain text đã che dữ liệu và tắt link preview. Telegram nhận nội dung người dùng; nếu bật OCR ngoài thì Google có thể nhận pixel ảnh. Chỉ thử bằng dữ liệu tổng hợp hoặc đã được phép. `getMe` đã xác nhận đúng bot và chat xác nhận của Nghĩa đã đi qua API thật rồi nhận reply; xem checkpoint mới bên dưới. Test MockTransport không thay thế kiểm tra ảnh gửi từ điện thoại thật.
 
 ## Kiểm chứng thực tế
+
+**Checkpoint sửa OCR/runtime ngày 12/12/2026:** Manager chạy scoped backend gồm Phishing,
+Job, Assistant, provider, database, bot và `tests`: **1.734 passed +198 subtests**,
+82,68 giây, gồm 9 tests PostgreSQL thật. Web **66 tests**, TypeScript/build và extension
+**8 tests** đạt. Một warning Starlette/httpx deprecation; không chứng minh toàn repo
+Voice Windows đã chạy. Ruff/mypy file API đã đạt.
+
+Backend thật đã restart với Gemini/media bật: bốn ca synthetic qua HTTP + Gemini + DB
+đều đạt kỳ vọng. Lời phòng tránh OTP `SAFE/ANALYZED` (11.531 ms); ảnh biên lai ép giao
+hàng `SUSPICIOUS/ANALYZED` (19.266 ms), hóa đơn `UNKNOWN/NEED_REVIEW` (14.641 ms),
+ảnh không đọc được `UNKNOWN/NEED_REVIEW` (2.437 ms). Hai loại chứng từ giữ `UNVERIFIED`.
+Chrome thật gửi hai ảnh và kiểm thông báo nhìn thấy trên desktop/mobile 390px, không
+tràn ngang. Bot thật @shipcode_sentinel_bot đã nhận text và ảnh trong private allowlist,
+gọi API thật rồi gửi reply thành công; ảnh trả DANGEROUS/ANALYZED/REAL và nhận diện
+biên lai chuyển tiền. Không suy ra tính xác thực ảnh/giao dịch. OCR tắt/thiếu provider/timeout/hết budget có regression riêng; caption OTP
+vẫn nguy hiểm và giữ thông báo ảnh thiếu dữ liệu. Đây là smoke synthetic, không đo
+accuracy OCR, phát hiện chỉnh sửa ảnh hoặc xác thực giao dịch. Reviewer xác nhận
+finding thông báo ảnh bị che đã đóng trong source; không phải Gatekeeper PASS.
+
+Các số dưới đây là **lịch sử checkpoint trước**; artifact local ở đường dẫn đã nêu
+được cập nhật checkpoint mới, không dùng số lịch sử thay cho kết quả mới nhất.
 
 Các kết quả dưới đây do QA/Manager chạy và bàn giao ngày 12/12/2026; người cập nhật tài liệu không tự chạy lại toàn bộ suite hoặc tự nhận nghiệm thu độc lập.
 
@@ -107,12 +128,12 @@ Số đo chỉ là bốn ca smoke, không chứng minh độ chính xác thực 
 Lệnh có thể dùng để chạy lại nhóm chức năng liên quan, từ `backend/` với môi trường đã sync:
 
 ```sh
-uv run --frozen pytest -q app/bots/test_telegram.py app/modules/scam_assistant/tests/test_receipt.py tests/test_http.py
-uv run --frozen pytest -q app/modules/scam_assistant/tests
-uv run --frozen python -m app.modules.scam_assistant.evaluate
+uv run --frozen --extra qr pytest -q app/bots/test_telegram.py app/modules/scam_assistant/tests/test_receipt.py tests/test_http.py
+uv run --frozen --extra qr pytest -q app/modules/scam_assistant/tests
+uv run --frozen --extra qr python -m app.modules.scam_assistant.evaluate
 ```
 
-`evaluate` dùng 44 tình huống tự tạo để kiểm tín hiệu rule; không đo chất lượng OCR/Gemini hay độ chính xác trên người dùng thực. Không gộp số này với đánh giá URL/ML của Phishing. Chưa có bằng chứng Telegram live, chứng từ tài chính được xác minh hoặc triển khai public từ những lượt test trên.
+`evaluate` dùng 44 tình huống tự tạo để kiểm tín hiệu rule; không đo chất lượng OCR/Gemini hay độ chính xác trên người dùng thực. Không gộp số này với đánh giá URL/ML của Phishing. Chưa có chứng từ tài chính được xác minh hoặc triển khai public từ những lượt test trên. Telegram live mới xác minh riêng tại checkpoint mới, không suy ra từ unit test lịch sử.
 
 ## Giới hạn và trade-off
 
