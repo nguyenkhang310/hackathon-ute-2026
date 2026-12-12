@@ -1,6 +1,7 @@
 import { networkInterfaces } from 'node:os';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 
 const interfaces = networkInterfaces();
 const preferred = ['en0', 'en1', 'Wi-Fi', 'Ethernet', ...Object.keys(interfaces)];
@@ -13,10 +14,17 @@ if (!host || !privateIp(host) || !Number.isInteger(port) || port < 1024 || port 
 }
 const url = `http://${host}:${port}`;
 console.log(`Expo Go: exp://${host}:${port}\nAPI qua Metro: ${url}/api/v1\nĐiện thoại và máy tính cần cùng mạng.`);
+// Probe the port by binding it: on Windows a refused connect takes ~2 s, so a short fetch timeout misreads a free port as busy.
+const portFree = await new Promise(resolve => {
+  const probe = createServer().once('error', () => resolve(false)).once('listening', () => probe.close(() => resolve(true)));
+  probe.listen(port);
+});
 let existing;
-try {
-  existing = await fetch(url, { headers: { 'expo-platform': 'ios', accept: 'application/expo+json' }, signal: AbortSignal.timeout(1500) });
-} catch (error) { if (error?.name === 'TimeoutError') { console.error(`Cổng ${port} chưa phản hồi; kiểm tra server đang dùng cổng này.`); process.exit(1); } }
+if (!portFree) {
+  try {
+    existing = await fetch(url, { headers: { 'expo-platform': 'ios', accept: 'application/expo+json' }, signal: AbortSignal.timeout(5000) });
+  } catch { console.error(`Cổng ${port} đang bị chiếm nhưng không phản hồi. Dừng tiến trình đó hoặc đổi SENTINAL_DEV_PORT.`); process.exit(1); }
+}
 if (existing) {
   const manifest = await existing.json().catch(() => null);
   if (manifest?.extra?.expoClient?.slug === 'shipcode-sentinal' && manifest.extra?.expoClient?.hostUri === `${host}:${port}`) {
