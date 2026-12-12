@@ -110,7 +110,7 @@ npm run dev
 
 Mở `http://127.0.0.1:5173/` → **Liên kết & QR**. Thử `https://example.com/`, URL giả lập `https://192.0.2.10/`, hoặc `https://pаypal.invalid/` (chữ **а Cyrillic**, không phải a Latin). Website đích không được mở. Gạch chân đỏ/vàng nối bằng số và mũi tên tới giải thích/ví dụ; URL hiển thị đã bỏ thông tin riêng tư. Unicode heuristic không đầy đủ UTS #39, không xác nhận giả mạo thương hiệu. Model có thể cảnh báo sai hoặc bỏ sót; UNKNOWN không có nghĩa an toàn.
 
-Nút cam **Quét QR bằng camera** chọn/chụp ảnh rồi bấm **Kiểm tra**. QR được giải mã **local bằng zxing-cpp/Pillow**, không cần Gemini OCR. Camera video liên tục chưa có; hành vi mở camera phụ thuộc browser/thiết bị và cần kiểm điện thoại thật. Đây là web responsive, chưa nối nút này vào native app riêng của Khang.
+Nút cam **Quét QR bằng camera** trên web chọn/chụp ảnh rồi bấm **Kiểm tra**. QR được giải mã **local bằng zxing-cpp/Pillow**, không cần Gemini OCR. Camera video liên tục chưa có; hành vi mở camera phụ thuộc browser/thiết bị và cần kiểm điện thoại thật. [App Expo của Khang](frontend/app/README.md) đã có tab **Ảnh QR** và nút **Chụp mã QR**, gửi cùng API; phần highlight mới trong đợt Nghĩa nằm ở web/extension, chưa đưa sang native app.
 
 Hai tab còn lại dùng cùng API: **Tin nhắn & hình ảnh** thử lời nhắn giả lập “Hãy gửi mã OTP của bạn ngay để xác minh tài khoản”; **Tuyển dụng** thử yêu cầu “đóng phí giữ chỗ trước khi nhận việc”. Rule vẫn chạy khi Gemini tắt; trạng thái PARTIAL cho biết phần AI/nguồn đối chiếu chưa đầy đủ. Các trang history/community/graph vẫn là prototype, không dùng làm bằng chứng backend đã có các chức năng đó. API docs/OpenAPI đang tắt; dùng web hoặc PowerShell theo contract.
 

@@ -2,6 +2,8 @@
 
 Cập nhật 12/12/2026, múi giờ Việt Nam. Repo `D:/hackathon`, nhánh `main`; đã đồng bộ code team tới `069010d` trước kiểm thử cuối. Đợt trước đã xác minh remote tại `580f4f3`; SHA nhóm commit mới được Manager báo sau khi push và đối chiếu remote. Không dùng SHA cũ làm bằng chứng đợt mới đã lên GitHub. Báo cáo thực thi này không phải Gatekeeper PASS.
 
+Sau kiểm thử đã merge thêm tài liệu Job của Long và app Expo của Khang tới `e6e6df3` (merge `e9b248f`); không thay backend/web runtime đã kiểm. `frontend/app/` giữ nguyên từ team, đã đọc luồng QR/ảnh → API chung và thấy nút **Chụp mã QR**. Kết quả test app trong `frontend/app/VERIFICATION.md` do owner báo, Manager chưa cài dependency/chạy native app trên máy này; camera điện thoại thật vẫn NOT TESTED.
+
 ## 1. Giá trị và trạng thái task
 
 | Task | Trạng thái đợt này | Bằng chứng và giới hạn |
