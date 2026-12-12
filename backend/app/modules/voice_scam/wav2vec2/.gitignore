@@ -1,0 +1,6 @@
+.venv/
+runs/
+*.safetensors
+*.pt
+*.wav
+*.mp3
