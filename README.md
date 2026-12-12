@@ -48,7 +48,7 @@ AGENTS.md                         # Quy tắc chung và quyền sở hữu
 
 **Ba luồng đã ghép trong một HTTP backend:** Scam Assistant text/ảnh dùng code Nguyên Khang; Job Scam dùng `JobScamModule.assess()` của Long + Trung Khang và danh mục kênh tuyển dụng; URL/QR dùng Hybrid Phishing của Nghĩa. Nội dung có URL được bổ sung Phishing, giữ mức cảnh báo cao nhất giữa các detector. OCR một lần, budget Gemini chung và metadata được lưu qua một repository PostgreSQL. Tab Tuyển dụng có thể [đọc một bài đăng công khai từ link HTTPS](backend/app/modules/job_scam/README.md#dán-link-bài-tuyển-dụng-trên-web).
 
-Xem [Job Scam CLI](backend/app/modules/job_scam/README.md) và [Scam Assistant](backend/app/modules/scam_assistant/INTEGRATION.md) cho kiểm chứng component riêng. Các trang history/community/graph trên web là prototype. Voice optional theo bổ sung ở đầu README; video chưa hỗ trợ. Safe Browsing đã kiểm kết nối live; camera điện thoại thật chưa kiểm chứng.
+Xem [Job Scam CLI](backend/app/modules/job_scam/README.md) và [Scam Assistant](backend/app/modules/scam_assistant/INTEGRATION.md) cho kiểm chứng component riêng. History/community trên web là prototype; ScamGraph đã nối API nhưng chỉ xem URL trong lần nhập hiện tại. Voice optional theo bổ sung ở đầu README; video chưa hỗ trợ. Safe Browsing đã kiểm kết nối live; camera điện thoại thật chưa kiểm chứng.
 
 **Long + Trung Khang bắt đầu tại [plan mục 3.4 và 8](plan.md):** file writer, task mới và prompt bàn giao đã chốt. Job Scam tiếp tục độc lập, Voice dừng trong đợt hiện tại. Đợt được duyệt thì kiểm tra, commit và push trực tiếp main, không tạo nhánh riêng; bàn giao commit đã xác nhận trên GitHub.
 
@@ -71,7 +71,7 @@ Xem [Job Scam CLI](backend/app/modules/job_scam/README.md) và [Scam Assistant](
 - **docs/api.md:** contract duy nhất; **docs/architecture.md:** thiết kế dự kiến, cập nhật theo code.
 - **docs/decisions.md:** quyết định và điểm chưa xác minh; **docs/test-plan.md:** yêu cầu kiểm thử.
 - Các ví dụ JSON là **fixture giả lập cho contract/UI**, không phải kết quả hệ thống đã chạy.
-- LLM Gateway, AI Agent Security, Telegram, video và ScamGraph chưa thuộc P0. Extension Load unpacked là phần mở rộng Phishing đã triển khai, chưa tự chặn website hoặc phát hành lên Chrome Web Store.
+- LLM Gateway, AI Agent Security và video chưa thuộc P0. Telegram private và ScamGraph giới hạn đã triển khai sau P0. Extension Load unpacked là phần mở rộng Phishing đã triển khai, chưa tự chặn website hoặc phát hành lên Chrome Web Store.
 - Backend đọc `.env` ở root; frontend có cấu hình riêng tại `frontend/web/`. Chỉ commit `.env.example`.
 
 Tên sản phẩm viết đúng là **ShipCODE SENTINAL**. Không tự đổi cách viết theo tên cũ trong tài liệu nguồn.
@@ -181,4 +181,18 @@ Extension thật theo [hướng dẫn Load unpacked](frontend/extension/README.m
 4. Adapter chỉ gửi root/`www` công khai, bỏ URL có path/query/fragment/credentials/port/IP/subdomain khác. Phạm vi bảo thủ này giảm coverage. Cache theo Google cacheDuration; NO_MATCH không chứng minh an toàn. Safe Browsing dành cho phi thương mại; nhu cầu thương mại xem [Web Risk](https://cloud.google.com/web-risk/docs), chưa có adapter Web Risk.
 5. Dev mặc định `AI_PROVIDER=mock`, `PHISHING_GEMINI_EXPLANATIONS=false`: rule/ML thật vẫn chạy local. Muốn giải thích thật, đặt `AI_PROVIDER=gemini`, `GEMINI_MODEL=gemini-3-flash-preview` (đã chạy tại tài khoản Nghĩa), key hoặc pool key qua `GEMINI_API_KEYS` phân cách dấu phẩy, và `PHISHING_GEMINI_EXPLANATIONS=true`; restart. Key lỗi/quota có rotation/cooldown nhưng vẫn giới hạn budget chung, không đảm bảo quota vô hạn. Gemini hiện chọn câu trong catalog tạo từ evidence backend, schema enum và server membership check loại lời bịa blacklist; không đổi risk. Đã kiểm live 1 attempt/9,862 giây; chưa kiểm cạn quota/reset thật trên toàn pool. OCR ảnh cần opt-in server riêng `ALLOW_EXTERNAL_MEDIA=true`, mặc định tắt vì ảnh có thể chứa PII.
 
-Kiểm chứng ngày 12/12/2026: Chrome thật gửi POST 200 từ cả ba tab; Unicode/Punycode, gạch chân, giải thích và camera cam hiển thị trên desktop/mobile emulation, không tràn ngang. Chrome 158 đã Load unpacked extension và gọi backend 200; 8 Node contract tests đạt. Sáu QR round-trip/HTTP/DB đã kiểm; RF phân loại đúng 2/3 legitimate và 2/3 phishing trong nhóm nhỏ này, không dùng làm bằng chứng accuracy. Kết quả backend/frontend cuối và lỗi Voice Windows của team tại [status Nghĩa](backend/phish_dect/nghia/status.md). Camera điện thoại thật, deployment/HTTPS, external benchmark, Visual Phishing và Redirect Analysis chưa kiểm/triển khai. Không tự nhận Gatekeeper PASS.
+Kiểm chứng ngày 12/12/2026: Chrome thật gửi POST 200 từ cả ba tab; Unicode/Punycode, gạch chân, giải thích và camera cam hiển thị trên desktop/mobile emulation, không tràn ngang. Chrome 158 đã Load unpacked extension và gọi backend 200; 8 Node contract tests đạt. Sáu QR round-trip/HTTP/DB đã kiểm; RF phân loại đúng 2/3 legitimate và 2/3 phishing trong nhóm nhỏ này, không dùng làm bằng chứng accuracy. Kết quả backend/frontend cuối và lỗi Voice Windows của team tại [status Nghĩa](backend/phish_dect/nghia/status.md). Camera điện thoại thật, deployment/HTTPS và external benchmark chưa kiểm. Đợt mở rộng bên dưới bổ sung đối chiếu chữ OCR và redirect URL gốc giới hạn; chưa có model logo hoặc browser redirect đầy đủ. Không tự nhận Gatekeeper PASS.
+
+## Phishing mở rộng — thử trên web local
+
+- Mở `http://127.0.0.1:5173/#/graph`, bấm **Điền mẫu giả lập → Xem quan hệ**. Dữ liệu đi API thật; đường nối chỉ chứng minh cùng tên miền đăng ký, không chứng minh cùng chủ sở hữu/nhóm lừa đảo. Không đọc lịch sử người khác.
+- Tab **Tin nhắn & hình ảnh**: ảnh chụp có chữ Vietcombank/BIDV/MoMo và URL sẽ có mục **Đối chiếu ảnh** đóng sẵn. OCR chỉ đọc chữ; chưa có model so logo, phát hiện chỉnh sửa ảnh hay xác thực ngân hàng.
+- Tab **Liên kết & QR**: kết quả có mục **Kiểm tra chuyển hướng** đóng sẵn. Phải đồng ý gửi HEAD và server bật worker. Chỉ kiểm URL gốc, không path/query/fragment/subdomain riêng; vì vậy không mô tả đây là kiểm toàn bộ link rút gọn.
+
+Bật worker trên máy dev có Docker Desktop: pull đúng image đã pin một lần (API không tự pull), thêm `PHISHING_REDIRECT_ENABLED=true` vào `.env`, rồi restart backend:
+
+```powershell
+docker pull python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+```
+
+Mỗi hop dùng container tạm, không mount repo/socket/volume/secret, user không root, read-only/cap-drop/no-new-privileges; tối đa 4 hop, ngân sách kiểm tra 30 giây và tối đa 3 giây dọn worker khi bị hủy; một investigation đồng thời. Đích phải resolve hoàn toàn thành IP public và socket nối IP đã kiểm. Docker bridge không phải VM hay firewall chặn egress tuyệt đối; endpoint hiện chỉ phục vụ dev loopback, không tự mở ra Internet. Không đổi cấu hình hay volume PostgreSQL. [Contract/giới hạn](docs/api.md#phishing-investigations--mở-rộng-sau-p0).

@@ -463,3 +463,40 @@ Module hint chỉ thêm module phù hợp dữ liệu, không ghi đè kết qu�
 Envelope hiện thực: `{ "error": { "code": "SAFE_CODE", "message_vi": "Thông báo ngắn" } }`; `request_id` chưa được trả ở tất cả lỗi transport, client không được bắt buộc field này. Không raw body, stack, path hay model prompt. Request validation handler loại nội dung input khỏi lỗi mặc định.
 
 Không public history trong P0. DB lưu masked metadata; temp xóa ở mọi nhánh; API JSON và multipart đều có giới hạn. Không gửi credentials/PII không cần thiết sang Gemini. Ảnh qua vision/OCR và audio qua ASR có thể chứa PII trước extraction: không tuyên bố đã mask toàn bộ file; thông báo và xác minh quyền xử lý trước khi bật real provider.
+
+## Phishing investigations — mở rộng sau P0
+
+Cùng app FastAPI, không server/database riêng. Hai POST `/api/v1/phishing/graph` và `/api/v1/phishing/redirects` dùng guard Origin/Host/loopback, rate 20 request/phút/peer/process và admission chung. Body tối đa 32 KiB; response no-store/nosniff. Không auth/public history, chưa phục vụ production. Graph/redirect không đổi risk của `/analyze` và không lưu case.
+
+### POST /api/v1/phishing/graph
+
+JSON strict `{ "urls": ["https://shop.example.com/", "https://login.example.com/"] }`: 1–10 chuỗi, mỗi chuỗi 1–2048 ký tự, không field lạ. Chuỗi sai URL bị bỏ qua, có thể trả nodes rỗng; cấu trúc JSON sai trả 422. Response:
+
+```json
+{
+  "scope": "CURRENT_INPUT",
+  "nodes": [
+    {"id": "u0", "origin": "https://shop.example.com"},
+    {"id": "u1", "origin": "https://login.example.com"}
+  ],
+  "edges": [{"source": "u0", "target": "u1", "relation": "SAME_REGISTERED_DOMAIN"}]
+}
+```
+
+Ví dụ giả lập. PSL offline gồm private suffix, nên hai tenant `alice.github.io`/`bob.github.io` không bị gộp. Bỏ path/query/fragment/userinfo và dedup origin trước xuất; hostname có redaction bị bỏ để tránh nối giả. Edge không chứng minh chung owner, danh tính hay nhóm lừa đảo. Không đọc database/history/case của người khác, không DNS/HTTP.
+
+### POST /api/v1/phishing/redirects
+
+JSON strict `{ "url": "http://github.com/", "consent": true }`; URL 1–2048 ký tự, consent bắt buộc boolean thật. Thiếu đồng ý hoặc `PHISHING_REDIRECT_ENABLED=false` → `DISABLED`, không mở Docker/network. Mặc định server tắt. Một worker investigation/process, bận trả 503 `ANALYSIS_BUSY` theo envelope error chung; 429 khi hết rate, 413 khi quá body.
+
+Response `{status, hops: [{origin, status_code}], cross_domain, limitations_vi}`. Tối đa 4 hop, ngân sách kiểm tra 30 giây; cleanup sau hủy có thể thêm tối đa 3 giây. Status: `DISABLED`, `SKIPPED_SENSITIVE`, `BLOCKED_INPUT`, `BLOCKED_ADDRESS`, `INVALID_RESPONSE`, `TIMEOUT`, `UNAVAILABLE`, `COMPLETE`, `HTTP_ERROR`, `LOOP`, `HOP_LIMIT`. HTTP 200 với status nghiệp vụ không có nghĩa link an toàn.
+
+Trước MỖI hop: chỉ HTTP/S root của registered domain hoặc www, không IP literal/port/path/query/fragment/userinfo/subdomain riêng. Đích nhạy cảm không được gửi/echo. Mỗi HEAD ở container mới, DNS resolve một lần, chặn mọi answer nonpublic/multicast/IPv4-mapped/6to4/Teredo/NAT64, socket nối checked address, TLS kiểm hostname/chứng chỉ. Không GET/body/JS/cookie/file download. Image official pin trong redirects.py; API không pull image. Không Docker/image thì UNAVAILABLE, core vẫn hoạt động. Docker bridge không thay egress firewall; chỉ local dev, không tuyên bố isolation tuyệt đối.
+
+HEAD có thể khác navigation browser. UI nói rõ chỉ kiểm URL gốc sau mask, không đường dẫn link nhập. Chuyển domain chỉ là thông tin cần đối chiếu, không bằng chứng phishing. Không tự chạy worker từ `/analyze`.
+
+### Ảnh: visual_assessment tùy chọn của /analyze
+
+Chỉ image OCR thật (không QR decode/caption) có object `visual_assessment` với `basis=OCR_TEXT_ONLY`, `logo_authenticity=UNVERIFIED`, `status=NEED_REVIEW|NO_BRAND_CUE|UNREADABLE`, `credential_prompt`, `extraction_complete`, `observations`, `limitations_vi`. Mỗi observation có `brand`, `official_domain`, `reference_url`, `different_origins`. Catalog ban đầu 3 brand: Vietcombank/BIDV/MoMo; tham chiếu public domain, không live xác thực tổ chức. Chữ nhắc thương hiệu cùng URL khác domain chưa chứng minh giả mạo. Chưa nhận diện pixel/logo hoặc pháp y ảnh.
+
+Có brand + yêu cầu login/password/OTP + domain khác → signal `SCREENSHOT_BRAND_DOMAIN_REVIEW`, rule/medium/low/hard=false. SAFE/UNKNOWN nâng SUSPICIOUS; DANGEROUS không bị hạ. Chỉ brand mà chưa xác minh thì không giữ SAFE. Field này không đổi schema DB; chỉ metadata/signal đã mask lưu theo repository hiện hữu. UI details đóng sẵn. `phishing_details.graph` cũng là graph current input, không điều tra liên case.

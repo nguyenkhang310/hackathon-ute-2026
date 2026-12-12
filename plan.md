@@ -445,3 +445,15 @@ bàn giao Long/NK/TK interface, lệnh đã chạy và những gì còn bị ch�
 - [ ] Team chấp nhận Gate 4 trước mọi công việc Branch 1/native/ScamGraph.
 
 **Đợt hiện tại:** Long tiếp tục L-03 core/AI/CLI; Trung Khang TK-J01 rồi TK-J02, review TK-J03 cùng Long. Nghĩa và Nguyên Khang tiếp tục task riêng; Job không đợi runtime của họ. Các phần không phụ thuộc chạy song song, không đồng thời ghi file chung.
+
+## Bổ sung được Nghĩa giao sau P0 — N-X01 đến N-X03
+
+User yêu cầu làm mở rộng và push trong lúc nghiên cứu DeepVoice. Không giao thêm Voice/native hoặc Job độc lập. Thực hiện tuần tự, một writer/file; không spawn thêm agent trong đợt này. Kết quả thực tế ở status Nghĩa, không tự nhận Gatekeeper PASS.
+
+| ID / owner | Mục tiêu và dependency | Write-set | Các bước và nghiệm thu |
+| --- | --- | --- | --- |
+| N-X01 / Nghĩa | Graph từ input thật; cần URL validator/PSL/UI/API đã có | phishing/investigations.py, api/phishing.py, main.py, phishing_pipeline.py; web ScamGraph/InvestigationEvidence + lib schema/types | Parse/dedup/mask → nối cùng registered domain → API/web; test private suffix, không DNS/history, không leak query; UI có keyboard/animation/mobile; không kết luận cùng nhóm lừa đảo. |
+| N-X02 / Nghĩa | Đối chiếu brand/domain từ OCR; cần extractor/provider và /analyze | investigations.py, api/analysis.py, schemas/http.py; ResultCard/InvestigationEvidence và lib schema; test_investigations.py | Giữ chữ OCR riêng caption → đối chiếu 3 brand → signal review → details đóng sẵn; kiểm không hạ hard risk, chữ thiếu/ảnh mờ; Gemini synthetic thật. Scope chỉ OCR text, full logo model NOT IMPLEMENTED. |
+| N-X03 / Nghĩa | Redirect root opt-in; cần Docker local, API/UI foundation | phishing/redirects.py, redirect_worker.py, test_redirects.py; api/phishing.py/main.py/.env.example và web RedirectCheck | Pin image → worker HEAD không secrets/body/JS → privacy/DNS pin mỗi hop → timeout/concurrency/cleanup → HTTP/browser benign; mặc định tắt, không đồng ý không mở mạng; không thay risk. Full path/browser redirects ngoài scope. |
+
+Dùng repo-file-lifecycle/guarded-data/threat-check/test-evidence và frontend-design theo phần việc. Không cài dependency ứng dụng hoặc đưa datasets/artifacts/ghi chú riêng vào Git. Merge giữ các thay đổi Job từ owner rồi chạy regression trước push main.

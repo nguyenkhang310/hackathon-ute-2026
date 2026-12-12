@@ -1,5 +1,64 @@
 # ShipCODE SENTINAL — Status Trung Nghĩa
 
+## Checkpoint hiện hành — mở rộng Phishing và merge Job mới
+
+Ngày 12/12/2026, baseline `cceb173`, implementation `cd85d37`, merge `c34b8a1`
+(chứa Job `5796103` và fixture demo `fb235ff`). Hai conflict tại signature `_finish`
+và ResultCard được ghép giữ cả image_ocr/VisualEvidence và posting_method/JobDetails.
+Manager tự kiểm, **không phải Gatekeeper PASS**. Không thay Voice/native hoặc data NK.
+
+| Task | Kết quả và giới hạn |
+| --- | --- |
+| N-X01 Graph | DONE trong scope current input. API/web thật, tối đa 10 URL, PSL offline/private suffix, dedup/mask origins; chỉ nối cùng registered domain, không suy ra cùng owner/nhóm lừa đảo. Không DB/history/cross-user graph. |
+| N-X02 Visual | DONE đối chiếu chữ OCR với 3 brand; PARTIAL so với visual phishing đầy đủ. Caption không trở thành bằng chứng ảnh. Brand+credential prompt+URL khác domain thêm signal rule/medium/low/hard=false, không hạ DANGEROUS. Logo/ảnh giả và tính xác thực website UNVERIFIED; chưa model logo. |
+| N-X03 Redirect | DONE bản root-only opt-in local. Worker Docker mới mỗi HEAD, image official pin, không secrets/mount/body/JS/cookie; DNS pin và chặn nonpublic mỗi hop. Tối đa 4 hop/30 giây + cleanup khi hủy, semaphore1. Không full path/browser navigation hoặc deployment public. |
+| Task cũ Phishing/Assistant/OCR/receipt/Telegram | Giữ phạm vi đã kiểm ở checkpoint trước; receipt vẫn UNVERIFIED. Bot thật đã nhận/reply chữ và ảnh trong chat riêng. DeepVoice thuộc owner và task riêng, chưa nghiệm thu trong đợt này. |
+
+**Luồng và file:** `investigations.py` giữ graph/brand cues; `redirects.py` điều phối,
+`redirect_worker.py` chỉ HEAD pin socket; `api/phishing.py` thêm hai route vào app chung.
+`main.py` áp dụng Origin/Host/rate/admission và body32KiB cho routes mới. `_finish`
+chỉ đối chiếu extraction.text thật; schema/http và pipeline thêm field optional, DB không đổi.
+Web `InvestigationEvidence.tsx` giữ graph/visual/redirect UI tái dùng, `ScamGraph.tsx`
+thay prototype cũ bằng API; lib schema validate output trước render. Hai file Python tests
+và một web test có trách nhiệm riêng. Không thêm dependency/DB/server/model lớn.
+README/API/architecture/decisions/plan cập nhật ở nguồn canonical; GUIDE/HANDOFF private.
+
+**Bằng chứng sau merge c34b8a1:**
+
+| Kiểm tra | Lệnh/phương pháp và kết quả |
+| --- | --- |
+| Backend scoped + PostgreSQL thật | Từ backend: `.venv/Scripts/python.exe -B -m pytest -p no:cacheprovider -q app/modules/phishing app/modules/job_scam app/modules/scam_assistant app/services/ai_provider/test_provider.py app/database app/bots tests`; DSN nạp kín vào PHISHING_TEST_DATABASE_URL, keys rỗng trong process, mock/media false: **1.793 passed +198 subtests, 110,62s**, exit0, gồm 9 DB thật; 1 Starlette/httpx deprecation. Không gồm Voice suite. |
+| Web | `npm test -- --run`: **71 passed /4 files**; `npm run build`: TypeScript/Vite đạt, 170 modules sau merge. |
+| Extension | `node --test frontend/extension/contract.test.mjs`: **8 passed**. Không chạy lại Load unpacked thật trong đợt này; đã có bằng chứng checkpoint trước. |
+| Ruff/type | Ruff 10 Python files đạt; mypy 6 runtime files `--follow-imports=silent --no-incremental` đạt. Không tuyên bố toàn repo type-clean. |
+| HTTP thật | Graph3node/1edge, bỏ query token; không consent DISABLED, có query SKIPPED_SENSITIVE; github HTTP→HTTPS trả301/200 COMPLETE. Không container worker còn chạy sau test. |
+| Gemini thật | Ảnh synthetic brand/login/OTP + example.org → HTTP200/REAL/SUSPICIOUS/PARTIAL, extraction_complete=true, visual NEED_REVIEW và logo UNVERIFIED. Chỉ smoke, không accuracy. |
+| Chrome thật sau merge/restart | Graph API, 3node/1edge; focus đổi radius19→24, aria-pressed đúng; 1440 và390px không tràn. Reduced motion0,01ms theo CSS chung. Redirect đóng sẵn/nút khóa đến khi consent, bấm trả301/200 thật. Upload ảnh synthetic thật, visual đóng sẵn, mở ra thấy brand/domain và giới hạn. |
+
+Bản local đã bật PHISHING_REDIRECT_ENABLED và pull image pin; `.env.example` giữ false.
+Backend8000 đã restart nạp source merge, web5173 hoạt động; không tạo DB mới hoặc thay
+volume. Local snapshot dashboard đã refresh. GUIDE có đường dẫn ảnh mẫu để Nghĩa tự thử.
+
+**Khi demo:** thử ScamGraph → mẫu giả lập → Xem quan hệ; URL github → mở Redirect →
+đồng ý → kiểm gốc; ảnh `docs-nghia/evaluation/visual-brand-fixture.png` → Tin nhắn & hình ảnh.
+Nhớ nói rõ graph là quan hệ kỹ thuật, OCR không xác thực logo, HEAD không chứng minh an toàn.
+BotFather cấp token; TELEGRAM_ALLOWED_CHAT_IDS là số chat riêng từ update, local đã lưu đúng;
+không đổi ID theo token. Các cấu hình cá nhân/secret/dataset không nằm trong commit.
+
+**Trade-off và phản biện:** graph request-scoped tránh lộ history nhưng không phát hiện mạng
+lưới liên case; OCR tái dùng nhanh nhưng chỉ 3 brand và có thể sai/false positive; redirect
+root-only giữ riêng tư nhưng bỏ phần lớn link rút gọn/path và HEAD có thể khác trình duyệt.
+Docker bridge chỉ isolation process/filesystem kèm validation, chưa firewall/VM hoặc public hardening.
+
+- Vì sao nối cùng domain chưa phải nhóm lừa đảo? PSL chỉ cho thấy quan hệ tên miền; host chung có nhiều tenant.
+- Ảnh có logo ngân hàng đã xác nhận thật chưa? Chưa: chỉ chữ OCR, logo_authenticity luôn UNVERIFIED.
+- Worker lỗi có làm detector ngừng không? Không: điều tra opt-in tách riêng, ML/rules vẫn local; UI báo trạng thái lỗi.
+
+**Git:** implementation và merge đã commit local; trạng thái push cần đối chiếu SHA trong
+handoff cuối. Dữ liệu untracked `backend/architecture-integration/nkhang/data/` giữ nguyên.
+
+---
+
 ## Checkpoint hiện hành — sửa OCR/runtime và kiểm chạy thật
 
 Ngày 12/12/2026 (giờ Việt Nam), baseline `3172bc5`. Manager/Writer báo cáo;

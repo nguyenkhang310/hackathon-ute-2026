@@ -227,3 +227,23 @@ flowchart LR
 ```
 
 Danh mục đã có FPT/Vietcombank/BIDV/Thế Giới Di Động; chưa legal registry/identity verification. HTTP gọi `assess()` và `job_response()`, giữ guidance và đối chiếu catalog, không bật fetch website trực tiếp. JobReport chứa source URL/date/mode; response public vẫn giữ schema v1. OCR/semantic Gemini live của bản merge chưa kiểm; không lấy mock làm bằng chứng. CLI có khả năng đọc nguồn allowlist riêng theo cấu hình component, không suy từ đó HTTP đã bật. Chi tiết tại README Job Scam.
+
+## 9. Investigations sau P0 — local đã triển khai
+
+```mermaid
+flowchart LR
+  W[Web local] --> G[Graph API: current input]
+  G --> P[PSL offline: same registered domain]
+  W --> A[Analyze image]
+  A --> O[OCR một lần: chữ đọc từ ảnh]
+  O --> V[Đối chiếu 3 brand và URL]
+  V --> F[Rule nghi vấn, không hạ risk đã có]
+  W --> C[Đồng ý HEAD URL gốc]
+  C --> R[Redirect API: root privacy + semaphore]
+  R --> D[Container tạm mỗi hop, không secrets/mount]
+  D --> N[Resolve, chặn IP đặc biệt, pin socket, TLS verify]
+  N --> H[Website công khai: HEAD, không body/JS]
+  H --> R
+```
+
+Graph không đọc DB/history, V không xác thực logo/ảnh, redirect không nằm trong pipeline offline. API chỉ loopback có Origin/Host/rate/body guard; container giới hạn process/filesystem/CPU/RAM, dùng Docker bridge, không firewall hoặc VM riêng. Chuyển hướng trả masked origins/status, không tự kết luận phishing. Metadata repository/schema không đổi. Chi tiết quyền riêng tư/giới hạn và flag mặc định tắt ở docs/api.md/README.

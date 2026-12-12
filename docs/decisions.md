@@ -177,3 +177,12 @@ Theo yêu cầu Nghĩa ngày 12/12/2026, ghép giao diện Khang với backend c
 - HTTP admission 4 trước đọc body, rate-limit 20/phút/socket-peer/process; DB một transaction metadata đã mask. Không public history/auth API. Bản merge đã ghép Scam Assistant, Job assess/catalog và Phishing; Job live source fetching không bật trong HTTP. Fusion giữ risk cao nhất và lỗi từng module; PARTIAL khi một module lỗi nhưng vẫn có bằng chứng, UNKNOWN/NEED_REVIEW khi thiếu toàn bộ bằng chứng. SAFE không được giữ khi DB lỗi hoặc trạng thái thiếu coverage. Không tuyên bố toàn bộ sản phẩm đã được nghiệm thu.
 
 Các điểm O-03/O-04 đã có PostgreSQL local/QR được kiểm thực tế tại máy Nghĩa, không đại diện hosting/team. Voice/audio O-07 dừng; giữ shim/enum tương thích, không mở lại ASR. Bằng chứng và hướng dẫn tại status Nghĩa/README, không có secret hoặc raw URL dataset trong tài liệu chung.
+
+## D-12 — Investigations giới hạn — TRIỂN KHAI LOCAL SAU P0
+
+User giao Nghĩa làm mở rộng trong lúc nghiên cứu DeepVoice. Task N-X01/X02/X03, giữ một backend/DB; không Neo4j/model nặng/dependency Python mới.
+
+- ScamGraph thay prototype giả bằng graph từ request thực, PSL offline/private suffix, chỉ quan hệ cùng registered domain. Không public history, cross-user mining, account/phone linking hoặc suy luận tổ chức lừa đảo. Bỏ origin redaction để tránh collision. Không thay risk.
+- Visual phần nhỏ: dùng chữ OCR đã có để đối chiếu 3 brand public domain, giữ provenance riêng caption. Chỉ khi có cả brand + credential prompt + URL khác domain mới thêm rule nghi vấn; không hard/khẳng định giả logo. OCR gọi model hiện hữu, chưa model visual phishing hoặc dataset ảnh chuyên dụng. Homepage Vietcombank/MoMo trả 200 ở lượt reference; BIDV timeout, không tuyên bố live verified tất cả.
+- Redirect là opt-in root-only HEAD, tách khỏi core offline. Worker official Python image pin digest, container mới mỗi hop, filesystem/resource hạn chế, không secrets/mount/socket. DNS pin từng hop chặn private/special ranges, TLS verify; không body/JS/cookies. Trade-off quyền riêng tư: bỏ cả path/query, nhiều URL rút gọn không kiểm được; chỉ gọi là kiểm chuyển hướng URL gốc. Docker bridge không phải VM/egress firewall; chưa production.
+- Default flag false, user consent mỗi URL, 1 investigation/process, 4 hop/30 giây; lỗi không chặn local ML/rules. Graph và redirect không cấp kết luận risk mới. API contract/docs/runtime được cập nhật cùng đợt; tính năng đầy đủ visual logo/redirect browser vẫn chưa triển khai.
