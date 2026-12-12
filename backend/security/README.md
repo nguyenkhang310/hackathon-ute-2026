@@ -20,4 +20,18 @@ Regression test sau sửa:
 Phần chưa kiểm chứng:
 ```
 
-Hiện **chưa có security controls/test runtime nào được nghiệm thu**. Không lưu secret, payload người thật hoặc bản ghi âm gốc ở đây; không quảng bá rate limit như chống DDoS tuyệt đối.
+Không lưu secret, payload người thật hoặc bản ghi âm gốc ở đây; không quảng bá rate limit như chống DDoS tuyệt đối.
+
+## Review đã thực hiện
+
+```text
+Task / reviewer / commit / môi trường: TK-01 (+ phần TK-02/TK-03) / Trung Khang / nhánh feat/voice-scam / Windows 11, Python 3.12.10, venv test ngoài repo
+Phạm vi và rủi ro: upload file (size, MIME giả, đuôi giả, pixel bomb, file hỏng, traversal filename, file bị antivirus khóa, cleanup), che PII trong text, transcript chứa câu ra lệnh AI, audio im lặng
+Cách kiểm tra có kiểm soát: unit test cục bộ với dữ liệu tự tạo/giả lập (backend/tests/security, backend/app/modules/voice_scam/tests); không mạng, không hệ thống ngoài
+Kết quả / bằng chứng đã redact: 108 passed; chi tiết lệnh và output trong trkhang/status.md
+File cần sửa / người sở hữu: tích hợp call site prepare_file/mask_text/cleanup_stale_files ở L-02/L-04 (Long); has_speech trong provider ASR (Nghĩa, N-01)
+Regression test sau sửa: OSError khi antivirus chặn file → test_file_blocked_by_os_or_antivirus_is_a_controlled_error
+Phần chưa kiểm chứng: API/CORS/rate limit/log redaction/fusion (SEC-03..05, 07, 09, 10) chưa có runtime; chưa test trên hosting thật
+```
+
+Chỉ các kiểm soát trong bảng trên có bằng chứng test. Các control còn lại vẫn là mục tiêu thiết kế.
