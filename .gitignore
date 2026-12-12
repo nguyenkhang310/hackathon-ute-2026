@@ -40,3 +40,8 @@ docs-nghia/
 /backend/phish_dect/nghia/*.md
 !/backend/phish_dect/nghia/status.md
 /backend/phish_dect/data/*.csv
+
+# Secrets kept in personal notes: never commit API keys.
+*api_key*
+*api-key*
+*apikey*
