@@ -80,6 +80,21 @@ def job_response(report: JobReport, context: AnalysisContext) -> AnalysisRespons
     limits.append(
         "Đối chiếu doanh nghiệp chỉ dùng danh mục nguồn có sẵn, chưa đọc trang trực tiếp."
     )
+    reasons = list(report.reasons_vi)
+    company = report.facts.company_name
+    if company and report.company_check.status == "CORROBORATED" and report.facts.application_urls:
+        # Surface the positive channel check; it does not prove the posting itself is real.
+        reasons = [
+            f"Liên kết thuộc kênh tuyển dụng chính thức đã đối chiếu của {company}; "
+            "chưa xác minh nội dung tin và người gửi.",
+            *[r for r in reasons if r != "Chưa đủ dữ liệu để kết luận."],
+        ]
+    elif company and report.company_check.status == "MISMATCH":
+        reasons = [
+            f"Tin nhắc tới {company} nhưng liên kết/email không thuộc kênh chính thức "
+            "đã đối chiếu.",
+            *reasons,
+        ]
     return AnalysisResponse(
         case_id=context.request_id,
         status="ANALYZED" if complete else "PARTIAL" if result.signals else "NEED_REVIEW",
@@ -87,7 +102,7 @@ def job_response(report: JobReport, context: AnalysisContext) -> AnalysisRespons
         risk_level=risk,
         analysis_mode=result.analysis_mode,
         signals=result.signals,
-        reasons_vi=report.reasons_vi,
+        reasons_vi=list(dict.fromkeys(reasons))[:3],
         recommendations_vi=report.recommendations_vi,
         entities=result.entities,
         modules_run=["job_scam"],

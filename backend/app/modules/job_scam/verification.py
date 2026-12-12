@@ -11,7 +11,7 @@ from urllib.parse import urljoin
 from pydantic import Field, model_validator
 
 from app.modules.job_scam.domain import JobFacts, SourceEvidence, VerificationCheck
-from app.modules.job_scam.local import mask_text
+from app.modules.job_scam.local import URLS, mask_text
 from app.modules.job_scam.rules import normalize
 from app.modules.job_scam.sources import OfficialSourceClient, SourceFailure, public_host
 from app.schemas.analysis import ContractModel, Signal
@@ -58,9 +58,12 @@ class ReferenceCatalog(ContractModel):
         for profile in self.profiles:
             if name and normalize(name.strip()) in {normalize(n) for n in profile.aliases}:
                 candidates.append(profile)
-            elif name is None and any(
-                re.search(r"(?<!\w)" + re.escape(normalize(n)) + r"(?!\w)", normalize(text))
-                for n in profile.aliases
+            elif name is None and (
+                any(
+                    re.search(r"(?<!\w)" + re.escape(normalize(n)) + r"(?!\w)", normalize(text))
+                    for n in profile.aliases
+                )
+                or any(_within(host, set(profile.official_domains)) for host in _hosts(text))
             ):
                 candidates.append(profile)
         return candidates[0] if len(candidates) == 1 else None
@@ -168,6 +171,20 @@ class OfficialPage(HTMLParser):
             except (ValueError, TypeError, RecursionError):
                 continue
         return result
+
+
+def _hosts(text: str) -> list[str]:
+    """Hosts of links in the text; a link on an official domain identifies the company."""
+    hosts = []
+    for match in URLS.finditer(text[:10_000]):
+        value = match.group(0).rstrip(".,;:!?)]}")
+        if value.lower().startswith("http://"):
+            value = "https://" + value[len("http://") :]
+        try:
+            hosts.append(public_host(value if "://" in value else "https://" + value))
+        except SourceFailure:
+            continue
+    return hosts
 
 
 def _within(host: str, domains: set[str]) -> bool:

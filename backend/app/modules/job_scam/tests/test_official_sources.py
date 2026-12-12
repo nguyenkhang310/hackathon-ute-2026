@@ -543,3 +543,20 @@ def test_bundled_profiles_compare_contact_email_domain(
     assert [s.code for s in signals] == expected_codes
     assert company_check.status == ("MISMATCH" if expected_codes else "CORROBORATED")
     assert all(not s.hard for s in signals)
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("https://tuyendung.bidv.com.vn/viec-lam/1", "BIDV"),
+        ("Xem tại http://vieclam.thegioididong.com/x", "Thế Giới Di Động"),
+        ("https://bidv-tuyendung.invalid/dk", "BIDV"),  # alias "bidv" still names the company
+    ],
+)
+def test_catalog_finds_company_from_official_link_or_alias(text: str, name: str) -> None:
+    profile = ReferenceCatalog.load().find(None, text)
+    assert profile is not None and profile.name == name
+
+
+def test_catalog_does_not_guess_company_from_unrelated_link() -> None:
+    assert ReferenceCatalog.load().find(None, "https://viec-nhe-luong-cao.invalid/ctv") is None

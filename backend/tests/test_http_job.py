@@ -70,3 +70,43 @@ def test_job_hint_on_plain_text_or_other_hints_stay_unsupported() -> None:
     assert status == 415 and body["error"]["code"] == "UNSUPPORTED_MODALITY"
     status, _ = analyze({"input_type": "job", "text": FEE, "module_hint": "phishing"})
     assert status == 415
+
+
+@pytest.mark.parametrize(
+    ("link", "company"),
+    [
+        ("https://tuyendung.bidv.com.vn/viec-lam/giao-dich-vien", "BIDV"),
+        ("https://vieclam.thegioididong.com/tuyen-dung/nhan-vien", "Thế Giới Di Động"),
+        ("http://tuyendung.fpt.com.vn/job/123", "Tập đoàn FPT"),
+    ],
+)
+def test_pasted_official_job_link_is_recognised_but_never_safe(link: str, company: str) -> None:
+    status, body = analyze({"input_type": "job", "module_hint": "job_scam", "text": link})
+    assert status == 200
+    assert body["signals"] == []
+    assert body["risk_level"] == "UNKNOWN"
+    assert company in body["reasons_vi"][0] and "chính thức" in body["reasons_vi"][0]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://bidv-tuyendung.invalid/dang-ky",
+        "Link ứng tuyển Thế Giới Di Động: https://tgdd-tuyen-dung.invalid/apply?ref=zalo",
+        "Vietcombank tuyển dụng gấp, đăng ký tại link: https://vcb-tuyendung.invalid",
+    ],
+)
+def test_pasted_lookalike_job_link_is_a_domain_mismatch(text: str) -> None:
+    status, body = analyze({"input_type": "job", "module_hint": "job_scam", "text": text})
+    assert status == 200
+    assert body["risk_level"] == "SUSPICIOUS"
+    assert [s["code"] for s in body["signals"]] == ["JOB_APPLICATION_DOMAIN_MISMATCH"]
+    assert "không thuộc kênh chính thức" in body["reasons_vi"][0]
+    assert "ref=zalo" not in str(body)
+
+
+def test_pasted_link_of_unknown_company_stays_unknown() -> None:
+    status, body = analyze({"input_type": "job", "text": "https://viec-nhe-luong-cao.invalid/ctv"})
+    assert status == 200
+    assert body["risk_level"] == "UNKNOWN" and body["signals"] == []
+    assert any("Phishing" in limit for limit in body["limitations_vi"])

@@ -98,7 +98,12 @@ Trạng thái: TODO, DOING, REVIEW, DONE, BLOCKED, PARTIAL, NOT_TESTED. Khi thay
 - **Thay đổi tối thiểu:** `main.py` mở cổng cho `job` (hint rỗng hoặc `job_scam`) và ảnh có hint `job_scam`; `analysis.py` thêm `analyze_job_text`/`job_response` gọi `JobScamModule().assess` của Long và map `JobReport` sang `AnalysisResponse`. Không đổi luồng Scam Assistant. Không đọc nguồn chính thức trực tiếp (chỉ danh mục). Có link thì ghi giới hạn "chưa kết nối Phishing" và không bao giờ SAFE.
 - **Test:** file mới `tests/test_http_job.py` (7 test); `tests/test_http.py` của NK chỉ bỏ `job` khỏi danh sách "chưa hỗ trợ". Toàn backend (UTF-8 mode): **1262 passed, 1 failed** — lỗi còn lại là `vision.py` dùng `os.O_NOFOLLOW` không có trên Windows (code NK, có từ trước).
 - **Chạy server thật (uvicorn, không gọi AI):** tin nạp tiền nhiệm vụ → SUSPICIOUS `JOB_TASK_TOPUP`; mạo danh Vietcombank qua Gmail → SUSPICIOUS `JOB_CONTACT_DOMAIN_MISMATCH`; tin BIDV đúng kênh và tin thường → UNKNOWN/NEED_REVIEW, không báo nhầm.
-- **Chưa kiểm:** ảnh ở tab Tuyển dụng trên Windows (vướng lỗi `O_NOFOLLOW` của NK); chế độ Gemini thật qua API.
+- **Sửa tiếp — dán link tuyển dụng (2026-12-12):** trước đó dán trơn một link (kể cả `bidv-tuyendung.invalid`) luôn ra UNKNOWN "Chưa đủ dữ liệu" vì `extract_facts` chỉ nhận link đứng sau chữ "ứng tuyển tại/nộp hồ sơ", và danh mục không nhận ra công ty từ tên miền.
+  - `local.py`: tin ngắn (≤ 30 từ ngoài link) không có link được gắn nhãn thì mọi link được coi là link ứng tuyển để đối chiếu kênh. Bài dài giữ nguyên hành vi cũ (có test).
+  - `verification.py`: `ReferenceCatalog.find(None, text)` nhận công ty cả từ link thuộc tên miền chính thức (BIDV, TGDĐ, FPT…); link không liên quan không bị đoán công ty.
+  - `analysis.py`: hiện kết quả đối chiếu kênh ở lý do đầu: link chính thức → "Liên kết thuộc kênh tuyển dụng chính thức đã đối chiếu của …; chưa xác minh nội dung tin và người gửi" (vẫn UNKNOWN, không SAFE); link giả → SUSPICIOUS `JOB_APPLICATION_DOMAIN_MISMATCH` + "Tin nhắc tới … nhưng liên kết/email không thuộc kênh chính thức".
+  - Bộ nghiệm thu chạy lại: vẫn 25/30, không báo nhầm mới. Toàn backend: 1277 passed, 1 failed (lỗi Windows `O_NOFOLLOW` của NK).
+- **Chưa kiểm:** ảnh ở tab Tuyển dụng trên Windows (vướng lỗi `O_NOFOLLOW` của NK); chế độ Gemini thật qua API; độ tin cậy của chính đường link (cần module Phishing).
 
 ## Cách chạy test (dùng `uv` và lock của Long)
 

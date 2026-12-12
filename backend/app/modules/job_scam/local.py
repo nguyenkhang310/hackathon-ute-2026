@@ -154,6 +154,10 @@ def extract_facts(
             application_urls.append(match.group(0).rstrip(".,;:!?)]}"))
         if _WEBSITE.search(prefix):
             company_website = match.group(0).rstrip(".,;:!?)]}")
+    if not application_urls and len(URLS.sub(" ", text).split()) <= 30:
+        # A pasted link or a short chat message with a link: that link is where the user would
+        # apply, so it must be compared with the official channels instead of being ignored.
+        application_urls = [m.group(0).rstrip(".,;:!?)]}") for m in URLS.finditer(text)]
     return JobFacts(
         company_name=company_name or (company_match.group(1).strip() if company_match else None),
         job_title=job_title or (title_match.group(1).strip() if title_match else None),

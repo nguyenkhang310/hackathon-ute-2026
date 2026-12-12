@@ -180,3 +180,24 @@ def test_acceptance_cases_use_no_real_third_party_domains() -> None:
             assert host.endswith(".invalid") or any(
                 host == d or host.endswith("." + d) for d in allowed
             ), (c["id"], host)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://a.invalid/job",
+        "Link: https://a.invalid/job",
+        "Đăng ký nhanh nhé https://a.invalid/job",
+    ],
+)
+def test_pasted_link_in_short_message_is_treated_as_application_link(text: str) -> None:
+    assert extract_facts(text).application_urls == ["https://a.invalid/job"]
+
+
+def test_link_in_long_post_without_apply_wording_is_not_forced_into_application_links() -> None:
+    text = (
+        "Bài viết chia sẻ kinh nghiệm phỏng vấn "
+        + "rất hữu ích cho sinh viên " * 10
+        + ("https://blog.example.invalid/bai-viet")
+    )
+    assert extract_facts(text).application_urls == []
