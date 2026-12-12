@@ -20,6 +20,7 @@ interface Props {
   onText: (v: string) => void;
   onUrl: (v: string) => void;
   onLinkMode: (m: Draft["linkMode"]) => void;
+  onJobMode: (m: "content" | "url") => void;
   onFile: (f: File) => void;
   onRemoveFile: () => void;
   onViewImage: () => void;
@@ -37,6 +38,7 @@ export default function AnalysisForm(p: Props) {
   const [dragging, setDragging] = useState(false);
 
   const media = config.kind === "media";
+  const jobUrl = config.id === "job" && draft.jobMode === "url";
   const accept = media
     ? ".wav,.mp3,audio/wav,audio/mpeg"
     : ".png,.jpg,.jpeg,image/png,image/jpeg";
@@ -46,6 +48,7 @@ export default function AnalysisForm(p: Props) {
 
   const takeFile = (f: File | undefined) => {
     if (!f) return;
+    if (jobUrl) p.onJobMode("content");
     if (config.kind === "link" && draft.linkMode === "url") p.onLinkMode("qr");
     p.onFile(f);
   };
@@ -114,7 +117,19 @@ export default function AnalysisForm(p: Props) {
     );
 
   let body;
-  if (config.kind === "textImage") {
+  if (jobUrl) {
+    body = (
+      <div className="well flex min-h-14 items-center gap-3 rounded-[14px] px-4">
+        <label htmlFor={ids.field} className="sr-only">Link bài tuyển dụng</label>
+        <I.Link className="size-5 shrink-0 text-muted" />
+        <input id={ids.field} data-primary type="url" inputMode="url" value={draft.url}
+          placeholder="https://…" readOnly={busy} autoComplete="off" spellCheck={false}
+          {...errorProps} onChange={e => p.onUrl(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter") p.onSubmit(); }}
+          className="min-w-0 flex-1 bg-transparent py-3 text-[17px] text-ink" />
+      </div>
+    );
+  } else if (config.kind === "textImage") {
     body = (
       <div className="rounded-[16px]">
         <textarea
@@ -188,7 +203,14 @@ export default function AnalysisForm(p: Props) {
         className="card relative p-2 transition-colors focus-within:border-[#f7a21b] focus-within:shadow-[0_0_0_3px_rgb(251_173_1/0.16)] sm:p-3"
       >
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 pt-1 pl-3">
-          {config.kind === "link" ? (
+          {config.id === "job" ? (
+            <Segmented label="Cách nhập tin tuyển dụng" value={draft.jobMode ?? "content"}
+              onChange={p.onJobMode} disabled={busy}
+              options={[
+                { value: "content", label: "Dán nội dung" },
+                { value: "url", label: "Dán link", icon: I.Link },
+              ]} />
+          ) : config.kind === "link" ? (
             <Segmented
               label="Cách nhập"
               value={draft.linkMode}
@@ -228,7 +250,7 @@ export default function AnalysisForm(p: Props) {
 
         <div className="mt-2 flex flex-col gap-3 px-1 pb-0.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1">
-            {config.kind === "textImage" && (
+            {config.kind === "textImage" && !jobUrl && (
               <>
                 <button
                   type="button"
@@ -305,8 +327,8 @@ export default function AnalysisForm(p: Props) {
 
         {config.kind === "textImage" && (
           <p className="px-2 pt-2 text-[14px] text-muted">
-            {config.id === "job" && !draft.file && /^https?:\/\/\S+$/i.test(draft.text.trim())
-              ? "Hệ thống đọc bài công khai và kiểm tra bằng bộ tiêu chí tuyển dụng. Trang cần đăng nhập có thể kiểm tra bằng ảnh chụp."
+            {jobUrl
+              ? "Nếu trang công khai không tải được, hệ thống có thể gửi URL bài đăng sang Gemini để đọc."
               : "Nội dung và ảnh có thể được gửi đến Google Gemini. Hãy che thông tin riêng tư trước."}
           </p>
         )}

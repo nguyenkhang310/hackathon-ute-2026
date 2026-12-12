@@ -244,7 +244,7 @@ describe("URL visual evidence", () => {
       config: screenById("link"), draft: { ...EMPTY_DRAFT }, active: true,
       busy: false, loadingSample: false, canSubmit: false, fieldError: null,
       samples: [], formRef: null, submitRef: null,
-      onText: noop, onUrl: noop, onLinkMode: noop, onFile: noop,
+      onText: noop, onUrl: noop, onLinkMode: noop, onJobMode: noop, onFile: noop,
       onRemoveFile: noop, onViewImage: noop, onClear: noop,
       onSubmit: noop, onCancel: noop, onPickSample: noop,
     }));

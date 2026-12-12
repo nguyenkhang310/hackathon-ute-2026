@@ -155,3 +155,21 @@ Không kết luận đã xác minh danh tính/giao dịch hoặc an toàn tuyệ
   model. Không dùng held-out đã xem làm kiểm định độc lập sau vòng chọn model tiếp theo.
   Nhánh ASR/cảnh báo nội dung vẫn riêng, chưa chứng minh nhận diện deepfake. Session app giữ
   ownership frontend/app; không stage/sửa file session đó hoặc Job/Phishing trong đợt này.
+
+## Job — Chế độ nhập, nguồn đọc và kết quả web (12/12/2026)
+
+- Web tách dán nội dung/ảnh và dán link. HTTP nhận `input_type=job` với đúng một trong
+  `text` hoặc `url`. HTML/JobPosting trước, Gemini 3.5 Flash-Lite URL Context tối đa một lần
+  cho link công khai đủ điều kiện. Kết quả phân biệt nguồn đọc và cảnh báo theo rule.
+- `information_gap` chấm 5 mục, mỗi mục chưa thấy cộng 20%. Giao diện hiện riêng điểm
+  cảnh báo, đoạn trích, nguồn đối chiếu và khối kiểm tra URL. Khi chưa đọc được bài,
+  nút Dán nội dung đưa về ô nhập chữ.
+- Chrome + HTTP thật: Việc Làm Tốt trả 403 khi đọc trực tiếp, lượt thử Gemini thành công
+  đọc đúng URL, thiếu 0%, điểm 0/100, nhà tuyển dụng vẫn cần xác minh. Có một lượt
+  fallback chưa đọc được trước khi chỉnh prompt. TechJobs đọc HTML, thiếu 20%. Ở 390 px,
+  ca dán thiếu/đủ/đủ nhưng thu phí hiện 100%/0%/0% thiếu; ca thu phí lên 60/100 và
+  mở được nguồn Điều 17. Ca Facebook hiện chưa đọc được, 100% thiếu và chuyển được sang dán chữ.
+- Backend 1773 test qua, 147 subtest qua, bỏ qua 1 suite model Voice tùy chọn. Ruff/mypy
+  trong phạm vi thay đổi qua. Web 66 test qua và build thành công.
+- Đọc URL có giới hạn và có thể thay đổi theo quyền truy cập, model hoặc hạn mức.
+  Chưa có benchmark độ chính xác trên tập tin tuyển dụng tiếng Việt đã gán nhãn.

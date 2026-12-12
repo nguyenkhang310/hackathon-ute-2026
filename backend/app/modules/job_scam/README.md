@@ -17,22 +17,34 @@ trả `UNKNOWN`. Không hứa xác minh được mọi doanh nghiệp/tin tuyể
 
 ## Dán link bài tuyển dụng trên web
 
-Trong tab **Tuyển dụng**, dán một link HTTPS tới bài cụ thể rồi bấm **Kiểm tra**. Backend lấy
-HTML công khai và dùng [Trafilatura](https://github.com/adbar/trafilatura) tách bài đăng khỏi
-menu/bình luận. Nội dung đọc được và nút ứng tuyển trích từ bài đi qua rule/scorecard hiện có.
-Kết quả có đoạn trích và nguồn căn cứ. Link bài và link ứng tuyển là hai dữ kiện riêng.
+Tab **Tuyển dụng** có hai cách nhập. **Dán nội dung** nhận chữ hoặc ảnh chụp.
+**Dán link** nhận một URL HTTPS đến bài công khai. Backend đọc phần bài đăng và các nút ứng
+tuyển bằng [Trafilatura](https://github.com/adbar/trafilatura). Khi phần hiển thị thiếu chữ,
+backend thử đọc dữ liệu `JobPosting` nhúng trong trang. Giao diện hiện nguồn đọc trước khi chấm.
 
 - Yêu cầu trả chi phí tuyển dụng hoặc đặt cọc để thực hiện hợp đồng có căn cứ từ Điều 11
   khoản 2 và Điều 17 khoản 2 [Bộ luật Lao động trên Công báo](https://congbao.chinhphu.vn/tai-ve-van-ban-so-125-vbhn-vpqh-46084-58727?format=pdf).
 - Yêu cầu bù tiền hoặc thanh toán trước để rút hoa hồng là dấu hiệu theo [cảnh báo Công an Vĩnh Long](https://congan.vinhlong.gov.vn/canh-bao-phuong-thuc-thu-doan-cua-toi-pham/canh-giac-voi-thu-doan-lua-dao-tuyen-cong-tac-vien-online-7497.html).
   Rule kiểm câu yêu cầu chi tiền và mục đích nhận/rút tiền. Câu phủ định và khấu trừ thuế trong
   thu nhập có ca kiểm thử riêng. Mức cảnh báo là căn cứ để dừng và xác minh người tuyển.
-- Đọc tối đa 2 MiB, 8 giây, hai chuyển hướng được kiểm tra và 10.000 ký tự nội dung. Chỉ
-  kết nối IPv4 công khai đã phân giải, vẫn kiểm chứng TLS theo tên miền. Các nút ứng tuyển
-  được trích dưới dạng dữ liệu. Trang mạng xã hội, trang bắt đăng nhập, trang chỉ có JavaScript
-  hoặc từ chối request cần dán chữ/ảnh. Kết quả còn `UNKNOWN` khi thiếu bằng chứng.
-- Nội dung tải từ URL được chấm rule local. Phishing vẫn kiểm tra link bài đã dán, trong khi
-  đối chiếu kênh ứng tuyển trong nội dung dùng danh mục doanh nghiệp hiện có.
+- Đường đọc trực tiếp giới hạn 2 MiB, 8 giây, hai chuyển hướng được kiểm tra và 10.000 ký tự nội
+  dung. Chỉ kết nối IPv4 công khai đã phân giải, kiểm chứng TLS theo tên miền. Link ứng tuyển
+  được trích như dữ liệu để chạy rule.
+- Nếu đường trực tiếp lỗi truy cập hoặc thiếu bài, chế độ **Dán link** có thể dùng
+  [URL Context](https://aistudio.google.com/docs/url-context) với `gemini-3.5-flash-lite` khi server
+  bật Gemini. Chỉ gửi một URL bài công khai, không query. Mỗi lượt có tối đa một lần gọi,
+  trần 2.800 token đầu ra. Nội dung Google tải vẫn tính vào token đầu vào. Backend yêu cầu
+  Google xác nhận đã đọc đúng URL và đánh dấu đoạn trích Gemini cần đối chiếu bài gốc.
+  Trang riêng tư, mạng xã hội và link chưa đọc được có đường chuyển sang dán chữ/ảnh.
+- Cả hai đường đọc URL dùng cùng rule local. Cảnh báo có trích đoạn và nguồn tham chiếu khi
+  tiêu chí có căn cứ. Phishing kiểm tra link bài riêng. Đối chiếu kênh ứng tuyển trong bài
+  dùng danh mục doanh nghiệp hiện có.
+
+**% thiếu thông tin** đếm 5 mục hệ thống tìm được từ bài gồm tên nhà tuyển dụng, mô tả công việc,
+địa điểm, lương và cách ứng tuyển. Mỗi mục chưa thấy cộng 20%. Chỉ có link và chưa đọc được bài
+thì hiện 100%. Mục có thể bị bỏ sót nếu bài diễn đạt khác mẫu. **Điểm cảnh báo /100** dựa trên
+scorecard hiện có, không phải xác suất lừa đảo. Ví dụ tin nêu đủ 5 mục vẫn có thể bị cảnh báo
+khi có bằng chứng yêu cầu ứng viên nộp phí. Xác minh nhà tuyển dụng là bước riêng.
 
 EMSCAD trên [job-scam-detector](https://github.com/aaronanish-t/job-scam-detector/blob/main/MODEL_CARD.md)
 chủ yếu là tin tiếng Anh ở Mỹ, thu thập 2012–2014. Tham khảo cách ghi lỗi bỏ sót/báo nhầm.

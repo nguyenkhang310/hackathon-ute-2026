@@ -41,6 +41,27 @@ def test_login_shell_is_not_a_posting() -> None:
         )
 
 
+def test_jobposting_metadata_is_read_when_visible_text_is_empty() -> None:
+    html = b"""<html><head><script type="application/ld+json">{
+        "@type":"JobPosting", "title":"Project assistant",
+        "hiringOrganization":{"name":"Example company"},
+        "jobLocation":{"address":{"addressLocality":"Hoc Mon","addressRegion":"Ho Chi Minh"}},
+        "baseSalary":{"currency":"VND","value":{"value":9500000,"unitText":"MONTH"}},
+        "description":"<p>Assist with weekly tracking, meeting notes and documentation.</p>"
+    }</script></head><body><main></main></body></html>"""
+    post = posting_page.extract_posting(html, httpx.URL(URL))
+    assert post.structured
+    assert "Vị trí: Project assistant" in post.text
+    assert "Địa điểm: Hoc Mon, Ho Chi Minh" in post.text
+    assert "Lương: 9500000 VND/tháng" in post.text
+    assert "weekly tracking" in post.text
+
+
+def test_job_url_with_query_is_not_sent_to_gemini() -> None:
+    with pytest.raises(SourceFailure, match="SOURCE_URL_REJECTED"):
+        asyncio.run(posting_page.public_fallback_url(URL + "?token=secret"))
+
+
 @pytest.mark.parametrize(
     ("upstream_status", "failure"),
     [(200, "SOURCE_TOO_LARGE"), (302, "SOURCE_URL_REJECTED"), (403, "SOURCE_ACCESS_DENIED")],

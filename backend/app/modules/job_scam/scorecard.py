@@ -277,6 +277,16 @@ class Criterion(BaseModel):
     basis: list[Basis]
 
 
+class InformationField(BaseModel):
+    label_vi: str
+    present: bool
+
+
+class InformationGap(BaseModel):
+    missing_percent: int = Field(ge=0, le=100)
+    fields: list[InformationField]
+
+
 class Scorecard(BaseModel):
     version: str
     risk_index: int | None = Field(ge=0, le=100)
@@ -285,6 +295,7 @@ class Scorecard(BaseModel):
     index_note_vi: str
     headline_vi: str
     criteria: list[Criterion]
+    information_gap: InformationGap
     wage: WageAnalysis | None
     floors_vi: list[str]
     verify_steps_vi: list[str]
@@ -378,6 +389,61 @@ def _band(index: int) -> tuple[str, str]:
 
 def _content_words(text: str) -> int:
     return len(URLS.sub(" ", text).split())
+
+
+def _information_gap(
+    text: str, report: JobReport, wage: WageAnalysis | None, company: str | None
+) -> InformationGap:
+    """Count five observable fields, independently of scam indicators or verification."""
+    view = normalize(URLS.sub(" ", text))
+    fields = [
+        InformationField(label_vi="Tên nhà tuyển dụng", present=bool(company)),
+        InformationField(
+            label_vi="Mô tả công việc",
+            present=bool(
+                re.search(
+                    r"\b(?:mo ta cong viec|nhiem vu|cong viec:)\s*[:–-]?\s*[^\n.!?]{12,}", view
+                )
+            ),
+        ),
+        InformationField(
+            label_vi="Địa điểm làm việc",
+            present=bool(
+                re.search(
+                    r"\b(?:dia diem|dia chi|lam viec tai|duong|khu cong nghiep)"
+                    r"\s*[:–-]?\s*[^\n.!?]{5,}"
+                    r"|\blam viec (?:tu xa|tai nha)\b",
+                    view,
+                )
+            ),
+        ),
+        InformationField(
+            label_vi="Mức lương",
+            present=wage is not None or report.facts.salary_min_vnd is not None,
+        ),
+        InformationField(
+            label_vi="Cách ứng tuyển",
+            present=bool(
+                re.search(
+                    r"\b(?:gui|nop)\s+(?:cv|ho so)\b|\bung tuyen\s+(?:tai|qua|online)\b"
+                    r"|\bcach ung tuyen\s*:\s*[^\n.!?]{8,}",
+                    view,
+                )
+                or (
+                    re.search(r"\b(?:lien he|ung tuyen|nop ho so)\b", view)
+                    and (report.facts.email_domains or report.module_result.entities.phones_masked)
+                )
+            ),
+        ),
+    ]
+    if not view.strip() or text.lstrip().startswith("[Chưa đọc được"):
+        for field in fields:
+            field.present = False
+        # A bare link may expose a recognizable company name, but no posting fields.
+    return InformationGap(
+        missing_percent=100 * sum(not field.present for field in fields) // len(fields),
+        fields=fields,
+    )
 
 
 def assess_scorecard(
@@ -657,6 +723,7 @@ def assess_scorecard(
         index_note_vi=cfg["index_note_vi"],
         headline_vi=headline,
         criteria=criteria,
+        information_gap=_information_gap(text, report, wage, posted_name),
         wage=wage,
         floors_vi=floors,
         verify_steps_vi=_verify_steps(hits, report, tax, named=posted_name is not None),
