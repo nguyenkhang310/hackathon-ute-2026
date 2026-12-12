@@ -40,7 +40,9 @@ def test_email_local_part_is_masked() -> None:
 
 
 def test_url_credentials_query_and_fragment_are_removed() -> None:
-    masked = mask_text("Vào https://user:secret@bank-login.invalid:8443/verify?token=abc&id=9#otp=1 ngay")
+    masked = mask_text(
+        "Vào https://user:secret@bank-login.invalid:8443/verify?token=abc&id=9#otp=1 ngay"
+    )
     assert "user" not in masked and "secret" not in masked
     assert "abc" not in masked and "otp=1" not in masked
     assert "bank-login.invalid:8443/verify?token=***&id=***#***" in masked
