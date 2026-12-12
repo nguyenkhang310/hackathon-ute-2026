@@ -8,9 +8,13 @@ from unittest.mock import patch
 import httpx
 
 from app.bots.telegram import (
+    BUSY,
     ERROR,
     HELP,
+    MAX_NOTICE_CHATS,
     MAX_PHOTO_BYTES,
+    MAX_REQUEST_CHATS,
+    RATE_LIMIT,
     BotConfig,
     BotError,
     TelegramBot,
@@ -75,6 +79,8 @@ class ConfigTests(unittest.TestCase):
         for ids in (frozenset({True}), frozenset({0}), frozenset({-7}), frozenset({"7"})):
             with self.subTest(ids=ids), self.assertRaises(BotError):
                 BotConfig(TOKEN, ids)
+        with self.assertRaises(BotError):
+            BotConfig(TOKEN, public_demo="true")
 
     def test_env_priority_strict_allowlist_and_literal_dotenv(self):
         values = {"TELEGRAM_BOT_TOKEN": TOKEN, "TELEGRAM_ALLOWED_CHAT_IDS": "7, 8"}
@@ -92,6 +98,21 @@ class ConfigTests(unittest.TestCase):
             with patch.dict("os.environ", {}, clear=True):
                 self.assertEqual(load_config(require_allowlist=False).allowed_chat_ids, frozenset())
 
+    def test_public_demo_requires_explicit_boolean_and_defaults_to_team_only(self):
+        values = {"TELEGRAM_BOT_TOKEN": TOKEN, "TELEGRAM_PUBLIC_DEMO": "true"}
+        with patch("app.bots.telegram.dotenv_values", return_value=values):
+            with patch.dict("os.environ", {}, clear=True):
+                config = load_config()
+                self.assertTrue(config.public_demo)
+                self.assertEqual(config.allowed_chat_ids, frozenset())
+        self.assertFalse(BotConfig(TOKEN).public_demo)
+        for raw in ("yes", "1", "tru", "public"):
+            values["TELEGRAM_PUBLIC_DEMO"] = raw
+            with self.subTest(raw=raw):
+                with patch("app.bots.telegram.dotenv_values", return_value=values):
+                    with patch.dict("os.environ", {}, clear=True), self.assertRaises(BotError):
+                        load_config()
+
     def test_formatter_omits_raw_entities_and_evidence(self):
         result = payload(
             entities={"urls": ["https://example.com/private?token=private-value"],
@@ -104,8 +125,8 @@ class ConfigTests(unittest.TestCase):
             }],
         )
         text = format_result(result)
-        self.assertIn("UNKNOWN", text)
-        self.assertIn("PARTIAL", text)
+        self.assertIn("CHƯA ĐỦ DỮ LIỆU", text)
+        self.assertIn("Mới kiểm tra được một phần", text)
         self.assertNotIn("https://", text)
         self.assertNotIn("private-value", text)
         self.assertNotIn("private-evidence-value", text)
@@ -120,6 +141,43 @@ class ConfigTests(unittest.TestCase):
         for private in ("https://", "example.com", "synthetic-url-secret",
                         "synthetic-key-secret", "synthetic-limitation-secret"):
             self.assertNotIn(private, text)
+
+    def test_formatter_separates_sections_and_preserves_server_decision(self):
+        for risk, label in (
+            ("SAFE", "CHƯA PHÁT HIỆN RỦI RO"), ("SUSPICIOUS", "ĐÁNG NGỜ"),
+            ("DANGEROUS", "NGUY HIỂM"), ("UNKNOWN", "CHƯA ĐỦ DỮ LIỆU"),
+        ):
+            with self.subTest(risk=risk):
+                text = format_result(payload(
+                    risk_level=risk, status="ANALYZED", analysis_mode="REAL",
+                ))
+                self.assertTrue(text.splitlines()[0].endswith(label))
+                self.assertIn("\n\n🔎 Vì sao?\n• ", text)
+                self.assertIn("\n\n🛡 Bạn nên làm\n• ", text)
+                self.assertIn("\n\nℹ️ Đã phân tích · Phân tích thực tế", text)
+
+    def test_formatter_labels_mock_and_bounds_long_unicode_sections(self):
+        text = format_result(payload(
+            analysis_mode="MOCK", reasons_vi=["😀" * 4000] * 3,
+            recommendations_vi=["ắ" * 4000] * 3, limitations_vi=["ề" * 4000] * 20,
+        ))
+        self.assertIn("GIẢ LẬP — không dùng để đánh giá thật", text)
+        self.assertLessEqual(len(text.encode("utf-16-le")) // 2, 3500)
+        self.assertTrue(text.endswith("không bảo đảm an toàn hay xác nhận tiền đã vào."))
+        empty = format_result(payload(reasons_vi=[], recommendations_vi=[], limitations_vi=[]))
+        self.assertNotIn("Vì sao?", empty)
+        self.assertNotIn("Bạn nên làm", empty)
+
+    def test_formatter_receipt_warns_without_echoing_field_values(self):
+        for document, label in (("transfer_receipt", "Biên lai chuyển tiền"),
+                                ("invoice", "Hóa đơn")):
+            with self.subTest(document=document):
+                text = format_result(payload(receipt_assessment={
+                    "document_type": document, "observed_fields": ["amount", "timestamp"],
+                    "extraction_complete": True,
+                }))
+                self.assertIn(f"\n\n🧾 {label}\n", text)
+                self.assertIn("Chưa xác minh ảnh thật hoặc giao dịch thành công.", text)
 
 
 class BotTests(unittest.IsolatedAsyncioTestCase):
@@ -166,9 +224,9 @@ class BotTests(unittest.IsolatedAsyncioTestCase):
         await self.telegram.aclose()
         await self.backend.aclose()
 
-    async def test_private_allowlist_only_ignores_unknown_group_bot_and_spoofed_sender(self):
+    async def test_ignores_group_bot_and_spoofed_sender_without_sending_or_backend(self):
         cases = [
-            update(chat_id=8), update(**{"chat": {"id": 7, "type": "group"}}),
+            update(**{"chat": {"id": 7, "type": "group"}}),
             update(**{"from": {"id": 7, "is_bot": True}}),
             update(**{"from": {"id": 8, "is_bot": False}}),
             update(**{"chat": {"id": True, "type": "private"}}),
@@ -178,6 +236,77 @@ class BotTests(unittest.IsolatedAsyncioTestCase):
             await self.bot.handle_update(item)
         self.assertEqual(self.telegram_requests, [])
         self.assertEqual(self.backend_requests, [])
+
+    async def test_unknown_private_chat_receives_own_id_without_analyzing_or_downloading(self):
+        await self.bot.handle_update(update("/id", chat_id=8, photo=[{"file_id": "fixture"}]))
+        self.assertEqual(self.backend_requests, [])
+        self.assertEqual(len(self.telegram_requests), 1)
+        self.assertTrue(self.telegram_requests[0].url.path.endswith("/sendMessage"))
+        self.assertEqual(self.sent[0]["chat_id"], 8)
+        self.assertIn("Chat ID của bạn: 8", self.sent[0]["text"])
+        self.assertIn("cấp quyền", self.sent[0]["text"])
+        self.assertNotIn("Tin nhắn tổng hợp", self.sent[0]["text"])
+        self.assertNotIn(8, self.bot._requests)
+
+    async def test_unknown_notices_are_throttled_and_memory_is_bounded(self):
+        await self.bot.handle_update(update(chat_id=8))
+        await self.bot.handle_update(update("/id", chat_id=8))
+        self.assertEqual(len(self.sent), 1)
+        self.now = 60
+        await self.bot.handle_update(update("/id", chat_id=8))
+        self.assertEqual(len(self.sent), 2)
+        for chat in range(100, 100 + MAX_NOTICE_CHATS + 1):
+            await self.bot.handle_update(update(chat_id=chat))
+        self.assertEqual(len(self.bot._notices), MAX_NOTICE_CHATS)
+        self.assertEqual(self.bot._requests, {})
+        self.assertEqual(self.backend_requests, [])
+
+    async def test_authorized_id_command_does_not_consume_backend_or_ai(self):
+        await self.bot.handle_update(update("/id"))
+        self.assertEqual(self.backend_requests, [])
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn("Chat ID của bạn: 7", self.sent[0]["text"])
+        self.assertIn("đã được cấp quyền", self.sent[0]["text"])
+
+    async def test_public_demo_accepts_other_private_users_but_ignores_groups_and_bots(self):
+        self.bot = TelegramBot(BotConfig(TOKEN, public_demo=True), self.telegram, self.backend,
+                               clock=lambda: self.now)
+        await self.bot.handle_update(update(chat_id=8))
+        self.assertEqual(len(self.backend_requests), 1)
+        self.assertEqual(self.sent[0]["chat_id"], 8)
+        for item in (
+            update(**{"chat": {"id": 8, "type": "group"}}),
+            update(chat_id=8, **{"from": {"id": 8, "is_bot": True}}),
+            update(chat_id=8, **{"from": {"id": 9, "is_bot": False}}),
+        ):
+            await self.bot.handle_update(item)
+        self.assertEqual(len(self.backend_requests), 1)
+        self.assertEqual(len(self.sent), 1)
+
+    async def test_public_demo_has_global_analysis_limit_and_resumes_after_minute(self):
+        self.bot = TelegramBot(BotConfig(TOKEN, public_demo=True), self.telegram, self.backend,
+                               clock=lambda: self.now)
+        for chat in range(1, 22):
+            await self.bot.handle_update(update(chat_id=chat))
+        self.assertEqual(len(self.backend_requests), 20)
+        self.assertEqual(self.sent[-1]["text"], BUSY)
+        self.now = 60
+        await self.bot.handle_update(update(chat_id=21))
+        self.assertEqual(len(self.backend_requests), 21)
+
+    async def test_public_demo_bounds_chat_memory_without_evicting_active_rate_limits(self):
+        self.bot = TelegramBot(BotConfig(TOKEN, public_demo=True), self.telegram, self.backend,
+                               clock=lambda: self.now)
+        for chat in range(1, MAX_REQUEST_CHATS + 2):
+            await self.bot.handle_update(update("/id", chat_id=chat))
+        self.assertEqual(len(self.bot._requests), MAX_REQUEST_CHATS)
+        self.assertEqual(self.sent[-1]["text"], BUSY)
+        self.assertIn(1, self.bot._requests)
+        self.assertEqual(self.backend_requests, [])
+        self.now = 60
+        await self.bot.handle_update(update("/id", chat_id=MAX_REQUEST_CHATS + 1))
+        self.assertEqual(len(self.bot._requests), 1)
+        self.assertIn("Chat ID của bạn:", self.sent[-1]["text"])
 
     async def test_text_uses_shared_endpoint_and_disables_link_preview(self):
         original = "Xem https://example.com/private?token=synthetic-input-secret"
@@ -254,7 +383,10 @@ class BotTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_backend_timeout_or_invalid_output_never_claims_safe_or_echoes_error(self):
         self.backend_error = httpx.ReadTimeout(f"private-upstream {TOKEN}")
-        await self.bot.handle_update(update())
+        with self.assertLogs("app.bots.telegram", level="WARNING") as logs:
+            await self.bot.handle_update(update())
+        self.assertNotIn(TOKEN, str(logs.output))
+        self.assertNotIn("private-upstream", str(logs.output))
         self.assertEqual(self.sent[-1]["text"], ERROR)
         self.backend_error = None
         self.result = {"risk_level": "SAFE", "private": "private-backend-secret"}
@@ -266,13 +398,16 @@ class BotTests(unittest.IsolatedAsyncioTestCase):
     async def test_rate_limit_five_per_minute_including_concurrent_updates(self):
         await asyncio.gather(*(self.bot.handle_update(update()) for _ in range(6)))
         self.assertEqual(len(self.backend_requests), 5)
-        self.assertEqual(len(self.sent), 5)
+        self.assertEqual(len(self.sent), 6)
+        self.assertEqual(self.sent[-1]["text"], RATE_LIMIT)
         self.now = 59.99
         await self.bot.handle_update(update())
         self.assertEqual(len(self.backend_requests), 5)
+        self.assertEqual(len(self.sent), 6)
         self.now = 60.0
         await self.bot.handle_update(update())
         self.assertEqual(len(self.backend_requests), 6)
+        self.assertEqual(len(self.sent), 7)
 
     async def test_discover_reads_private_ids_once_without_offset_or_send(self):
         requests = []

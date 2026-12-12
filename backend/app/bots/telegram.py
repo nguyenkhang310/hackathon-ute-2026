@@ -9,7 +9,7 @@ import logging
 import os
 import re
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,15 +23,35 @@ from app.schemas.http import AnalysisResponse
 from app.services.preprocessing.privacy import mask_text
 from app.services.preprocessing.text import redact_labelled_secrets, redact_url_candidates
 
+LOGGER = logging.getLogger(__name__)
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 HELP = (
-    "ShipCODE SENTINAL: gửi tin nhắn (tối đa 10.000 ký tự) hoặc ảnh PNG/JPEG "
-    "(tối đa 10 MiB), có thể thêm lời nhắn kèm ảnh. Không hỗ trợ audio/Voice. "
-    "Ảnh có thể được gửi Google để OCR nếu backend bật tính năng này; hãy che thông tin "
-    "cá nhân trước khi gửi. Telegram cũng nhận nội dung bạn gửi. "
-    "Kết quả là hỗ trợ đánh giá, không xác minh giao dịch hoặc danh tính."
+    "🛡 ShipCODE SENTINAL\n\n"
+    "Gửi nội dung bạn muốn kiểm tra:\n"
+    "• Tin nhắn hoặc liên kết (tối đa 10.000 ký tự).\n"
+    "• Ảnh PNG/JPEG (tối đa 10 MiB), có thể kèm lời nhắn.\n\n"
+    "Lệnh nhanh: /id xem Chat ID · /help xem hướng dẫn.\n"
+    "Tối đa 5 yêu cầu/phút; ảnh có thể cần khoảng một phút. "
+    "Bot này chưa hỗ trợ âm thanh.\n\n"
+    "🔒 Hãy che thông tin cá nhân trước khi gửi. Telegram nhận nội dung; "
+    "Google có thể nhận ảnh để đọc chữ nếu được bật.\n"
+    "Kết quả không xác minh danh tính hoặc giao dịch."
 )
 ERROR = "Chưa xử lý được yêu cầu. Vui lòng thử lại hoặc dùng web; không coi đây là an toàn."
+RATE_LIMIT = (
+    "⏳ Bạn đã gửi 5 yêu cầu trong một phút.\n\n"
+    "Vui lòng chờ khoảng một phút rồi gửi lại."
+)
+MAX_NOTICE_CHATS = 256
+MAX_REQUEST_CHATS = 256
+BUSY = "⏳ Bot đang bận.\n\nBạn vui lòng chờ khoảng một phút rồi gửi lại."
+
+
+def _shorten(text: str, limit: int) -> str:
+    """Bound Telegram text in UTF-16 units without cutting an emoji in half."""
+    return text.encode("utf-16-le", errors="replace")[:limit * 2].decode(
+        "utf-16-le", errors="ignore",
+    )
 
 
 class BotError(ValueError):
@@ -43,6 +63,7 @@ class BotConfig:
     token: str = field(repr=False)
     allowed_chat_ids: frozenset[int] = frozenset()
     backend_url: str = "http://127.0.0.1:8000"
+    public_demo: bool = False
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[0-9]{5,20}:[A-Za-z0-9_-]{20,200}", self.token):
@@ -59,6 +80,8 @@ class BotConfig:
             valid = False
         if not valid or any(type(chat) is not int or chat <= 0 for chat in self.allowed_chat_ids):
             raise BotError("Chỉ cho phép backend HTTP loopback và ID chat private dạng số.")
+        if type(self.public_demo) is not bool:
+            raise BotError("TELEGRAM_PUBLIC_DEMO phải là true hoặc false.")
 
 
 def load_config(env_file: Path | None = None, *, require_allowlist: bool = True) -> BotConfig:
@@ -71,11 +94,16 @@ def load_config(env_file: Path | None = None, *, require_allowlist: bool = True)
     if raw_ids and not re.fullmatch(r"\s*[0-9]+(?:\s*,\s*[0-9]+)*\s*", raw_ids):
         raise BotError("TELEGRAM_ALLOWED_CHAT_IDS phải là danh sách ID số, cách nhau bởi dấu phẩy.")
     ids = frozenset(int(value.strip()) for value in raw_ids.split(",") if value.strip())
-    if require_allowlist and not ids:
+    raw_public = (values.get("TELEGRAM_PUBLIC_DEMO") or "false").strip().lower()
+    if raw_public not in {"true", "false"}:
+        raise BotError("TELEGRAM_PUBLIC_DEMO phải là true hoặc false.")
+    public_demo = raw_public == "true"
+    if require_allowlist and not ids and not public_demo:
         raise BotError("Cần TELEGRAM_ALLOWED_CHAT_IDS trước khi chạy bot.")
     return BotConfig(
         values.get("TELEGRAM_BOT_TOKEN") or "", ids,
         values.get("TELEGRAM_BACKEND_URL") or "http://127.0.0.1:8000",
+        public_demo,
     )
 
 
@@ -83,24 +111,41 @@ def format_result(payload: Mapping[str, Any]) -> str:
     """Render validated server decisions, without echoing raw input or model evidence."""
     result = AnalysisResponse.model_validate(payload)
 
-    def visible(value: str) -> str:
-        omitted = redact_url_candidates(value, lambda _: "[URL_OMITTED]")
-        return " ".join(redact_labelled_secrets(mask_text(omitted)).split())
+    def visible(value: str, limit: int = 300) -> str:
+        omitted = redact_url_candidates(value, lambda _: "[liên kết đã ẩn]")
+        return _shorten(" ".join(redact_labelled_secrets(mask_text(omitted)).split()), limit)
 
     risk = {
-        "SAFE": "Chưa thấy dấu hiệu rõ ràng", "SUSPICIOUS": "Đáng ngờ",
-        "DANGEROUS": "Nguy hiểm", "UNKNOWN": "Chưa đủ thông tin",
+        "SAFE": "🟢 CHƯA PHÁT HIỆN RỦI RO", "SUSPICIOUS": "🟠 ĐÁNG NGỜ",
+        "DANGEROUS": "🔴 NGUY HIỂM", "UNKNOWN": "⚪ CHƯA ĐỦ DỮ LIỆU",
     }[result.risk_level]
-    lines = [f"ShipCODE SENTINAL — {risk}",
-             f"Mức nguy cơ: {result.risk_level}",
-             f"Trạng thái: {result.status} | Chế độ: {result.analysis_mode}"]
-    for title, items in (("Lý do", result.reasons_vi), ("Nên làm", result.recommendations_vi)):
-        lines.append(title + ":")
-        lines.extend("• " + visible(item)[:400] for item in items)
-    if result.limitations_vi:
-        lines.append("Giới hạn: " + visible(result.limitations_vi[0])[:300])
-    lines.append("Không dùng kết quả này để xác nhận danh tính hay tiền đã vào tài khoản.")
-    return "\n".join(lines)[:3500]
+    sections = [f"{risk}\nShipCODE SENTINAL"]
+    for title, items in (
+        ("🔎 Vì sao?", result.reasons_vi), ("🛡 Bạn nên làm", result.recommendations_vi),
+    ):
+        bullets = ["• " + text for item in items[:3] if (text := visible(item))]
+        if bullets:
+            sections.append("\n".join([title, *bullets]))
+    if result.receipt_assessment is not None:
+        document = (
+            "Biên lai chuyển tiền" if result.receipt_assessment.document_type == "transfer_receipt"
+            else "Hóa đơn"
+        )
+        sections.append(f"🧾 {document}\nChưa xác minh ảnh thật hoặc giao dịch thành công.")
+    status = {
+        "ANALYZED": "Đã phân tích", "NEED_REVIEW": "Cần xác minh thêm",
+        "PARTIAL": "Mới kiểm tra được một phần", "ERROR": "Chưa phân tích được",
+    }[result.status]
+    mode = {
+        "REAL": "Phân tích thực tế", "RULES_ONLY": "Chỉ dùng bộ quy tắc",
+        "MOCK": "GIẢ LẬP — không dùng để đánh giá thật",
+    }[result.analysis_mode]
+    scope = [f"ℹ️ {status} · {mode}"]
+    scope.extend("• " + text for item in result.limitations_vi[:2]
+                 if (text := visible(item, 250)))
+    sections.append("\n".join(scope))
+    sections.append("Kết quả chỉ hỗ trợ đánh giá, không bảo đảm an toàn hay xác nhận tiền đã vào.")
+    return "\n\n".join(sections)
 
 
 class TelegramBot:
@@ -113,7 +158,9 @@ class TelegramBot:
     ) -> None:
         self.config, self.telegram, self.backend = config, telegram_client, backend_client
         self.clock, self.sleep = clock, sleep
-        self._requests: dict[int, deque[float]] = defaultdict(deque)
+        self._requests: dict[int, deque[float]] = {}
+        self._analysis_requests: deque[float] = deque()
+        self._notices: OrderedDict[int, float] = OrderedDict()
         self._lock = asyncio.Lock()
 
     async def _json(
@@ -146,9 +193,23 @@ class TelegramBot:
 
     async def _send(self, chat: int, text: str) -> None:
         await self._call(
-            "sendMessage", chat_id=chat, text=text.replace(self.config.token, "[đã che]")[:3500],
+            "sendMessage", chat_id=chat,
+            text=_shorten(text.replace(self.config.token, "[đã che]"), 3500),
             link_preview_options={"is_disabled": True},
         )
+        LOGGER.info("Telegram: đã gửi phản hồi thành công.")
+
+    async def _notice(self, chat: int, text: str) -> None:
+        """At most one access/rate notice per minute; bounded even for unknown chats."""
+        now = self.clock()
+        previous = self._notices.get(chat)
+        if previous is not None and now - previous < 60:
+            return
+        self._notices[chat] = now
+        self._notices.move_to_end(chat)
+        while len(self._notices) > MAX_NOTICE_CHATS:
+            self._notices.popitem(last=False)
+        await self._send(chat, text)
 
     @staticmethod
     def _private_chat(message: Any) -> int | None:
@@ -214,16 +275,34 @@ class TelegramBot:
     async def _handle_update(self, update: Any) -> None:
         message = update.get("message") if isinstance(update, dict) else None
         chat = self._private_chat(message)
-        if (not isinstance(message, dict) or chat is None
-                or chat not in self.config.allowed_chat_ids):
+        if not isinstance(message, dict) or chat is None:
             return
-        now, window = self.clock(), self._requests[chat]
-        while window and now - window[0] >= 60:
-            window.popleft()
-        if len(window) >= 5:
-            return
-        window.append(now)
         try:
+            if not self.config.public_demo and chat not in self.config.allowed_chat_ids:
+                await self._notice(
+                    chat, "🔒 Bot đang giới hạn cho team thử nghiệm.\n\n"
+                    f"Chat ID của bạn: {chat}\n\n"
+                    "Gửi số này cho Trung Nghĩa để được cấp quyền, rồi thử lại. "
+                    "Đây là ID chat của bạn, không phải token BotFather.",
+                )
+                return
+            now = self.clock()
+            if chat not in self._requests:
+                self._requests = {
+                    key: times for key, times in self._requests.items()
+                    if times and now - times[-1] < 60
+                }
+                if len(self._requests) >= MAX_REQUEST_CHATS:
+                    await self._notice(chat, BUSY)
+                    return
+                self._requests[chat] = deque()
+            window = self._requests[chat]
+            while window and now - window[0] >= 60:
+                window.popleft()
+            if len(window) >= 5:
+                await self._notice(chat, RATE_LIMIT)
+                return
+            window.append(now)
             unsupported = ("audio", "voice", "video", "document", "animation")
             if any(kind in message for kind in unsupported):
                 await self._send(chat, HELP)
@@ -234,6 +313,18 @@ class TelegramBot:
             if text.strip().lower() in {"/start", "/help"}:
                 await self._send(chat, HELP)
                 return
+            if text.strip().lower() == "/id":
+                await self._send(chat, f"🪪 Chat ID của bạn: {chat}\n\nChat này đã được cấp quyền.")
+                return
+            if "photo" not in message and (not text.strip() or text.lstrip().startswith("/")):
+                await self._send(chat, HELP)
+                return
+            while self._analysis_requests and now - self._analysis_requests[0] >= 60:
+                self._analysis_requests.popleft()
+            if len(self._analysis_requests) >= 20:
+                await self._notice(chat, BUSY)
+                return
+            self._analysis_requests.append(now)
             fields = {"input_type": "text", "text": text, "source": "manual", "language": "vi"}
             endpoint = self.config.backend_url.rstrip("/") + "/api/v1/analyze"
             if "photo" in message:
@@ -243,22 +334,24 @@ class TelegramBot:
                     self.backend, endpoint, data=fields,
                     files={"file": (f"image.{extension}", data, f"image/{extension}")}, timeout=65,
                 )
-            elif text.strip() and not text.lstrip().startswith("/"):
-                result = await self._json(self.backend, endpoint, json=fields, timeout=65)
             else:
-                await self._send(chat, HELP)
-                return
+                result = await self._json(self.backend, endpoint, json=fields, timeout=65)
             await self._send(chat, format_result(result))
         except Exception:
             # Do not print exception objects: HTTP errors can contain the bot token URL.
+            LOGGER.warning("Telegram: chưa xử lý được yêu cầu; chi tiết riêng tư đã được ẩn.")
             try:
                 await self._send(chat, ERROR)
             except Exception:
                 pass
 
     async def run(self) -> None:
-        if not self.config.allowed_chat_ids:
+        if not self.config.allowed_chat_ids and not self.config.public_demo:
             raise BotError("Cần allowlist trước khi chạy bot.")
+        LOGGER.info(
+            "Telegram đang chạy: %s. Chỉ nhận chat riêng; không chạy thêm poller.",
+            "demo công khai" if self.config.public_demo else "giới hạn theo allowlist",
+        )
         offset, backoff = 0, 1
         while True:
             try:
@@ -274,6 +367,10 @@ class TelegramBot:
                     await self.handle_update(update)  # Global sequential processing.
                 backoff = 1
             except (BotError, httpx.HTTPError):
+                LOGGER.warning(
+                    "Telegram polling tạm lỗi; thử lại sau %s giây. "
+                    "Kiểm tra mạng và bảo đảm chỉ có một poller.", backoff,
+                )
                 await self.sleep(backoff)
                 backoff = min(backoff * 2, 30)
 
@@ -281,7 +378,7 @@ class TelegramBot:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--run", action="store_true", help="Bật bot cho chat trong allowlist")
+    mode.add_argument("--run", action="store_true", help="Bật bot theo cấu hình quyền chat private")
     mode.add_argument(
         "--discover-chat", action="store_true", help="Đọc ID private đang pending một lần",
     )
@@ -295,6 +392,10 @@ def main(argv: list[str] | None = None) -> int:
         # These libraries log request URLs at INFO/DEBUG, including Telegram credentials.
         for name in ("httpx", "httpcore"):
             logging.getLogger(name).disabled = True
+        LOGGER.setLevel(logging.INFO)
+        LOGGER.propagate = False
+        if not LOGGER.handlers:
+            LOGGER.addHandler(logging.StreamHandler())
         async with httpx.AsyncClient(trust_env=False) as telegram:
             async with httpx.AsyncClient(trust_env=False) as backend:
                 bot = TelegramBot(config, telegram, backend)

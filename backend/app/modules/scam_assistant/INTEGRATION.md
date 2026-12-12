@@ -78,9 +78,35 @@ python -B -m app.bots.telegram --discover-chat
 python -B -m app.bots.telegram --run
 ```
 
-Trên PowerShell có thể thay `python` bằng `.venv/Scripts/python.exe`. `--discover-chat` gọi Telegram một lần để in ID private pending; không in nội dung/username, gửi reply hoặc cập nhật offset. `--run` yêu cầu allowlist ID số; `TELEGRAM_BACKEND_URL` mặc định `http://127.0.0.1:8000`, chỉ cho HTTP loopback. Token BotFather chỉ đặt ở `TELEGRAM_BOT_TOKEN`; `TELEGRAM_ALLOWED_CHAT_IDS` là ID số, không phải token hoặc tên bot.
+Trên PowerShell có thể thay `python` bằng `.venv/Scripts/python.exe`. `--discover-chat` chỉ
+dùng lúc chưa có poller: đọc ID private pending một lần, không in nội dung/username,
+gửi reply hoặc cập nhật offset. Khi bot đã chạy, gửi **`/id`** ngay trong chat private
+để lấy ID của chính mình; không chạy thêm `--discover-chat` hoặc poller thứ hai.
 
-Bot chỉ nhận text hoặc ảnh/caption trong chat private được cho phép, tối đa 5 yêu cầu/phút/chat và xử lý tuần tự; không audio/Voice. Group/chat lạ bị bỏ qua. Ảnh có giới hạn 10 MiB, không tự mở URL. Output plain text đã che dữ liệu và tắt link preview. Telegram nhận nội dung người dùng; nếu bật OCR ngoài thì Google có thể nhận pixel ảnh. Chỉ thử bằng dữ liệu tổng hợp hoặc đã được phép. `getMe` đã xác nhận đúng bot và chat xác nhận của Nghĩa đã đi qua API thật rồi nhận reply; xem checkpoint mới bên dưới. Test MockTransport không thay thế kiểm tra ảnh gửi từ điện thoại thật.
+Mặc định `TELEGRAM_PUBLIC_DEMO=false`: chỉ phân tích chat trong allowlist. Người chưa
+có quyền nhận thông báo kèm Chat ID của họ, tối đa một thông báo/phút, để gửi cho Nghĩa.
+Thêm các ID số vào `TELEGRAM_ALLOWED_CHAT_IDS`, cách nhau bằng dấu phẩy, rồi restart bot.
+Token BotFather chỉ đặt ở `TELEGRAM_BOT_TOKEN`; Chat ID không phải token hoặc tên bot.
+
+**Demo công khai được Nghĩa duyệt:** đặt `TELEGRAM_PUBLIC_DEMO=true` trong root `.env`
+và restart bot. Mọi người có thể nhắn riêng, không cần có tên trong allowlist; nhóm/bot
+và sender không khớp vẫn bị bỏ qua. `.env.example` giữ `false` để tránh vô tình mở bot
+trên máy khác. Quay về `false` rồi restart để chỉ nhận team. `TELEGRAM_BACKEND_URL`
+mặc định `http://127.0.0.1:8000`, chỉ cho HTTP loopback. Bot đọc `.env` lúc khởi động;
+backend và poller là hai tiến trình riêng, phải cùng chạy. Không cần mở port Internet
+cho long polling, nhưng máy phải có mạng và không ngủ.
+
+Bot chỉ nhận text hoặc ảnh/caption, không audio/Voice. Giới hạn 5 yêu cầu/phút/chat,
+20 lượt phân tích/phút cho cả bot, xử lý tuần tự; quá ngưỡng trả thông báo chờ. Bộ nhớ
+theo dõi chat và thông báo có giới hạn 256 chat mỗi loại, không loại bỏ rate limit
+đang hiệu lực để nhận chat mới. Đây là giới hạn hỗ trợ demo, không phải chống DDoS.
+Ảnh có giới hạn 10 MiB, không tự mở URL. Output plain text tách kết luận, lý do, hướng
+xử lý và giới hạn bằng dòng trống; Việt hóa trạng thái, ghi rõ giả lập nếu MOCK,
+che dữ liệu và tắt link preview. Hóa đơn/biên lai luôn nhắc chưa xác minh ảnh/giao dịch.
+Telegram nhận nội dung người dùng; nếu bật OCR ngoài thì Google có thể nhận pixel ảnh.
+Chỉ thử bằng dữ liệu tổng hợp hoặc đã được phép. `getMe` đã xác nhận đúng bot và chat
+xác nhận của Nghĩa đã đi qua API thật rồi nhận reply; xem checkpoint bên dưới.
+Test MockTransport không thay thế kiểm tra thành viên/ảnh gửi từ điện thoại thật.
 
 ## Kiểm chứng thực tế
 

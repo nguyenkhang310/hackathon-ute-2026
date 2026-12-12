@@ -1,5 +1,51 @@
 # ShipCODE SENTINAL — Status Trung Nghĩa
 
+## N-TG01 — sửa quyền test Telegram và cách trình bày phản hồi
+
+Baseline `eeab345`, ngày 12/12/2026. Nguyên nhân xác minh: root `.env` chỉ có một
+private Chat ID, bot cũ bỏ qua chat ngoài allowlist. Token đúng @shipcode_sentinel_bot,
+không webhook; backend health HTTP200. User đã duyệt mở demo cho mọi người nhắn riêng.
+
+- `app/bots/telegram.py`: thêm `TELEGRAM_PUBLIC_DEMO` opt-in, mặc định false; chế độ
+  demo nhận private chat của người khác. Group/bot/sender giả vẫn bỏ qua. Chế độ team
+  trả hướng dẫn và ID của chính người chưa có quyền, không gọi backend/download ảnh.
+- `/id` trả ID riêng, không gọi AI. Giới hạn 5 yêu cầu/phút/chat và 20 phân tích/phút
+  cho bot, có thông báo chờ; bộ nhớ chat/thông báo có giới hạn256. Không mở rate limit
+  bằng cách loại bỏ chat còn hiệu lực. Không cam kết chống DDoS hoặc public production.
+- Kết quả tách kết luận, lý do, nên làm, phạm vi bằng dòng trống; Việt hóa enum, nhãn
+  MOCK rõ, chứng từ luôn chưa xác minh ảnh/giao dịch. Không echo URL/entity/evidence
+  gốc, giữ che secret và tắt preview. Giới hạn UTF-16 không cắt đôi emoji.
+- CLI log trạng thái chạy/gửi thành công/lỗi đã che, không in token, Chat ID hay nội
+  dung tin nhắn. Docs hướng dẫn `/id`, không chạy discover/poller thứ hai cùng token.
+- `.env` local đã bật public demo theo user; không push secret. `.env.example` giữ
+  false làm mặc định an toàn. Không sửa HTTP contract, frontend, Voice/Job hoặc DB.
+
+**Bằng chứng mới:** từ `backend/`, `.venv/Scripts/python.exe -B -m pytest -p
+no:cacheprovider app/bots/test_telegram.py app/modules/scam_assistant/tests/test_receipt.py
+tests/test_http.py -q` → **80 passed +44 subtests**, 6,71s, exit0; Telegram/backend dùng
+MockTransport/fake provider, không chứng minh thành viên thật đã nhận tin. Gồm public
+private/team-only, spoof/group/bot, rate limit/capacity, ảnh, timeout, privacy và layout.
+Ruff2file đạt; mypy `--follow-imports=silent --no-incremental app/bots/telegram.py` đạt.
+Còn warning Starlette/httpx deprecation có sẵn, không cài thêm dependency.
+
+**Runtime:** dừng poller cũ, chạy đúng một `.venv/Scripts/python.exe -B -u -m
+app.bots.telegram --run`; đã xác nhận startup demo công khai, getMe đúng bot,
+getWebhookInfo OK/không webhook/pending0, backend health200. Chưa dùng getUpdates
+thứ hai. Đang chờ user/thành viên gửi tin mới để xác minh reply thật sau bản sửa;
+không tự ghi PASS end-to-end hay Gatekeeper PASS. Tin bản cũ đã bỏ qua cần gửi lại.
+
+**Tự thử:** mở bot → Start → `/id` → gửi câu tổng hợp yêu cầu OTP → gửi ảnh đã che PII.
+Mong đợi kết luận dễ đọc; biên lai có nhắc chưa xác minh tiền vào. Bot phải có Internet,
+API cùng chạy và máy không ngủ. Khi đóng demo, đặt PUBLIC_DEMO=false rồi restart bot.
+
+**Giải thích:** Telegram chỉ là client của HTTP API chung, không có model/risk riêng.
+“Vì sao team không được trả lời?” — Chưa nằm trong allowlist; hiện có public demo.
+“Chat ID lấy từ BotFather?” — Không, `/id` ở chat của chính người đó. “Bot chứng minh
+chuyển tiền thật?” — Không; chỉ đánh giá nội dung. Skill repo-file-lifecycle và
+hackathon-test-evidence đã đọc/áp dụng, không spawn agent hoặc tạo thêm source file.
+
+---
+
 ## Hiện hành — chỉnh UX và thu gọn mở rộng theo phản hồi Nghĩa
 
 Baseline `70e085b`, ngày 12/12/2026. Manager tự kiểm; **không phải Gatekeeper PASS**.
