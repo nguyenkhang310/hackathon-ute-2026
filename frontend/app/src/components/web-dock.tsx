@@ -6,8 +6,8 @@ import { Glass, Label } from './ui';
 import { Icon, type IconName } from './icon';
 
 const items: { title: string; icon: IconName }[] = [
-  { title: 'Tin nhắn', icon: 'message' }, { title: 'Liên kết', icon: 'link' },
-  { title: 'Tuyển dụng', icon: 'briefcase' }, { title: 'Giọng nói', icon: 'wave' },
+  { title: 'Tổng quan', icon: 'home' }, { title: 'Kiểm tra', icon: 'qr' },
+  { title: 'Cộng đồng', icon: 'people' }, { title: 'Thư viện', icon: 'grid' },
 ];
 export function WebDock({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors, haptic } = useApp();
@@ -18,7 +18,7 @@ export function WebDock({ state, emitter, navigateToTab }: BottomTabBarProps) {
         const item = items[index]; const active = state.index === index;
         if (!item) return null;
         return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={item.title} accessibilityState={{ selected: active }}
-          testID={`tab-${['message', 'link', 'job', 'voice'][index]}`}
+          testID={`tab-${['home', 'scan', 'community', 'library'][index]}`}
           onPress={() => { const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (!event.defaultPrevented && !active) { haptic(); navigateToTab(route.key); } }}
           style={({ pressed }) => ({ flex: 1, minHeight: 62, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 34,

@@ -4,7 +4,9 @@ import { useApp } from '@/state/app-state';
 // iOS uses Apple's SF Symbols. Expo supplies system-symbol fallbacks elsewhere.
 const names = {
   home: ['house', 'home'], check: ['checkmark', 'check'], guide: ['book.closed', 'menu_book'],
-  settings: ['gearshape', 'settings'], more: ['ellipsis', 'more_horiz'],
+  settings: ['gearshape', 'settings'], more: ['ellipsis', 'more_horiz'], people: ['person.2', 'people_outline'],
+  graph: ['point.3.connected.trianglepath.dotted', 'hub'], bell: ['bell', 'notifications_none'], person: ['person.crop.circle', 'account_circle'],
+  chart: ['chart.xyaxis.line', 'show_chart'], grid: ['square.grid.2x2', 'grid_view'], thumb: ['hand.thumbsup', 'thumb_up_off_alt'],
   message: ['message', 'chat_bubble_outline'], link: ['link', 'link'], briefcase: ['briefcase', 'work_outline'], wave: ['waveform', 'graphic_eq'],
   arrow: ['arrow.up.right', 'north_east'], next: ['chevron.right', 'chevron_right'], down: ['chevron.down', 'keyboard_arrow_down'],
   close: ['xmark', 'close'], back: ['chevron.left', 'chevron_left'], photo: ['photo', 'image'], camera: ['camera', 'photo_camera'],

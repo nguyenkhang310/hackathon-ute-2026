@@ -35,6 +35,15 @@ function Navigator() {
       <Stack.Screen name="check" options={{ headerShown: false }} />
       <Stack.Screen name="recent" options={{ title: 'Lần kiểm tra gần đây' }} />
       <Stack.Screen name="article" options={{ title: 'Cẩm nang' }} />
+      <Stack.Screen name="graph" options={{ title: 'ScamGraph' }} />
+      <Stack.Screen name="contacts" options={{ title: 'Người thân tin cậy' }} />
+      <Stack.Screen name="gateway" options={{ title: 'LLM Gateway' }} />
+      <Stack.Screen name="agents" options={{ title: 'AI Agent Security' }} />
+      <Stack.Screen name="logs" options={{ title: 'Security Logs' }} />
+      <Stack.Screen name="notifications" options={{ title: 'Thông báo' }} />
+      <Stack.Screen name="profile" options={{ title: 'Sửa hồ sơ', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true }} />
+      <Stack.Screen name="contact-edit" options={{ title: 'Thêm người thân', presentation: 'formSheet', sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true }} />
+      <Stack.Screen name="report" options={{ title: 'Báo cáo lừa đảo', presentation: 'modal' }} />
     </Stack>
     {!!notice && <Pressable accessibilityRole="alert" onPress={() => setNotice('')} accessibilityLabel={`${notice}. Chạm để đóng.`}
       style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 100, maxWidth: 500, alignSelf: 'center',

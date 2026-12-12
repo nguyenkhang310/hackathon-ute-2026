@@ -29,7 +29,7 @@ async function file(name, mimeType, buffer) {
   await (await chooser).setFiles({ name, mimeType, buffer });
 }
 try {
-  await visit('/');
+  await visit('/message');
   const cta = await page.getByTestId('submit-analysis').boundingBox();
   const dock = await page.getByTestId('module-dock').boundingBox();
   assert.ok(cta && dock && cta.y + cta.height <= dock.y, 'Primary action sits above the dock at 390×844');
@@ -71,7 +71,7 @@ try {
   await page.getByText('Bản ghi có thể chứa thông tin cá nhân. Chỉ gửi khi bạn có quyền sử dụng.', { exact: true }).waitFor();
   checks.push('audio-external-processing-is-off-by-default');
 
-  await visit('/');
+  await visit('/message');
   await page.getByTestId('analysis-input').fill('Nội dung tự soạn cho bài kiểm tra hủy.');
   delay = true; const before = hits;
   await page.getByTestId('submit-analysis').click();
@@ -87,20 +87,28 @@ try {
   await page.getByTestId('submit-analysis').click();
   await page.getByTestId('result-screen').waitFor();
   await page.getByRole('button', { name: 'Quay lại nội dung', exact: true }).click();
+  await page.waitForURL(url => url.pathname === '/message');
+  await page.waitForFunction(() => { const screen = document.querySelector('[data-testid="message-screen"]'); return screen && getComputedStyle(screen).interactivity !== 'inert'; });
   assert.equal(await page.getByTestId('analysis-input').inputValue(), 'Nội dung tự soạn cho bài kiểm tra hủy.');
   fixture.status = 'NEED_REVIEW';
   checks.push('http-200-error-result-preserves-draft-for-retry');
 
-  await visit('/');
+  await visit('/message');
   const message = page.getByTestId('message-screen');
   await message.getByTestId('analysis-input').fill('Bản nháp tin nhắn.');
-  await page.getByTestId('tab-job').click();
+  async function openFromHome(from, kind) {
+    // Use the visible logo to reach the overview, then its actual quick action.
+    await page.getByTestId(`${from}-screen`).getByRole('button', { name: 'ShipCODE SENTINAL · Tổng quan', exact: true }).click();
+    await page.getByTestId('overview-screen').getByRole('button', { name: `Kiểm tra ${kind === 'job' ? 'việc làm' : kind === 'link' ? 'liên kết' : 'tin nhắn'}`, exact: true }).click();
+  }
+  await openFromHome('message', 'job');
   await page.getByTestId('job-screen').getByTestId('analysis-input').fill('Bản nháp tuyển dụng.');
-  await page.getByTestId('tab-link').click();
+  await openFromHome('job', 'link');
   await page.getByTestId('link-screen').getByTestId('analysis-input').fill('https://example.invalid/');
-  await page.getByTestId('tab-message').click();
+  await openFromHome('link', 'message');
   assert.equal(await message.getByTestId('analysis-input').inputValue(), 'Bản nháp tin nhắn.');
-  await page.getByTestId('tab-job').click();
+  await message.getByRole('button', { name: 'ShipCODE SENTINAL · Tổng quan', exact: true }).click();
+  await page.getByTestId('overview-screen').getByRole('button', { name: 'Kiểm tra việc làm', exact: true }).click();
   assert.equal(await page.getByTestId('job-screen').getByTestId('analysis-input').inputValue(), 'Bản nháp tuyển dụng.');
   checks.push('drafts-stay-with-their-own-module-tab');
   for (const [kind, id] of [['message', 'message-screen'], ['link', 'link-screen'], ['job', 'job-screen'], ['voice', 'voice-screen']]) {
@@ -109,7 +117,7 @@ try {
   }
   for (const query of ['kind=unknown', 'kind=toString', 'kind=__proto__', 'kind=job&kind=link']) {
     await visit(`/check?${query}`);
-    await page.getByTestId('message-screen').waitFor();
+    await page.getByTestId('scan-screen').waitFor();
   }
   checks.push('legacy-check-deep-links-reach-the-correct-module');
 
@@ -118,19 +126,19 @@ try {
   await page.getByText('Phản hồi rung', { exact: true }).click();
   await page.reload({ waitUntil: 'networkidle' });
   assert.equal(await page.getByRole('combobox', { name: 'Chế độ hiển thị' }).inputValue(), 'dark');
-  assert.equal(await page.getByRole('switch').isChecked(), false);
+  assert.equal(await page.getByRole('switch', { name: 'Phản hồi rung', exact: true }).isChecked(), false);
   const storage = await page.evaluate(() => ({ ...localStorage }));
   assert.deepEqual(Object.keys(storage), ['sentinal.preferences.v1']);
   assert.deepEqual(JSON.parse(storage['sentinal.preferences.v1']), { theme: 'dark', haptics: false });
   checks.push('only-theme-and-haptics-persist');
 
-  for (const [route, id] of [['/', 'message-screen'], ['/link', 'link-screen'], ['/job', 'job-screen'], ['/voice', 'voice-screen'], ['/guide', 'guide-screen']]) {
+  for (const [route, id] of [['/message', 'message-screen'], ['/link', 'link-screen'], ['/job', 'job-screen'], ['/voice', 'voice-screen'], ['/guide', 'guide-screen']]) {
     await visit(route); await page.getByTestId(id).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await page.screenshot({ path: `artifacts/${id}-dark-390.png` });
   }
   checks.push('dark-four-modules-and-guide');
-  await visit('/');
+  await visit('/message');
   await page.evaluate(() => {
     for (const element of document.querySelectorAll('[dir="auto"],textarea,input[type="text"]')) {
       const style = getComputedStyle(element);

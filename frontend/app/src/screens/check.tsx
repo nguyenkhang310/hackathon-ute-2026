@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, Platform, Pressable, TextInput, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { Icon } from '@/components/icon';
@@ -12,28 +12,32 @@ import { chooseFile, releaseMedia, takePhoto } from '@/lib/media';
 import { useApp } from '@/state/app-state';
 import { radius } from '@/theme/tokens';
 import { ModuleHeader } from '@/components/tab-stack';
+import { sampleMedia } from '@/lib/samples';
 
-const baseUrl = process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === 'web' ? '/api/v1' : Platform.OS === 'android' ? 'http://10.0.2.2:8000/api/v1' : 'http://127.0.0.1:8000/api/v1');
+const baseUrl = (Platform.OS === 'web' && __DEV__ ? '/api/v1' : process.env.EXPO_PUBLIC_API_URL) ?? (Platform.OS === 'web' ? '/api/v1' : Platform.OS === 'android' ? 'http://10.0.2.2:8000/api/v1' : 'http://127.0.0.1:8000/api/v1');
 const client = createAnalysisClient(baseUrl, Platform.OS !== 'web');
 const blank = (kind: CheckKind): Submission => ({ kind, text: '', media: null, linkMode: 'url', externalAudio: false });
 
 export function CheckScreen({ kind }: { kind: CheckKind }) {
-  return <CheckForm key={kind} initialKind={kind} />;
+  const { url } = useLocalSearchParams<{ url?: string }>();
+  const initialText = kind === 'link' && typeof url === 'string' && /^https?:\/\//i.test(url) ? url.slice(0, LIMITS.url) : undefined;
+  return <CheckForm key={`${kind}-${initialText ?? ''}`} initialKind={kind} initialText={initialText} />;
 }
 
-function CheckForm({ initialKind }: { initialKind: CheckKind }) {
-  const { colors, addResult, notify } = useApp();
-  const [draft, setDraft] = useState<Submission>(() => blank(initialKind));
+function CheckForm({ initialKind, initialText }: { initialKind: CheckKind; initialText?: string }) {
+  const { colors, addResult, notify, readDraft, saveDraft } = useApp();
+  const [draft, setDraft] = useState<Submission>(() => initialText ? { ...blank(initialKind), text: initialText } : readDraft(initialKind) ?? blank(initialKind));
   const [pending, setPending] = useState(false);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState('');
   const [imageConsent, setImageConsent] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const request = useRef<AbortController | null>(null);
-  const mediaRef = useRef<Media | null>(null);
+  const mediaRef = useRef<Media | null>(draft.media);
   const textRef = useRef<ComponentRef<typeof TextInput>>(null);
   const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; request.current?.abort(); releaseMedia(mediaRef.current); }; }, []);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; request.current?.abort(); }; }, []);
+  useEffect(() => saveDraft(draft), [draft, saveDraft]);
   useFocusEffect(useCallback(() => () => request.current?.abort(), []));
   useEffect(() => {
     if (!pending) return;
@@ -69,6 +73,14 @@ function CheckForm({ initialKind }: { initialKind: CheckKind }) {
       else notify('Chưa có nội dung để dán.');
     } catch { notify('Chưa đọc được bộ nhớ tạm. Bạn có thể dán trực tiếp vào ô nhập.'); }
   }
+  async function loadSample(kind: 'image' | 'qr' | 'audio') {
+    if (picking || pending) return; setPicking(true); setError('');
+    try { const media = await sampleMedia(kind); if (!alive.current) return;
+      releaseMedia(mediaRef.current); mediaRef.current = media; setImageConsent(false);
+      setDraft(previous => ({ ...previous, media, text: '', linkMode: kind === 'qr' ? 'qr' : previous.linkMode }));
+    } catch { if (alive.current) setError('Chưa mở được tệp mẫu. Bạn có thể chọn tệp của mình.'); }
+    finally { if (alive.current) setPicking(false); }
+  }
   async function submit() {
     if (request.current) return;
     const problem = validateSubmission(draft);
@@ -96,6 +108,7 @@ function CheckForm({ initialKind }: { initialKind: CheckKind }) {
   const isQr = draft.kind === 'link' && draft.linkMode === 'qr';
   const isAudio = draft.kind === 'voice';
   return <Screen testID={`${draft.kind}-screen`} style={{ gap: 24 }}>
+    <Stack.Screen options={{ title: { message: 'Tin nhắn', link: 'Liên kết', job: 'Tuyển dụng', voice: 'Giọng nói' }[draft.kind] }} />
     <ModuleHeader title={{ message: 'Tin nhắn', link: 'Liên kết', job: 'Tuyển dụng', voice: 'Giọng nói' }[draft.kind]} />
     {draft.kind === 'link' && <View style={{ flexDirection: 'row', padding: 3, backgroundColor: colors.raised, borderRadius: 9 }}>
       {(['url', 'qr'] as const).map(mode => <Pressable key={mode} accessibilityRole="tab" accessibilityLabel={mode === 'url' ? 'Liên kết' : 'Ảnh QR'}
@@ -157,5 +170,13 @@ function CheckForm({ initialKind }: { initialKind: CheckKind }) {
         <Button title="Hủy kiểm tra" secondary onPress={() => request.current?.abort()} />
       </>}
     </View>
+    <Disclosure title="Thử với ví dụ">
+      <Label size={13} muted>Nội dung tự soạn để thử. Chỉ gửi tới API khi bạn bấm Kiểm tra.</Label>
+      {!isAudio && <Row title={draft.kind === 'link' ? 'Liên kết .invalid' : draft.kind === 'job' ? 'Tin yêu cầu phí kích hoạt' : 'Tin yêu cầu mã OTP'} disabled={picking || pending}
+        onPress={() => { removeFile(); setDraft(previous => ({ ...previous, text: draft.kind === 'link' ? 'https://sentinal-sample.invalid/' : draft.kind === 'job' ? 'Tuyển cộng tác viên online. Chuyển phí kích hoạt 500.000 đồng trước khi nhận việc.' : 'Tài khoản sắp bị khóa. Hãy gửi mã OTP để xác minh ngay.', linkMode: 'url' })); }} last />}
+      <Row title={isAudio ? 'WAV im lặng 2,5 giây' : draft.kind === 'link' ? 'Ảnh QR .invalid' : 'Ảnh tin nhắn OTP'} disabled={picking || pending}
+        onPress={() => loadSample(isAudio ? 'audio' : draft.kind === 'link' ? 'qr' : 'image')} last />
+      {isAudio && <Note text="Bản ghi mẫu không có lời nói; dùng để xem cách xử lý dữ liệu chưa đủ, không đánh giá chất lượng nhận diện giọng giả." />}
+    </Disclosure>
   </Screen>;
 }

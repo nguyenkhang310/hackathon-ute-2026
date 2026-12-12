@@ -40,8 +40,8 @@ async function layout(label) {
   checks.push(label);
 }
 try {
-  const routes = [['/', 'message-screen'], ['/link', 'link-screen'], ['/job', 'job-screen'], ['/voice', 'voice-screen'],
-    ['/guide', 'guide-screen'], ['/more', 'more-screen'], ['/settings', 'settings-screen'], ['/recent', 'recent-screen'], ['/article?id=otp', 'article-screen']];
+  const routes = [['/', 'overview-screen'], ['/scan', 'scan-screen'], ['/message', 'message-screen'], ['/community', 'community-screen'], ['/library', 'library-screen'], ['/graph', 'graph-screen'], ['/contacts', 'contacts-screen'], ['/gateway', 'gateway-screen'], ['/agents', 'agents-screen'], ['/logs', 'logs-screen'], ['/notifications', 'notifications-screen'], ['/profile', 'profile-screen'], ['/report', 'report-screen'], ['/contact-edit', 'contact-edit-screen'], ['/link', 'link-screen'], ['/job', 'job-screen'], ['/voice', 'voice-screen'],
+    ['/guide', 'guide-screen'], ['/settings', 'settings-screen'], ['/recent', 'recent-screen'], ['/article?id=otp', 'article-screen']];
   for (const width of [320, 360, 390, 430, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [path, testID] of routes) {
@@ -49,20 +49,20 @@ try {
       await layout(`${testID}-${width}`);
       if ([390, 768].includes(width)) await page.screenshot({ path: `${output}/apple-${testID}-${width}.png` });
     }
-    await visit('/', 'message-screen');
+    await visit('/', 'overview-screen');
     const dock = page.getByTestId('module-dock');
     assert.equal(await dock.getByRole('tab').count(), 4);
     assert.deepEqual(await dock.getByRole('tab').allTextContents().then(texts => texts.map(text => text.replace(/[^\p{L}\p{N} &]/gu, '').trim())),
-      ['Tin nhắn', 'Liên kết', 'Tuyển dụng', 'Giọng nói']);
+      ['Tổng quan', 'Kiểm tra', 'Cộng đồng', 'Thư viện']);
     assert.equal(await page.locator('[data-testid^="kind-"]').count(), 0);
     checks.push(`four-bottom-tabs-only-${width}`);
-    for (const kind of ['link', 'job', 'voice', 'message']) {
+    for (const [kind, screenId] of [['scan', 'scan-screen'], ['community', 'community-screen'], ['library', 'library-screen'], ['home', 'overview-screen']]) {
       await page.getByTestId(`tab-${kind}`).click();
-      await page.getByTestId(`${kind}-screen`).waitFor();
+      await page.getByTestId(screenId).waitFor();
       await page.waitForFunction(id => {
         const screen = document.querySelector(`[data-testid="${id}"]`);
         return screen && getComputedStyle(screen).interactivity !== 'inert';
-      }, `${kind}-screen`);
+      }, screenId);
       await layout(`tab-${kind}-${width}`);
     }
     console.log(`Layout ${width}px: PASS`);
@@ -75,7 +75,7 @@ try {
   await page.getByText('Nhìn kỹ trước khi bấm', { exact: true }).waitFor();
   checks.push('guide-search-empty-and-vietnamese');
 
-  await visit('/', 'message-screen');
+  await visit('/message', 'message-screen');
   await page.getByTestId('submit-analysis').click();
   await page.getByText('Nhập nội dung hoặc chọn ảnh cần kiểm tra.', { exact: true }).waitFor();
   await page.getByTestId('analysis-input').fill('Nội dung tự soạn dành cho kiểm thử.');
@@ -107,14 +107,14 @@ try {
   await page.getByText('Dữ liệu tự soạn dành riêng cho kiểm thử giao diện.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Đóng kết quả', exact: true }).click();
   await page.getByTestId('message-screen').waitFor();
-  await page.getByTestId('message-screen').getByRole('button', { name: 'Thêm', exact: true }).click();
-  await page.getByTestId('more-screen').getByRole('button', { name: 'Cài đặt', exact: true }).click();
+  await page.getByTestId('message-screen').getByRole('button', { name: 'Hồ sơ và cài đặt', exact: true }).click();
   await page.getByTestId('settings-screen').waitFor();
   const picker = page.getByRole('combobox', { name: 'Chế độ hiển thị' });
   await picker.selectOption('dark');
   await layout('settings-dark');
   await page.screenshot({ path: `${output}/settings-dark.png` });
   await page.getByRole('button', { name: 'Xóa kết quả trong phiên', exact: true }).click();
+  await page.getByRole('button', { name: 'Xác nhận xóa toàn bộ', exact: true }).click();
   await page.getByText('0 kết quả · Không lưu sau khi đóng app', { exact: true }).waitFor();
   checks.push('theme-change-and-clear-session');
   assert.deepEqual(errors, [], 'Runtime errors');
