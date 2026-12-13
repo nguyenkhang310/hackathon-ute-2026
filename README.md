@@ -10,7 +10,7 @@ ShipCODE SENTINAL hỗ trợ người dùng kiểm tra tin nhắn và ảnh, li�
 
 Cần Python 3.12, uv và Node.js 22.13 trở lên. Nếu chưa có `.env` ở root, sao chép từ [.env.example](.env.example). Có thể thử luật phân tích ngay với thiết lập mẫu. Tính năng Gemini cần key ở backend. Đọc [hướng dẫn Voice](backend/app/modules/voice_scam/README.md) để cấu hình model giọng nói.
 
-Từ thư mục gốc, mở cả bộ bằng một lệnh:
+Từ thư mục gốc hoặc `frontend/app`, mở cả bộ bằng một lệnh:
 
 ```sh
 npm run demo
