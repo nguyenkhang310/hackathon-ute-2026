@@ -265,6 +265,9 @@ export function createLiveAudio(callbacks: AudioCallbacks): LiveAudio {
       }
       buffer.set(pcm, bufferedBytes);
       bufferedBytes = nextSize;
+      // Speak while the reply streams in: queue a clip once enough audio arrived
+      // (a longer first clip covers file preparation; later clips are prepared ahead).
+      if (bufferedBytes >= BYTES_PER_SECOND * (current || queue.length ? 0.8 : 0.5)) enqueue(bufferedBytes);
     },
     flush,
     interrupt,

@@ -20,6 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.ai_defense import router as ai_defense_router
 from app.api.analysis import router
+from app.api.assistant import router as assistant_router
 from app.api.phishing import router as phishing_router
 from app.modules.ai_defense.http_guard import SecurityHeaders
 from app.modules.ai_defense.runtime import AIDefenseRuntime
@@ -258,6 +259,10 @@ def create_app(
         == "true"
         and application.state.external_ai_allowed
     )
+    # SENTINAL assistant: server-only Gemini config for chat tools and Live relay.
+    from app.services.assistant.config import AssistantConfig
+
+    application.state.assistant = AssistantConfig.from_settings(config)
     application.state.analysis_slots = asyncio.Semaphore(4)
     application.state.voice_slots = asyncio.Semaphore(1)
     # AI Defense (TK): in-memory gateway events/proposals for this process only.
@@ -310,6 +315,7 @@ def create_app(
     application.include_router(router)
     application.include_router(phishing_router)
     application.include_router(ai_defense_router)
+    application.include_router(assistant_router)
     return application
 
 

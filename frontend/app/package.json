@@ -68,7 +68,8 @@
     "build:brand": "node scripts/build-brand.mjs",
     "test:features": "node scripts/check-features.mjs",
     "phone": "node scripts/start-phone.mjs",
-    "test:template": "node scripts/check-template.mjs"
+    "test:template": "node scripts/check-template.mjs",
+    "test:assistant": "node scripts/check-assistant.mjs"
   },
   "private": true,
   "overrides": {

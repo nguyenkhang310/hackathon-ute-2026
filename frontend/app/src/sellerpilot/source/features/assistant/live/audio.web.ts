@@ -3,6 +3,10 @@ import {
   type AudioCallbacks, type LiveAudio,
 } from './audioTypes';
 
+/** Lead before the first reply chunk plays, then the size of each appended chunk. */
+const STREAM_LEAD_BYTES = REPLY_SAMPLE_RATE * 2 * 0.4;
+const STREAM_STEP_BYTES = REPLY_SAMPLE_RATE * 2 * 0.12;
+
 const MIC_CONSTRAINTS = {
   channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true, latency: .02,
 };
@@ -55,6 +59,9 @@ export function createLiveAudio(callbacks: AudioCallbacks): LiveAudio {
   let input: MediaStreamAudioSourceNode | undefined;
   let worklet: AudioWorkletNode | undefined;
   let closed = false, muted = false, playAt = 0;
+  // True while a reply is still streaming in: a short gap between chunks must not
+  // reopen the microphone, or it would hear the assistant and talk over itself.
+  let receiving = false;
   let bufferedBytes = 0, replyOverflow = false;
   const packets: Uint8Array[] = [];
   const sources = new Set<AudioBufferSourceNode>();
@@ -65,6 +72,7 @@ export function createLiveAudio(callbacks: AudioCallbacks): LiveAudio {
   function interrupt() {
     for (const node of sources) { node.onended = null; node.stop(); node.disconnect(); }
     sources.clear(); playAt = 0;
+    receiving = false;
     resetBuffer();
     callbacks.speaking(false);
   }
@@ -92,7 +100,7 @@ export function createLiveAudio(callbacks: AudioCallbacks): LiveAudio {
       sources.delete(node);
       if (!sources.size) {
         playAt = 0;
-        callbacks.speaking(false);
+        if (!receiving) callbacks.speaking(false);
       }
     };
     const start = Math.max(playAt, context.currentTime + .015);
@@ -161,10 +169,15 @@ export function createLiveAudio(callbacks: AudioCallbacks): LiveAudio {
         callbacks.playbackIssue?.();
         return;
       }
+      receiving = true;
       packets.push(pcm);
       bufferedBytes += pcm.length;
+      // Speak while the reply streams in: start after a short lead, then append small
+      // chunks to the running schedule (playAt keeps them gapless).
+      if (bufferedBytes >= (sources.size ? STREAM_STEP_BYTES : STREAM_LEAD_BYTES)) scheduleBuffered();
     },
     flush() {
+      receiving = false;
       scheduleBuffered();
       if (!sources.size) callbacks.speaking(false);
     },

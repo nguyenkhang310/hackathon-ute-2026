@@ -1,8 +1,9 @@
 {
   "vi": [
-    "Xin chào. Bạn cần tôi hỗ trợ gì cho cửa hàng hôm nay?"
+    "Xin chào, mình là SENTINAL. Bạn cần mình kiểm tra tin nhắn, đường link hay cuộc gọi nào?"
   ],
   "en": [
-    "Hello. How can I help with your store today?"
-  ]
+    "Hi, I am SENTINAL. Which message, link or call should I check for you?"
+  ],
+  "generated_with": "Gemini TTS gemini-3.8-flash-tts; voices Erinome/Iapetus (vi), Kore/Puck (en), matching SENTINAL Live"
 }

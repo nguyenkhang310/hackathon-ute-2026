@@ -19,6 +19,9 @@ const SYMBOLS = {
   'ellipsis-horizontal': 'ellipsis',
   'pulse-outline': 'waveform', 'mic-outline': 'mic', 'mic-off-outline': 'mic.slash',
   'call-outline': 'phone.down.fill',
+  'chatbubble-ellipses-outline': 'text.bubble', 'image-outline': 'photo', 'qr-code-outline': 'qrcode',
+  'recording-outline': 'waveform.circle', 'link-outline': 'link', 'chevron-forward': 'chevron.right',
+  'shield-checkmark-outline': 'checkmark.shield', 'briefcase-outline': 'briefcase',
 } as const satisfies Record<string, SymbolViewProps['name']>;
 
 export function SystemIcon({ name, size = 22, color }: { name: keyof typeof SYMBOLS; size?: number; color: string }) {

@@ -10,6 +10,7 @@ Chỉ **Trung Khang/agent của người này** cập nhật file. Task/acceptan
 | TK-J04 (Long bàn giao toàn bộ Job Scam cho TK 12/12) | REVIEW | Thẻ chấm điểm Job Scam: chỉ số rủi ro theo tiêu chí 0–100 (không phải xác suất), phân tích lương VND/giờ, căn cứ pháp luật. Trường mới `job_details` (additive, `risk_score` vẫn null). Đợt 12/12 tối: Gemini đọc tin và duyệt tín hiệu từ khóa, tra MST qua VietQR, lương theo nghề từ VietJobs, keyword làm dự phòng; `docs/api.md` đã cập nhật. Chờ NK vẽ thẻ (mục "TK-J04") |
 | TK-01 | REVIEW | `files.py` + `privacy.py` (+ `RedactingFilter` cho log) xong; hardening bằng fuzz đã tìm và sửa 5 lỗi (mục Hardening). Chờ Long gọi trong L-02/L-04 |
 | TK-AID (Nhánh 1 AI Defense, NK giao 12/12) | REVIEW | LLM Gateway + AI Agent approval + Security Logs chạy thật trong backend local; 108 test module, toàn backend 2036 pass/4 skip, web 82 pass + build. Chờ Long review wiring `main.py`/`analysis.py`, NK nối UI (mục "TK-AID") |
+| TK-ASSIST (Trợ lý SENTINAL + SENTINAL Live, user giao 13/12) | REVIEW | Chat Gemini có 4 tool cố định gọi lại `/analyze`, Live relay `gemini-4-live` qua backend, app dùng lại giao diện trợ lý SellerPilot. Test: backend 14 test mới, app tsc/26 test, UI e2e 7/7 bước kể cả Live bằng micro giả. Chờ Long review `main.py`, NK review UI app (mục "TK-ASSIST") |
 | TK-02 | **DỪNG** (2026-12-12) | Trung Khang quyết định bỏ Voice Scam khỏi sản phẩm (lý do và việc dọn ở mục "TK-02 đã dừng"). Đợt 1 đã xóa; đợt 2 chờ Nghĩa/Long gỡ tham chiếu |
 | TK-V-TAMARILLO (team giao 12/12 tối, benchmark VSASV) | BLOCKED (dữ liệu) | Adapter `Tamarillo/voice-deepfake-guard-base` @ `72b2f4b` tại `backend/app/modules/voice_scam/benchmarking/tamarillo/`: encoder XLS-R đóng băng, train head trên cache đặc trưng. Smoke H100 tổng hợp đạt (parity 6e-8, encoder không đổi, save/reload khớp) và self-test train/resume đạt; chi tiết ở README thư mục đó. Smoke thật/pilot 8k chờ Nghĩa gửi protocol `VERIFIED` + SHA. Full 50k chỉ chạy khi TK duyệt |
 | TK-03 | PARTIAL | Có test cho SEC-01, 02, 06 (che log), 08, 10 (quét secret) ở mức helper. Test SEC-03/04 cũ gắn với Voice đã xóa; corpus `prompt_injection_cases.json` giữ lại cho module khác/LLM Gateway. SEC-05, 07, 09 và tích hợp API chờ L-02/L-04 |
@@ -325,3 +326,16 @@ NK cần biết: các file trang này đã được TK sửa trong đợt này.
   JS, 14 trang 0 vi phạm CSP, fetch ra ngoài bị chặn.
 - Chưa test: E2E app Expo với backend mới (Metro proxy cố định :8000 đang chạy Gemini của session
   demo), Gemini OCR thật với ảnh chứa khóa bí mật. Backend demo :8000 cần khởi động lại để nạp code.
+
+## TK-ASSIST — Trợ lý SENTINAL và SENTINAL Live (2026-12-13)
+
+- **Phạm vi:** tab Trợ lý của app (`frontend/app`), backend `app/api/assistant.py` + `app/services/assistant/`, 2 dòng trong `main.py` (include router, `app.state.assistant`). Không đổi detector, model, DB, risk fusion.
+- **Chat:** `POST /api/v1/assistant/chat`. Gemini (`GEMINI_ASSISTANT_MODEL=gemini-3.5-flash-lite`, thinking thấp) chỉ gọi `check_message`, `check_link`, `check_job`, `open_check`. Nội dung đưa vào tool phải khớp lời người dùng (model thấy bản đã che, detector chạy bản gốc). Không có Gemini thì chạy thẳng bộ kiểm tra.
+- **Live:** `WS /api/v1/assistant/live`, server giữ key, model `gemini-4-live` (kiểm tài liệu Gemini 13/12), VAD phía server, tool BLOCKING để model chờ kết quả thật. Lời chào tạo bằng `gemini-3.8-flash-tts`, kiểm lại bằng chép lời.
+- **Đã chạy thật (máy Windows của TK, 13/12):**
+  - Chat qua HTTP với Gemini: 5 tình huống mẫu trả lời 0,8–2,0 s; tin OTP/trúng thưởng → tool `check_message` → `SUSPICIOUS`; link `vietcombank-xacthuc.top` → `check_link` → `SUSPICIOUS`; "giọng con hơi lạ" → `open_check voice`; prompt injection không làm đổi mức rủi ro.
+  - Live: stream giọng nói tiếng Việt (TTS) qua WebSocket → transcript đúng → `check_message` → `DANGEROUS` → 8,8 s giọng trả lời "SENTINAL đánh giá… Nguy cơ cao".
+  - UI Chrome headless (390×844): `npm run test:assistant` 7/7 bước, gồm gửi ảnh qua form có sẵn rồi quay lại chat và Live bằng micro giả.
+  - `pytest tests/test_assistant.py` 14 pass; toàn backend 2114 pass. Lỗi còn lại có sẵn, không liên quan: test đọc file bằng cp1252 trên Windows (`scam_assistant` 3 file) và thiếu package `modal` (Ishiki).
+  - App: `tsc` sạch, `npm test` 26 pass; eslint không thêm lỗi mới (lỗi còn lại ở file template cũ).
+- **Chưa kiểm/giới hạn:** chưa thử trên iPhone/Android thật (micro native, Expo Go); chưa đo chất lượng nhận giọng người lớn tuổi thật; quota Gemini free tier (`gemini-3-flash` đã hết 20 lượt/ngày hôm nay nên OCR ảnh báo "chưa sẵn sàng"); chưa có auth/rate limit theo người dùng (giống `/analyze`); Live 1 phiên/IP nên qua Metro proxy chỉ 1 phiên cùng lúc.
