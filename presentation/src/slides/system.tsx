@@ -1,4 +1,5 @@
-import { Briefcase, Cloud, Database, EyeOff, FileCheck2, Globe, KeyRound, Link2, MessageSquareWarning, Mic, Puzzle, Scale, Send, ShieldCheck, Smartphone, Upload, Cpu, AlertTriangle, CircleHelp, ServerCrash } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { Bot, Briefcase, Cloud, FileText, ShieldAlert, Users, Database, EyeOff, FileCheck2, Globe, KeyRound, Link2, MessageSquareWarning, Mic, Puzzle, Scale, Send, ShieldCheck, Smartphone, Upload, Cpu, AlertTriangle, CircleHelp, ServerCrash } from 'lucide-react'
 import { Frame, Title, at, delay } from '../engine/Frame'
 
 /* ---------------- 09 · Architecture ---------------- */
@@ -158,6 +159,55 @@ export function Orchestration() {
         <span>AI không được tự kết luận mức rủi ro</span>
         <span>Trích dẫn phải đúng nguyên văn tin gốc</span>
         <span>Không lưu tin nhắn, ảnh, âm thanh gốc</span>
+      </div>
+    </Frame>
+  )
+}
+
+/* ---------------- System flow: one request end to end ---------------- */
+const STEPS = [
+  [Users, 'Người dùng gửi', 'Web, app, extension, Telegram', 'Tin nhắn: “Gửi mã OTP cho tôi…”'],
+  [ShieldCheck, 'Cổng an toàn', 'Kiểm tra file, che dữ liệu cá nhân', 'Hợp lệ, SĐT và STK đã che'],
+  [ShieldAlert, 'AI Defense', 'Chặn lệnh chèn, kiểm tra đầu vào', 'Không có lệnh chèn'],
+  [Cpu, '4 module phân tích', 'Luật, model, nguồn chính thống, AI', 'Phát hiện: đòi mã OTP'],
+  [Scale, 'Tổng hợp rủi ro', 'Lấy mức cao nhất, không đoán “an toàn”', 'Nguy cơ cao'],
+  [FileText, 'Trả kết quả', 'Lý do, việc nên làm, nhật ký', 'Không gửi mã, tự mở app ngân hàng'],
+] as const
+
+export function SystemFlow() {
+  return (
+    <Frame className="sf">
+      <div style={at(96, 160, 1728)}>
+        <Title kicker="Luồng hoạt động">
+          Một yêu cầu đi qua <em>hệ thống</em> thế nào?
+        </Title>
+      </div>
+      <div className="sf__track" aria-hidden>
+        <span className="sf__pulse" />
+      </div>
+      <div className="sf__steps">
+        {STEPS.map(([Icon, t, s], i) => (
+          <div key={t} className="sf__step dk-pop" style={delay(2 + i * 0.6)}>
+            <span className={`sf__ring ${i === 2 ? 'is-def' : ''} ${i === 4 ? 'is-hot' : ''}`}>
+              <Icon size={54} strokeWidth={1.9} />
+              <b>{i + 1}</b>
+            </span>
+            <strong>{t}</strong>
+            <small>{s}</small>
+          </div>
+        ))}
+      </div>
+      <div className="sf__example dk-in" style={delay(6)}>
+        <p>
+          <Bot size={24} /> Ví dụ thật trong demo
+        </p>
+        <div className="sf__chips">
+          {STEPS.map(([, t, , ex], i) => (
+            <span key={t} className={`sf__chip ${i === 4 ? 'is-hot' : ''}`} style={{ '--i': i } as CSSProperties}>
+              {ex}
+            </span>
+          ))}
+        </div>
       </div>
     </Frame>
   )

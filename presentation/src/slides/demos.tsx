@@ -435,6 +435,7 @@ function SoundToggle() {
         const v = document.querySelector<HTMLVideoElement>('.dk-slide.is-active .ip video')
         if (!v) return
         v.muted = !v.muted
+        v.dataset.userMuted = v.muted ? '1' : ''
         setMuted(v.muted)
         if (v.paused) v.play().catch(() => {})
       }}
@@ -478,7 +479,7 @@ function SiriPhone({ children }: { children: ReactNode }) {
   return (
     <div className="siri-wrap" data-speaker={who}>
       <div className="siri" aria-hidden />
-      <Phone overlay={<div className="siri-edge" aria-hidden />}>{children}</Phone>
+      <Phone>{children}</Phone>
     </div>
   )
 }

@@ -15,18 +15,23 @@ const BOT_REPLY = "🟠 CÓ DẤU HIỆU ĐÁNG NGỜ\nMình khuyên bạn nên 
 
 const LINES = BOT_REPLY.split('\n')
 
+/** Real /start reply of backend/app/bots/telegram.py (HELP). */
+const HELP_TEXT = "👋 Chào bạn, mình là trợ lý tư vấn phòng chống lừa đảo ShipCODE SENTINAL.\n\nBạn đang phân vân trước một tin nhắn, lời mời làm việc hay đường link lạ? Hãy gửi cho mình để cùng kiểm tra nhé:\n• Tin nhắn, tình huống cần tư vấn hoặc liên kết (tối đa 10.000 ký tự).\n• Ảnh chụp màn hình PNG/JPEG (tối đa 10 MiB), có thể kèm câu hỏi.\n\nLệnh nhanh: /id xem Chat ID · /help xem hướng dẫn.\nTối đa 5 yêu cầu/phút; ảnh có thể cần khoảng một phút để đọc chữ. Hiện mình chưa hỗ trợ file âm thanh.\n\n🔒 Bạn nhớ che thông tin cá nhân nhạy cảm trước khi gửi nhé (nội dung đi qua Telegram; ảnh có thể được gửi tới dịch vụ đọc chữ của Google khi bật OCR).\nMình hỗ trợ nhận diện dấu hiệu rủi ro chứ không xác minh danh tính hay giao dịch thật."
+const HELP_LINES = HELP_TEXT.split('\n')
+
 /** Telegram-like chat whose timeline follows the demo cue progress (0..1). */
-export function TelegramChat({ cue, full = false }: { cue: number; full?: boolean }) {
+export function TelegramChat({ cue, full = false, home = false }: { cue: number; full?: boolean; home?: boolean }) {
   const { still } = useSlide()
   const { index, progress } = useDemo()
   const p = still || full ? 1 : index > cue ? 1 : index < cue ? 0 : progress
   const sent = p > 0.04
   const typing = p > 0.12 && p < 0.26
-  const shown = p < 0.26 ? 0 : Math.ceil(((p - 0.26) / 0.62) * LINES.length)
+  const lines = home ? HELP_LINES : LINES
+  const shown = p < 0.26 ? 0 : Math.ceil(((p - 0.26) / 0.62) * lines.length)
   const body = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = body.current
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: still ? 'auto' : 'smooth' })
+    if (el) el.scrollTo({ top: home ? 0 : el.scrollHeight, behavior: still ? 'auto' : 'smooth' })
   }, [shown, typing, still])
   return (
     <div className="tg">
@@ -41,7 +46,7 @@ export function TelegramChat({ cue, full = false }: { cue: number; full?: boolea
       <div className="tg__body" ref={body}>
         <p className="tg__day">Hôm nay</p>
         <div className={`tg__msg tg__msg--me ${sent ? 'is-on' : ''}`}>
-          {USER_TEXT}
+          {home ? '/start' : USER_TEXT}
           <i>20:41</i>
         </div>
         {typing && (
@@ -53,7 +58,7 @@ export function TelegramChat({ cue, full = false }: { cue: number; full?: boolea
         )}
         {shown > 0 && (
           <div className="tg__msg tg__msg--bot is-on">
-            {LINES.slice(0, Math.min(shown, LINES.length)).map((l, i) => (l ? <p key={i}>{l}</p> : <br key={i} />))}
+            {lines.slice(0, Math.min(shown, lines.length)).map((l, i) => (l ? <p key={i}>{l}</p> : <br key={i} />))}
             <i>20:41</i>
           </div>
         )}

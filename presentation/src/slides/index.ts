@@ -1,7 +1,7 @@
 import type { SlideDef } from '../engine/context'
 import { Cover, Overview, Urgency } from './intro'
 import { AgentSlide, AssistantDemo, DefenseLayersSlide, GatewaySlide, LiveAssistantDemo, JobDemo, MobileDemo, PhishingDemo, VoiceDemo } from './demos'
-import { Architecture, Orchestration } from './system'
+import { Architecture, Orchestration, SystemFlow } from './system'
 import { Closing, Results, Summary } from './results'
 import { BackupData, BackupMetrics, BackupUseCase } from './backup'
 
@@ -51,7 +51,7 @@ export const SLIDES: SlideDef[] = [
     title: 'Chức năng 1: Link & QR',
     section: 'Demo',
     presenter: 'Trung Nghĩa',
-    seconds: 40,
+    seconds: 35,
     render: PhishingDemo,
     notes: [
       'SENTINAL không bao giờ mở trang web lạ. Link được kiểm bằng luật chữ giả mạo, model Random Forest chạy trong 2,3 mili-giây và Safe Browsing.',
@@ -133,11 +133,23 @@ export const SLIDES: SlideDef[] = [
     title: 'Kiến trúc',
     section: 'Hệ thống',
     presenter: 'Trung Nghĩa',
-    seconds: 40,
+    seconds: 35,
     render: Architecture,
     notes: [
       'Bốn kênh gọi về một backend FastAPI. Mọi yêu cầu đi qua cổng an toàn: kiểm nguồn gửi, giới hạn 10 MB, kiểm đúng loại file và che dữ liệu cá nhân.',
       'Bốn module chạy độc lập, kết quả được tổng hợp theo mức rủi ro cao nhất. Dịch vụ ngoài chỉ nhận tối thiểu dữ liệu: Gemini bị tắt mọi công cụ, Safe Browsing chỉ nhận tên miền.',
+    ],
+  },
+  {
+    id: 'systemflow',
+    title: 'Luồng hoạt động toàn hệ thống',
+    section: 'Hệ thống',
+    presenter: 'Trung Nghĩa',
+    seconds: 30,
+    render: SystemFlow,
+    notes: [
+      'Gom lại toàn bộ hệ thống trong 6 bước. Người dùng gửi từ bất kỳ kênh nào; cổng an toàn kiểm tra file và che dữ liệu cá nhân; AI Defense chặn lệnh chèn; bốn module phân tích bằng luật, model, nguồn chính thống và AI; hệ thống lấy mức rủi ro cao nhất; cuối cùng trả lý do, việc nên làm và ghi nhật ký.',
+      'Ví dụ tin nhắn đòi OTP trong demo đi đúng luồng này và ra Nguy cơ cao.',
     ],
   },
   {
@@ -146,7 +158,7 @@ export const SLIDES: SlideDef[] = [
     section: 'Hệ thống',
     theme: 'soft',
     presenter: 'Trung Nghĩa',
-    seconds: 30,
+    seconds: 25,
     render: Orchestration,
     notes: [
       'Mỗi lần kiểm tra được gọi AI tối đa 3 lượt. Khi AI lỗi, ảnh mờ hay lưu dữ liệu lỗi, hệ thống giữ cảnh báo từ luật và model, ghi rõ phần chưa kiểm tra và không bao giờ đổi thành “an toàn”.',
@@ -195,7 +207,7 @@ export const SLIDES: SlideDef[] = [
     title: 'Tổng kết demo',
     section: 'Tổng kết',
     presenter: 'Nguyên Khang',
-    seconds: 20,
+    seconds: 15,
     render: Summary,
     notes: ['Qua các demo, ba nguyên tắc của SENTINAL: giải thích tận bằng chứng gốc, hiểu đúng tiếng Việt để không báo nhầm, và trung thực khi chưa đủ căn cứ.'],
   },
@@ -204,7 +216,7 @@ export const SLIDES: SlideDef[] = [
     title: 'Kết quả đo được',
     section: 'Kết quả',
     presenter: 'Trung Nghĩa',
-    seconds: 45,
+    seconds: 40,
     render: Results,
     notes: [
       'Hệ thống có hơn 1.777 bài kiểm thử backend, trong đó 537 bài kiểm thử bảo mật. Model link đạt F1 74,17% trên gần 30.000 tên miền chưa từng gặp; tuyển dụng chỉ báo nhầm 2 trên 4.700 tin thật.',
@@ -218,7 +230,7 @@ export const SLIDES: SlideDef[] = [
     section: 'Kết thúc',
     theme: 'dark',
     presenter: 'Nguyên Khang',
-    seconds: 35,
+    seconds: 30,
     render: Closing,
     notes: [
       'Chúng em tin một sản phẩm an ninh phải trung thực cả về khả năng lẫn giới hạn. Hướng tiếp theo: kiểm định giọng nói kỹ hơn và đưa hệ thống lên cloud, phát hành extension chính thức.',

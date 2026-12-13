@@ -41,7 +41,7 @@ export function Cover() {
       <div className="eco" aria-hidden>
         <div className="eco__laptop dk-swing" style={delay(2)}>
           <Laptop>
-            <img src="/img/web-result.jpg" alt="" />
+            <img src="/img/web-home.jpg" alt="" />
           </Laptop>
           <span className="eco__tag eco__tag--web">
             <Globe size={18} /> Web
@@ -54,14 +54,14 @@ export function Cover() {
             <i />
             <img src="/img/assistant.png" alt="" />
           </div>
-          <img src="/img/ext-popup.jpg" alt="" />
+          <img src="/img/ext-home.jpg" alt="" />
           <span className="eco__tag">
             <Puzzle size={18} /> Chrome Extension
           </span>
         </div>
         <div className="eco__app dk-swing" style={delay(3)}>
           <Phone>
-            <img src="/img/app-chat.jpg" alt="" />
+            <img src="/img/app-home.jpg" alt="" />
           </Phone>
           <span className="eco__tag">
             <Smartphone size={18} /> App
@@ -70,7 +70,7 @@ export function Cover() {
         <div className="eco__tg dk-swing" style={delay(5)}>
           <Demo cues={[]}>
             <Phone>
-              <TelegramChat cue={0} full />
+              <TelegramChat cue={0} full home />
             </Phone>
           </Demo>
           <span className="eco__tag">

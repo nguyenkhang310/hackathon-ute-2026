@@ -31,6 +31,24 @@ export const useDemo = () => {
   return v
 }
 
+/**
+ * Only the window the presenter is using may play sound. Slides sync across
+ * tabs (BroadcastChannel), so a second deck tab would otherwise play the same
+ * voice a fraction later and sound like an echo.
+ */
+export const soundAllowed = () => !document.hidden && document.hasFocus()
+function syncSound() {
+  for (const v of document.querySelectorAll<HTMLVideoElement>('video[data-sound]')) {
+    if (!soundAllowed()) v.muted = true
+    else if (v.dataset.userMuted !== '1') v.muted = false
+  }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('focus', syncSound)
+  window.addEventListener('blur', syncSound)
+  document.addEventListener('visibilitychange', syncSound)
+}
+
 /** Pause/resume the demo on the visible slide (keyboard "K"). */
 export const PAUSE_EVENT = 'dk-demo-toggle'
 
@@ -103,6 +121,7 @@ export function Demo({ cues, children }: { cues: Cue[]; children: ReactNode }) {
           /* metadata not ready yet */
         }
         if (paused.current) return
+        if (v.dataset.sound !== undefined) v.muted = !soundAllowed() || v.dataset.userMuted === '1'
         v.play().catch(() => {
           // autoplay with sound refused: fall back to muted playback
           if (!v.muted) {
@@ -234,7 +253,8 @@ export function Clip({ name, fit = 'cover', style }: { name: ClipName; fit?: 'co
         }}
         src={meta.src}
         poster={meta.poster}
-        muted={!meta.sound}
+        muted={!meta.sound || !soundAllowed()}
+        data-sound={meta.sound ? '' : undefined}
         playsInline
         preload={active ? 'auto' : 'metadata'}
         style={layer}
@@ -249,6 +269,7 @@ export function Clip({ name, fit = 'cover', style }: { name: ClipName; fit?: 'co
             const v = ref.current
             if (!v) return
             v.muted = !v.muted
+            v.dataset.userMuted = v.muted ? '1' : ''
             setMuted(v.muted)
           }}
         >
