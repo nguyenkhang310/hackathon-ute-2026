@@ -13,10 +13,10 @@
 | File | Nội dung dự định | Test thực sự kiểm gì? |
 | --- | --- | --- |
 | `images/otp_request.png` | Tin yêu cầu gửi mã OTP | Upload PNG thực → gọi extraction mock → phân tích rule/structured mock → cleanup |
-| `images/ordinary.png` | Lời khuyên không gửi OTP và hẹn họp | Upload PNG thực → extraction/text mock → không báo nhầm OTP; đã có diagnostic vision thật, xem LIVE_TESTS.md |
+| `images/ordinary.png` | Lời khuyên không gửi OTP và hẹn họp | Upload PNG thực → extraction/text mock → không báo nhầm OTP |
 | `images/unreadable.png` | Bản làm mờ từ fixture đầu | Nhánh provider trả không đọc được → không bịa text/không đủ coverage |
 
-Cả ba ảnh kích thước 900×320. Unit test vision mock trả text được gán sẵn, không nhìn pixel để nhận diện. Đã chạy diagnostic vision REAL riêng và đối chiếu text chuẩn hóa (giữ dấu, bỏ khác biệt hoa/thường/khoảng trắng) với nội dung tự dựng: xem [LIVE_TESTS.md](../LIVE_TESTS.md). Ba ảnh không đại diện ảnh người dùng; cần bổ sung ảnh crop/nhiễu/biên lai và review trên tập độc lập trước tuyên bố độ chính xác.
+Cả ba ảnh kích thước 900×320. Unit test vision mock trả text được gán sẵn, không nhìn pixel để nhận diện. Có thể chạy thử OCR thật bằng `../tests/live_gemini.py` và đối chiếu với nội dung tự dựng. Ba ảnh không đại diện ảnh người dùng; cần bổ sung ảnh crop/nhiễu/biên lai và review trên tập độc lập trước tuyên bố độ chính xác.
 
 ## Kết quả rule đã đo trong phiên triển khai
 

@@ -298,7 +298,7 @@ chạy inference thật qua HTTP từ đường dẫn giải nén khác, đều 
 kèm ca im lặng và bytes giả audio bị chặn. Không gọi external AI trong smoke này.
 AI Defense demo in-process cũng chạy thực tế: BLOCK/REDACT/FLAG, duyệt/từ chối,
 idempotent và event. ZIP sai hash/nội dung dư/trùng path/traversal được kiểm từ chối.
-Mục bàn giao trong `backend/phish_dect/nghia/status.md` ghi bằng chứng.
+Xem phần đánh giá Phishing trong `docs/decisions.md` để đối chiếu kết quả benchmark nội bộ.
 Đây chưa phải xác minh end-to-end trên máy Khang; Gemini OCR/ASR, Safe Browsing live,
 Telegram, PostgreSQL và Expo vật lý chưa chạy lại trong đợt đóng gói.
 

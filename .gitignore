@@ -11,11 +11,14 @@ coverage/
 *.pem
 *.key
 
-# Local source briefs; published team instructions live in plan.md.
+# Local source briefs and private research handoffs.
 /KHIEN_SO_AI_CODEX_IMPLEMENTATION_PLAN.md
 /*.pdf
+/backend/2609.30005v1.pdf
+/docs/dataset_info.json
+/docs/dataset_manifest.jsonl
 
-# Future backend runtime and private local artifacts.
+# Python, test and local runtime artifacts.
 .venv/
 __pycache__/
 *.py[cod]
@@ -30,15 +33,9 @@ playwright-report/
 test-results/
 evaluation-output/
 
-# Personal Backend Features & Data notes for Trung Nghia; shared contracts stay in docs/.
-/backend/features-data/nghia/*.md
-# Shared team status is published; other personal Markdown stays local.
-!/backend/features-data/nghia/status.md
-docs-nghia/
-
-# Personal Nghia notes and datasets; only the team status is shared.
+# Local Phishing experiments and data.
+/docs-nghia/
 /backend/phish_dect/nghia/*.md
-!/backend/phish_dect/nghia/status.md
 /backend/phish_dect/data/*.csv
 
 # Secrets kept in personal notes: never commit API keys.

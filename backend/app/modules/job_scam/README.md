@@ -52,7 +52,7 @@ Chưa có số đo model đó trên bẫy tuyển CTV tiếng Việt.
 
 ## Long + Trung Khang làm song song
 
-Đọc [plan mục 3.4/8](../../../../plan.md) để nhận file/task đúng writer. Long giữ AI/rule/core/CLI/contract; TK giữ nguồn/verification/privacy/image/fixtures và test tương ứng. Muốn sửa file của nhau phải bàn giao writer trước. Status mỗi người giữ riêng; Voice dừng. Đợt được duyệt thì kiểm tra, commit và push main luôn, không tạo branch riêng; bàn giao SHA đã xác nhận trên remote.
+Đọc [hướng dẫn ownership](AGENTS.md). Long giữ AI, rule, core, CLI và contract. Trung Khang giữ nguồn, kiểm chứng, privacy, ảnh, fixture và các test tương ứng.
 
 Trung Khang bắt đầu TK-J01 bằng đọc sources.py/verification.py/references.json và chạy `uv run --frozen pytest app/modules/job_scam/tests/test_official_sources.py -q` từ backend/. TK-J02 dùng tests/test_image.py và thêm tests/test_privacy.py. Không ghi kết quả chạy của người khác thành test của mình, không gọi mock là AI thật.
 

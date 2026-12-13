@@ -186,3 +186,22 @@ Theo phản hồi Nghĩa ngày 12/12/2026:
 - Gỡ đối chiếu 3 brand bằng chữ OCR, field/signal liên quan. Chữ nhắc tên ngân hàng không đủ chứng minh giao diện giả. Yêu cầu ảnh chụp toàn trang cần nhận diện thương hiệu từ ảnh + đối chiếu domain + đánh giá false positive. [Phishpedia](https://github.com/lindsey98/Phishpedia) là hướng tham khảo đã đọc README, chưa tải model/dataset hoặc tích hợp; không quảng bá là chức năng hiện có. OCR/receipt/URL trong ảnh vẫn giữ.
 - Gỡ worker root-only HEAD, API và UI redirect; privacy policy bỏ path/query nên không kiểm được phần lớn link cần xét. Trình duyệt tự theo chuyển hướng không đồng nghĩa phát hiện phishing; [Chrome webNavigation](https://developer.chrome.com/docs/extensions/reference/api/webNavigation) có các sự kiện điều hướng, nhưng extension hiện chỉ quét khi người dùng bấm. Không tuyên bố tự chặn/theo dõi URL tự động.
 - Giữ trọng tâm URL/QR local, Unicode/confusable, local ML, TI, giải thích evidence, benchmark và extension. Không thêm feature mới trong đợt này. N-X02/X03 là REMOVED theo lựa chọn sản phẩm, không ghi DONE cho visual phishing đầy đủ.
+
+## Phụ lục D-11 — Kết quả thử nghiệm Phishing
+
+Random Forest dùng 64 cây và 21 đặc trưng hostname. Để tái tạo JSON local với CSV đã được cấp quyền, chạy từ `backend/`:
+
+```sh
+uv sync --frozen --extra qr --extra training
+uv run --frozen --extra qr --extra training python -m app.modules.phishing.training --dataset phish_dect/data/PhiUSIIL.csv --model ../docs-nghia/models/url-random-forest.json --output ../docs-nghia/evaluation --algorithm random-forest
+```
+
+Nguồn [UCI PhiUSIIL, 2024](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset), CC BY 4.0; label gốc 1=legitimate, 0=phishing. SHA-256 CSV: `a236549cd369cd80bd478ff8e1779cbf44c58d5c3f79f7a51a1adbed7d06d1c6`. Chia theo registrable domain, không overlap; threshold chọn validation. Test nội bộ 33.957 URL/29.770 domain chưa gặp:
+
+| Phương pháp | Precision | Recall | F1 | p95 CPU ấm |
+| --- | ---: | ---: | ---: | ---: |
+| Rule (medium+ hoặc hai low) | 100,00% | 0,78% | 1,55% | 0,098 ms |
+| ML Random Forest | 81,65% | 67,95% | 74,17% | 2,314 ms |
+| Hybrid ML OR rule | 81,65% | 67,95% | 74,17% | 2,292 ms |
+
+ML/Hybrid confusion matrix: `[[TN=18334, FP=2070], [FN=4344, TP=9209]]`, FPR 10,15%. LR baseline F1 70,79%, FP 1.920; RF tăng recall nhưng cũng tăng false positive. Các ngân hàng Việt Nam được sanity-check không còn vượt threshold trong mẫu thử nhỏ; không phải bảo đảm mọi domain ngân hàng. Latency lấy 1.000 mẫu, không gồm HTTP/network/UI; chênh lệch Hybrid/ML nhỏ là biến thiên đo. Hybrid chưa gồm TI/Gemini và chưa cải thiện metrics so ML. Test đã dùng lại sau audit v1, là **exploratory**, chưa phải lockbox/nguồn độc lập hoặc temporal/live validation. Model không nhìn path và chưa hiệu chuẩn.

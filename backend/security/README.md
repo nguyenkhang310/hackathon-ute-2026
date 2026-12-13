@@ -3,22 +3,22 @@
 **Phụ trách:** Trung Khang. **Phối hợp review và tích hợp:** Nguyên Khang + Long.
 **Cập nhật:** 2026-12-12, theo `main` tại commit `bc81960` (sau PR #6).
 
-> **Voice Scam đã dừng** (TK-02, quyết định của Trung Khang, 2026-12-12; lý do ở `trkhang/status.md`, mục "TK-02 đã dừng"). Các rủi ro và test chỉ dành cho Voice (transcript, ASR, `speech_presence`, kiểm output AI của Voice) đã được bỏ khỏi file này. Contract vẫn còn `input_type=audio` cho tới khi Long/Nghĩa gỡ (đợt 2), nên phần kiểm file audio trong `files.py` vẫn được giữ và vẫn có test.
+> Tài liệu ghi nhận đợt review tại `bc81960`. Xem [Voice README](../app/modules/voice_scam/README.md) và [AI Defense](../app/modules/ai_defense/README.md) cho các phần triển khai sau mốc này.
 
-`trkhang/status.md` ghi task/tiến độ của Trung Khang. Helper files/privacy ở `backend/app/services/preprocessing/`. Thư mục này chỉ chứa tài liệu review, không có source runtime.
-Ma trận test: [docs/test-plan.md](../../docs/test-plan.md). Task: [plan.md](../../plan.md). Contract: [docs/api.md](../../docs/api.md). Chính sách: [docs/decisions.md](../../docs/decisions.md).
+Helper upload và privacy nằm trong `backend/app/services/preprocessing/`.
+Xem [ma trận kiểm thử](../../docs/test-plan.md), [API](../../docs/api.md) và [quyết định kỹ thuật](../../docs/decisions.md).
 
 ## 0. Cách đọc trạng thái
 
 | Nhãn | Nghĩa |
 | --- | --- |
-| **CODE+TEST** | Có code trên `main` và có test tự động đã chạy (lệnh + kết quả trong `trkhang/status.md`) |
+| **CODE+TEST** | Có source và có bằng chứng đã chạy test tại mốc review |
 | **CODE, CHƯA TÍCH HỢP** | Helper có code + test, nhưng chưa được gọi từ API vì chưa có route/orchestrator |
 | **CODE, TK CHƯA REVIEW** | Đồng đội đã có code trên `main`; Trung Khang chưa review theo checklist mục 7 nên chưa ghi là kiểm soát có hiệu lực |
 | **THIẾT KẾ** | Mới là quyết định trong `docs/`, chưa có code hoặc chưa có test |
 | **NGOÀI P0** | Không làm trong giai đoạn này |
 
-Trên `main` hiện đã có schema (`app/schemas/analysis.py`), provider (`app/services/ai_provider/provider.py`), database (`app/database/`), nhưng **chưa có route API/`app.main`**. Vì vậy mọi kiểm soát mức HTTP (CORS, rate limit, error envelope, validation request) vẫn là THIẾT KẾ. Test bảo mật hiện có chạy ở mức helper, **không** chứng minh luồng end-to-end.
+Tại mốc review `bc81960`, nhóm đã có schema, provider và database. Kiểm tra HTTP khi đó còn ở mức thiết kế, còn các test bảo mật đã chạy ở mức helper.
 
 ## 1. Hệ thống và giả định
 
@@ -173,7 +173,7 @@ Không lưu secret, payload người thật hoặc bản ghi âm gốc ở đây
 Task / reviewer / commit / môi trường: TK-01 (+ phần TK-02/TK-03) / Trung Khang / nhánh feat/voice-scam, PR #1 / Windows 11, Python 3.12.10, venv test ngoài repo
 Phạm vi và rủi ro: upload file (size, MIME giả, đuôi giả, pixel bomb, file hỏng, traversal filename, file bị antivirus khóa, cleanup), che PII trong text
 Cách kiểm tra có kiểm soát: unit test cục bộ với dữ liệu tự tạo/giả lập; không mạng, không hệ thống ngoài
-Kết quả / bằng chứng đã redact: 108 passed (gồm cả test Voice, nay đã xóa); chi tiết trong trkhang/status.md
+Kết quả tại mốc review: 108 passed, gồm các test Voice của PR #1.
 File cần sửa / người sở hữu: tích hợp call site prepare_file/mask_text/cleanup_stale_files ở L-02/L-04 (Long)
 Regression test sau sửa: OSError khi antivirus chặn file → test_file_blocked_by_os_or_antivirus_is_a_controlled_error
 Phần chưa kiểm chứng: API/CORS/rate limit/fusion chưa có runtime; chưa test trên hosting thật
@@ -194,7 +194,7 @@ Task / reviewer / commit / môi trường: Dọn tài liệu sau khi dừng Voic
 Phạm vi và rủi ro: bỏ các kiểm soát chỉ thuộc Voice khỏi threat model; đánh dấu schema/provider/DB đã có code nhưng TK chưa review
 Cách kiểm tra có kiểm soát: chạy lại test bảo mật sau khi xóa Voice; không mạng
 Kết quả / bằng chứng đã redact: python -m pytest tests/security -q -p no:cacheprovider → 537 passed (2026-12-12, trên bc81960)
-File cần sửa / người sở hữu: đợt 2 gỡ tham chiếu Voice/audio (Long: schema, api.md, plan.md, decisions.md, test tích hợp; Nghĩa: provider, DB constraint); sau đó TK xóa voice_scam/, audio.py, nhánh audio trong files.py
+Đề xuất khi review: phối hợp Long và Nghĩa nếu thay đổi schema, provider hoặc DB constraint cho audio.
 Regression test sau sửa: —
 Phần chưa kiểm chứng: toàn bộ suite backend (`uv run pytest`) chưa chạy trong worktree này; review schema/provider/DB theo checklist mục 7 chưa làm
 ```

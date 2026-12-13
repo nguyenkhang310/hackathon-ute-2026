@@ -19,7 +19,7 @@
     "VCB_RECRUIT_WARNING": "https://www.vietcombank.com.vn/vi-VN/Trang-thong-tin-dien-tu/Articles/2024/07/25/20240724_QHCC_VCB-Canh-Bao-Giao-Mao-Tuyen-Dung",
     "BIDV_RECRUIT_WARNING": "https://tuyendung.bidv.com.vn/canh-bao-lua-dao.html",
     "MWG_CAREERS": "https://vieclam.thegioididong.com/",
-    "TEAM_POLICY": "docs/api.md; docs/decisions.md D-06; plan.md TK-J03; job_scam/AGENTS.md"
+    "TEAM_POLICY": "docs/api.md; docs/decisions.md D-06; backend/app/modules/job_scam/AGENTS.md (TK-J03)"
   },
   "cases": [
     {

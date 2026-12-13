@@ -1,10 +1,10 @@
 # ShipCODE SENTINAL — Scam Assistant và OCR
 
-Nguyên Khang bàn giao phần Scam Assistant/OCR cho Trung Nghĩa; Voice optional do đồng đội phụ trách riêng. HTTP chung đã nối Assistant, Phishing, Job Scam và persistence. Module này dùng provider chung và dependency khóa trong `backend/uv.lock`, gồm `google-genai==2.34.0`; Gemini là dịch vụ ngoài, không phải model local. Cấu hình mẫu hiện dùng `gemini-3-flash-preview`, mặc định dev `AI_PROVIDER=mock`. [Cách chạy và giới hạn hiện hành](INTEGRATION.md); [LIVE_TESTS.md](LIVE_TESTS.md) chỉ lưu diagnostic lịch sử, không chứng minh cấu hình hiện tại đã chạy live.
+Nguyên Khang bàn giao phần Scam Assistant/OCR cho Trung Nghĩa; Voice optional do đồng đội phụ trách riêng. HTTP chung đã nối Assistant, Phishing, Job Scam và persistence. Module này dùng provider chung và dependency khóa trong `backend/uv.lock`, gồm `google-genai==2.34.0`; Gemini là dịch vụ ngoài, không phải model local. Cấu hình mẫu hiện dùng `gemini-3-flash-preview`, mặc định dev `AI_PROVIDER=mock`. [Cách chạy và giới hạn hiện hành](INTEGRATION.md).
 
 ## Đối chiếu và giải thích hiện hành
 
-`knowledge.json` có 12 quy tắc, 8 mẫu hành vi, 8 nguồn công khai (4 Việt Nam, 4 FTC). Backend trả reason có quote và cơ chế; web cho mở điều kiện/counterexample/nguồn và phân biệt rule/AI. Đây là hướng dẫn hành vi, không phải blacklist, xác minh người gửi hoặc bộ luật pháp lý. Cách cập nhật tại [REFERENCE_GUIDE.md](REFERENCE_GUIDE.md); provenance tại [SOURCES.md](SOURCES.md).
+`knowledge.json` có 12 quy tắc, 8 mẫu hành vi, 8 nguồn công khai (4 Việt Nam, 4 FTC). Backend trả reason có quote và cơ chế; web cho mở điều kiện/counterexample/nguồn và phân biệt rule/AI. Đây là hướng dẫn hành vi, không phải blacklist, xác minh người gửi hoặc bộ luật pháp lý. Nguồn tham chiếu ở [SOURCES.md](SOURCES.md).
 
 ## 1. Module giúp người dùng làm gì?
 
@@ -141,7 +141,7 @@ python -B -m app.bots.telegram --run
 
 Python cần dùng môi trường `backend/.venv` đã sync; trên PowerShell có thể thay `python` bằng `.venv/Scripts/python.exe`. Discovery gọi Telegram một lần để in ID private pending, không in nội dung, gửi reply hoặc cập nhật offset. Chạy bot cần allowlist số; group/chat lạ bị bỏ qua, giới hạn 5 yêu cầu/phút/chat và xử lý tuần tự. `TELEGRAM_BACKEND_URL` chỉ cho HTTP loopback. Bot nhận text/ảnh-caption, không audio/Voice, không mở URL; output plain text đã che dữ liệu và tắt preview. Chưa kiểm Telegram live vì chưa có token bot.
 
-`tests/live_gemini.py` và [LIVE_TESTS.md](LIVE_TESTS.md) giữ diagnostic lịch sử của NK, không được app import và không thay adapter chung. Không cài SDK/venv riêng theo kết quả lịch sử để chạy sản phẩm hiện tại. Ngày 12/12/2026, Manager đã kiểm HTTP + Gemini thật với `gemini-3-flash-preview`: bốn ca tổng hợp đạt kỳ vọng, tổng năm attempts; gồm lời phòng tránh OTP, mạo danh xin OTP, ảnh biên lai và ảnh không đọc được. Lượt này tắt database, không kiểm Telegram; thời gian/kết quả cụ thể tại [INTEGRATION.md](INTEGRATION.md). Đây là smoke test, không phải số đo accuracy.
+`tests/live_gemini.py` là script chẩn đoán, không được app import và không thay adapter chung. Không cài SDK/venv riêng theo kết quả lịch sử để chạy sản phẩm hiện tại. Ngày 12/12/2026, Manager đã kiểm HTTP + Gemini thật với `gemini-3-flash-preview`: bốn ca tổng hợp đạt kỳ vọng, tổng năm attempts; gồm lời phòng tránh OTP, mạo danh xin OTP, ảnh biên lai và ảnh không đọc được. Lượt này tắt database, không kiểm Telegram; thời gian/kết quả cụ thể tại [INTEGRATION.md](INTEGRATION.md). Đây là smoke test, không phải số đo accuracy.
 
 ## 7. Hiểu và phản biện đúng thực tế
 

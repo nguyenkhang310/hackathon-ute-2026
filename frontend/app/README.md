@@ -101,4 +101,4 @@ APP_TEST_URL=http://127.0.0.1:8082 npm run test:states
 APP_TEST_URL=http://127.0.0.1:8082 npm run test:features
 ```
 
-Bài UI dùng Chrome tại macOS; có thể đổi `CHROME_PATH`. API interceptor chỉ trong test, không đóng gói mock vào luồng phân tích. Artifacts/screenshot/report ignored. Sau khi đổi dependency hoặc route, khởi động Metro với `--clear` nếu gặp lỗi graph/cache. Chi tiết số liệu và phần chưa kiểm chứng: [VERIFICATION.md](VERIFICATION.md).
+Bài UI dùng Chrome tại macOS; có thể đổi `CHROME_PATH`. API interceptor chỉ trong test, không đóng gói mock vào luồng phân tích. Artifacts/screenshot/report ignored. Sau khi đổi dependency hoặc route, khởi động Metro với `--clear` nếu gặp lỗi graph/cache. Kiểm tra trình duyệt và typecheck cần được ghi riêng với kết quả trên iPhone hoặc Android thật.

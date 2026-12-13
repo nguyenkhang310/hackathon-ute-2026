@@ -257,7 +257,7 @@ Với giọng nói, người dùng tải bản ghi cuộc gọi hoặc tin nhắ
 
 **Bằng chứng kỹ thuật**
 - Voice Scam: `backend/app/modules/voice_scam/{worker.py,ishiki_local.py,contracts.py,API.md,README.md,BENCHMARK.md}`, `backend/app/services/analysis.py`.
-- Mobile App & Web: `frontend/app/{README.md,VERIFICATION.md,scripts/start-phone.mjs}`, `frontend/web/src/App.tsx`.
+- Mobile App & Web: `frontend/app/README.md`, `frontend/app/scripts/start-phone.mjs` và `frontend/web/src/App.tsx`.
 
 **Thời lượng dự kiến**
 55 giây *(thuyết minh song song với 2 clip video, tổng ~30s)*.
@@ -461,7 +461,7 @@ Về kết quả đo đạc, toàn hệ thống có hơn 1.770 bài kiểm thử
 - Ishiki canonical: `docs-nghia/voice-data/ishiki/pilot-h100-v1/{h100_report.json,benchmark_report.md,metrics.json,threshold.json,best_checkpoint/}` (local/ignored).
 - Checkpoint head SHA-256: `c586ee5e261fafee67ab15713e5e652939137462c2b7ed10457e810ce33558d4`.
 - Protocol/source: `backend/app/modules/voice_scam/BENCHMARK.md`, `benchmarking/ishiki/README.md`; nguồn dataset `hustep-lab/VSASV-Dataset`, revision `92de668616780ed4f3d7f58a82262f82b56b4557`, CC-BY-NC-4.0.
-- Phishing & Job/Assistant: `backend/app/modules/phishing/evaluation.json`, `backend/security/trkhang/status.md`, `backend/phish_dect/nghia/status.md`.
+- Phishing & Job/Assistant: `docs/decisions.md` (D-11), `backend/security/README.md` và các ca thử Job trong `backend/architecture-integration/long/`.
 
 **Thời lượng dự kiến:** 55 giây.
 

@@ -267,9 +267,9 @@ Các trang này được mở thủ công ngày **13/12/2026**, nhưng **chưa c
 
 ## 9. Mốc kiểm chứng và đường dẫn đọc tiếp
 
-- **Đã có bằng chứng:** [năm ca text giả lập và kết quả offline/HTTP local](job-scam-manual-test-cases.md); [status Long](status.md) và [status Trung Khang](../../security/trkhang/status.md) ghi những lượt test đã chạy. Test mock/unit chỉ xác nhận luồng và hồi quy, không đo chất lượng trên tin thật.
+- **Đã có bằng chứng:** [năm ca text giả lập và kết quả offline/HTTP local](job-scam-manual-test-cases.md). Test mock/unit chỉ xác nhận luồng và hồi quy, không đo chất lượng trên tin thật.
 - **Kiểm OCR local ngày 13/12/2026:** Sau khi bật `ALLOW_EXTERNAL_MEDIA=true` trong `.env` local theo đồng ý của người dùng và khởi động lại backend, ảnh PNG **tự soạn** đi qua cả API trực tiếp lẫn Vite proxy đều trả HTTP 200, `analysis_mode=REAL`, có dấu hiệu `JOB_TASK_TOPUP` và `JOB_CREDENTIAL_REQUEST`; phản hồi qua Web không còn báo dịch vụ đọc ảnh đang tắt. Đây là smoke test một ảnh, không đo độ chính xác OCR. Cấu hình `.env` chỉ nằm trên máy chạy demo; máy khác phải bật quyền ảnh và cấu hình Gemini riêng.
 - **Chưa nên suy ra:** accuracy/recall trên thực tế, xác minh danh tính người gửi, xác nhận từng bài đăng là chính thức, chất lượng OCR trên mọi ảnh, hoặc khả năng tra MST trong mọi trường hợp. Luồng URL/nguồn phụ thuộc truy cập mạng và trang đích.
-- **Nguồn kỹ thuật:** [module README](../../app/modules/job_scam/README.md), [HTTP API](../../../docs/api.md), [plan và ownership](../../../plan.md), [tiêu chí](../../app/modules/job_scam/criteria_vi.json), [scorecard](../../app/modules/job_scam/scorecard.py), [routing/fusion](../../app/api/analysis.py).
+- **Nguồn kỹ thuật:** [module README](../../app/modules/job_scam/README.md), [HTTP API](../../../docs/api.md), [ownership Job Scam](../../app/modules/job_scam/AGENTS.md), [tiêu chí](../../app/modules/job_scam/criteria_vi.json), [scorecard](../../app/modules/job_scam/scorecard.py), [routing/fusion](../../app/api/analysis.py).
 
 Tài liệu này chỉ diễn giải hiện trạng và cách trả lời. Nó không thay đổi trọng số, nguồn, API, frontend hoặc trạng thái nghiệm thu của module.

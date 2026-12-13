@@ -33,4 +33,4 @@ Nghiệm thu bằng một luồng chạy thật cho từng module, ít nhất m�
 - PDF đề thi chỉ nêu chủ đề và hướng tham khảo, không có trọng số chấm điểm; module và phân công là lựa chọn của team, vừa điều chỉnh theo người dùng.
 - PDF/plan tên cũ giữ local làm tài liệu nguồn. Bộ tài liệu bàn giao hiện tại đủ để agent bắt đầu; không yêu cầu thành viên có bản nguồn local.
 
-Task và trình tự: [plan.md](../plan.md). Phân công kỹ thuật và ownership: [AGENTS.md](../AGENTS.md).
+Xem [kiến trúc](architecture.md) và [quyền sở hữu](../AGENTS.md).

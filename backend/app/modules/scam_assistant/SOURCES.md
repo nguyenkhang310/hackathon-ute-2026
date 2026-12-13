@@ -31,4 +31,4 @@ Không clone/chạy ứng dụng của các repo, không import corpus chat th�
 - [Google Gemini image understanding](https://ai.google.dev/gemini-api/docs/image-understanding): gửi ảnh qua provider chung; OCR có thể sai, không xác minh giao dịch từ ảnh.
 - Rule catalog/counterexamples được gắn vào schema gửi Gemini từ cấu hình server; người dùng không cung cấp nguồn hay đổi rule. Quote phải khớp nội dung đã mask và qua guard ngữ cảnh.
 
-Chi tiết triển khai, giới hạn và kiểm thử: [REFERENCE_GUIDE.md](REFERENCE_GUIDE.md).
+Xem [README](README.md) và [hướng dẫn tích hợp](INTEGRATION.md) để chạy và kiểm tra.

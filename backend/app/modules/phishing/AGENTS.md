@@ -4,7 +4,7 @@
 
 ## Đọc và phạm vi
 
-Đọc plan mục 1–4, 6, 9–13; docs API/decisions/test-plan. Source module chỉ ở đây; helper text, provider và database theo ownership root. Status: `backend/phish_dect/nghia/status.md` tính từ repo root.
+Đọc [API](../../../../docs/api.md), [quyết định kỹ thuật](../../../../docs/decisions.md) và [ma trận kiểm thử](../../../../docs/test-plan.md). Helper text, provider và database theo ownership ở root.
 
 ## Triển khai
 

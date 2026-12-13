@@ -29,7 +29,7 @@ Một FastAPI backend có router, preprocessing, ba detector hoạt động, pro
 
 HTTP → validate → preprocessing một lần → routing xác định → module(s) → fusion → response validation/masking → transaction lưu metadata tối thiểu → kết quả. Temp cleanup ở mọi nhánh. Lỗi DB không làm giả tuyên bố đã lưu; lỗi một detector không xóa output detector khác.
 
-Nguồn contract/interface: [api.md](api.md). Quy tắc risk/security/giới hạn: [decisions.md](decisions.md). Source runtime ở `backend/app`, task/status theo [plan.md](../plan.md).
+Nguồn contract/interface: [api.md](api.md). Quy tắc risk/security/giới hạn: [decisions.md](decisions.md). Source runtime ở `backend/app`, quyền sở hữu theo [AGENTS](../AGENTS.md).
 
 Binding ngày 12/12/2026: `app/api/analysis.py` là HTTP lifecycle/routing/fusion chính; `app/services/analysis.py` cung cấp response adapter của team. Shared schemas/context, session factory lazy tại `app/core/database.py`, và `app/services/media.py` ghép file handle theo case với helper TK-01. Repository nhận `async_sessionmaker[AsyncSession]`, mở session/transaction **sau fusion**, không chia sẻ session qua detector hay các task. Các detector chạy tuần tự trong deadline chung, giữ risk cao nhất và trạng thái riêng. Job lỗi không xóa cảnh báo Phishing/Assistant; thiếu bằng chứng trả UNKNOWN/NEED_REVIEW, kết quả hữu ích nhưng thiếu coverage trả PARTIAL.
 

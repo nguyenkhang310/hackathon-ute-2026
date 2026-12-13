@@ -4,7 +4,7 @@
 
 ## Đọc và phạm vi
 
-Đọc plan mục 1–4, 7, 9–13; docs API/decisions/test-plan. Source module ở đây, image/OCR tại `services/preprocessing/image.py`; frontend chỉ owner này làm. Status: `backend/architecture-integration/nkhang/status.md` từ repo root.
+Đọc [API](../../../../docs/api.md) và [hướng dẫn tích hợp](INTEGRATION.md). Image/OCR nằm tại `backend/app/services/preprocessing/image.py`.
 
 ## Triển khai
 
@@ -17,4 +17,4 @@
 
 ## Nghiệm thu
 
-10–15 mẫu giả lập có tin thường, scam, phủ định, prompt injection, ảnh rõ/mờ. Một text và một ảnh được hỗ trợ đi hết API/web; OCR mock phải có nhãn, không đánh DONE OCR thật. Ghi lệnh/thiết bị/giới hạn trong status Nguyên Khang.
+10–15 mẫu giả lập có tin thường, scam, phủ định, prompt injection, ảnh rõ/mờ. Một text và một ảnh được hỗ trợ đi hết API/web; OCR mock phải có nhãn, không đánh DONE OCR thật. Ghi lệnh/thiết bị/giới hạn khi bàn giao.

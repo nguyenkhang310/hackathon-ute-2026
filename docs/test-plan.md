@@ -1,6 +1,6 @@
 # ShipCODE SENTINAL — Kế hoạch kiểm thử
 
-**Trạng thái:** yêu cầu kiểm thử. Đã có test helper cho phần bảo mật (mục 4.1); chưa có route API nên các ca tích hợp/HTTP chưa thực thi được. **Voice Scam đã dừng** (TK-02, 2026-12-12, xem `backend/security/trkhang/status.md`): các ca VS-xx và test Voice đã bỏ. **Writer:** Trung Khang. Kết quả module ghi trong status của owner; không ghi PASS ở file này chỉ vì đã liệt kê test.
+Ma trận kiểm thử theo module. Mục 4.1 ghi lại trạng thái helper tại commit `bc81960`. Kiểm tra source và bộ test hiện hành để xác định phạm vi tích hợp đã có.
 
 ## 1. Dữ liệu và bằng chứng
 
@@ -71,7 +71,7 @@ Chỉ test loopback/môi trường được phép, số request nhỏ có kiểm
 
 ### 4.1 Test đã viết cho ma trận bảo mật
 
-Bảng này chỉ ánh xạ ID sang file test đã có trên `main` (commit `bc81960`) để người review tìm. `tests/security` hiện có **537 test** (443 trong `test_hardening_fuzz.py`, phần lớn là seed tham số hóa). Kết quả chạy (lệnh, môi trường) **ghi ở `backend/security/trkhang/status.md`**, không ghi ở file này. Tất cả ở mức helper, **chưa qua route API**.
+Bảng này ánh xạ ID sang file test bảo mật tại commit `bc81960`. Số lượng lúc đó là 537 lượt, gồm 443 ca tham số hóa ở mức helper.
 
 | ID | File test (từ `backend/`) | Phạm vi đã viết | Chưa có |
 | --- | --- | --- | --- |
@@ -117,6 +117,6 @@ Ghi dataset version/nguồn, commit, config, sample size, số case từng nhãn
 
 ## 7. Bộ lệnh và release evidence
 
-Các lệnh mục tiêu ở `plan.md` mục 10 chỉ trở thành lệnh chạy sau Foundation. Mỗi owner ghi command/output/exit status/mode vào status của mình. Test source/docs của lượt chuẩn bị không thay unit/integration/security/browser/provider tests tương lai.
+Xem [README](../README.md) để chạy hệ thống và hướng dẫn từng module để chạy test. Ghi lệnh, môi trường và kết quả quan sát khi bàn giao.
 
 Trước release: lint/typecheck/test/build thực tế; PostgreSQL migration; OCR real-provider smoke khi có quyền; luồng web thật; environment/HTTPS/CORS; seed giả lập reset được; rollback và backup. Không claim phần chưa test đã PASS.

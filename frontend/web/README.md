@@ -25,7 +25,7 @@ Mặc định gửi `POST /api/v1/analyze` qua proxy đến backend ở cổng 8
 - Text/URL/job: JSON; ảnh/QR: multipart một file. Ảnh ở tab tuyển dụng có `module_hint=job_scam`, tab URL/QR có `module_hint=phishing`.
 - `src/lib/analysisClient.ts`: transport; `apiResponse.ts`: validate và map contract sang UI. Không tính risk trên frontend, không chuyển sang mock khi API lỗi.
 - Muốn xem giao diện offline: đặt `VITE_API_BASE_URL=` trong `.env.local`. Kết quả mẫu được ghi rõ; nội dung tùy ý không bị coi là đã phân tích.
-- Voice/video đã gỡ khỏi menu và màn hình phân tích hiện hành; enum và phần đọc lịch sử cũ được giữ để tương thích. API không hỗ trợ audio/video cần trả 415.
+- Mục **Giọng nói** gửi bản ghi WAV hoặc MP3 qua multipart. Xem [hướng dẫn Voice](../../backend/app/modules/voice_scam/README.md) để cấu hình phân tích audio trên backend.
 
 ## Kiểm tra Phishing trên giao diện
 
@@ -49,6 +49,6 @@ Các trang lịch sử, cộng đồng, đồ thị, danh bạ và dashboard là
 - Ba ảnh trong `public/samples/` được tạo lại từ nội dung synthetic vì bản tải về chỉ chứa con trỏ LFS: biên lai minh họa, ảnh mờ và QR chứa `https://bank-login.invalid/verify`. Không phải dữ liệu/giao dịch thật; QR không tự mở liên kết.
 - Nội dung giao diện dùng Arial/Helvetica từ hệ thống, thống nhất tiêu đề, nhãn và số liệu. Riêng chữ SENTINAL giữ font Barlow Condensed, kiểu nghiêng và hiệu ứng màu nguyên bản; logo ảnh giữ đúng bản người dùng gửi. Font thương hiệu và bộ icon Material Symbols tải từ Google Fonts.
 
-Kiểm chứng lượt tích hợp Phishing ngày 12/12/2026: `npm test` (33 kiểm tra contract/HTTP/module hint/lỗi/cancel/timeout, extension Phishing và render bằng chứng), `npm run build` (gồm typecheck) đều thành công. Test render có kiểm tra nhãn chưa hiệu chuẩn, kết quả ML chưa khả dụng, escape nội dung ngoài và gỡ entry Voice. Manager đã dùng Chrome thật gửi URL → POST 200 → kết quả ML/TI trên giao diện; viewport 1440×1100 và mobile emulation 390×844 không tràn ngang. Sáu ảnh QR đã đi HTTP → PostgreSQL thật; chưa tự động hóa chọn ảnh trong browser hoặc kiểm camera điện thoại thật. History, cộng đồng, đồ thị và dashboard hiện là prototype trong bộ nhớ. Xem root README để chạy backend/model và tạo Safe Browsing key.
+Đợt tích hợp Phishing ngày 12/12/2026 đã thử URL và ảnh QR qua HTTP trên Chrome, gồm desktop 1440×1100 và mô phỏng mobile 390×844. Camera điện thoại thật còn cần kiểm chứng riêng. Xem [README ở root](../../README.md) để khởi động backend.
 
 Nếu Vite báo `Found another Vite dev process`, server của dự án đã chạy. Mở URL được báo (ưu tiên `http://127.0.0.1:5173`) để sử dụng; không chạy thêm server hoặc dùng `--bypass-lock`. Muốn khởi động lại, dừng server cũ bằng Ctrl+C ở terminal đang chạy nó rồi chạy `npm run dev`.

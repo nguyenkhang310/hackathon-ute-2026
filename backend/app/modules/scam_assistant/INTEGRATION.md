@@ -1,6 +1,6 @@
 # ShipCODE SENTINAL — Scam Assistant/OCR và tích hợp chung
 
-Nguyên Khang bàn giao Assistant/OCR cho Trung Nghĩa; Voice optional do đồng đội phụ trách riêng. HTTP chung hiện đã nối Assistant, Phishing, Job Scam và repository PostgreSQL. Detector không tự tạo server, database, SDK client hoặc quyết định risk cuối. Contract tại [docs/api.md](../../../../docs/api.md); hướng dẫn rule/nguồn tại [README.md](README.md), [REFERENCE_GUIDE.md](REFERENCE_GUIDE.md) và [SOURCES.md](SOURCES.md).
+Nguyên Khang bàn giao Assistant/OCR cho Trung Nghĩa; Voice optional do đồng đội phụ trách riêng. HTTP chung hiện đã nối Assistant, Phishing, Job Scam và repository PostgreSQL. Detector không tự tạo server, database, SDK client hoặc quyết định risk cuối. Contract tại [docs/api.md](../../../../docs/api.md); hướng dẫn rule/nguồn tại [README](README.md) và [SOURCES](SOURCES.md).
 
 ## Chạy và thử
 
@@ -151,7 +151,7 @@ Lượt Gemini hiện hành:
 | Ảnh biên lai kèm thúc ép | `SUSPICIOUS / ANALYZED`, năm nhãn trường, hai cờ `UNVERIFIED` | 2 | 19.280 ms |
 | Ảnh không đọc được | `UNKNOWN / NEED_REVIEW`, `EXTRACTION_FAILED` | 1 | 3.292 ms |
 
-Số đo chỉ là bốn ca smoke, không chứng minh độ chính xác thực tế hay SLA. Artifact local của Manager: `docs-nghia/evaluation/assistant-shared-live.json` (không cần đưa dữ liệu/key lên Git). [LIVE_TESTS.md](LIVE_TESTS.md) và `tests/live_gemini.py` là diagnostic lịch sử, không phải hướng dẫn cài SDK/model khác cho sản phẩm hiện hành.
+Số đo chỉ là bốn ca smoke, không chứng minh độ chính xác thực tế hay SLA. Artifact local của Manager: `docs-nghia/evaluation/assistant-shared-live.json` (không cần đưa dữ liệu/key lên Git). `tests/live_gemini.py` là script chẩn đoán, không phải hướng dẫn cài SDK/model khác cho sản phẩm hiện hành.
 
 Lệnh có thể dùng để chạy lại nhóm chức năng liên quan, từ `backend/` với môi trường đã sync:
 
