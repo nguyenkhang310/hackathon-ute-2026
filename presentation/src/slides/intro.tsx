@@ -1,15 +1,10 @@
-import type { CSSProperties } from 'react'
 import { Ban, Briefcase, EyeOff, FileSearch, Globe, GraduationCap, HeartHandshake, Link2, MessageSquareWarning, Mic, PhoneCall, Puzzle, Send, ShieldCheck, Smartphone, Users } from 'lucide-react'
 import { Circled, Frame, Logos, Title, at, delay } from '../engine/Frame'
-import { Phone } from '../engine/devices'
+import { Laptop, Phone } from '../engine/devices'
+import { Demo } from '../engine/demo'
+import { TelegramChat } from './telegram'
 
-/* ---------------- 01 · Cover ---------------- */
-const BUBBLES = [
-  [Link2, 'Link ngân hàng giả', 990, 250, 6, '0s'],
-  [MessageSquareWarning, 'Ảnh biên lai, đòi OTP', 950, 470, 7, '-1.2s'],
-  [Briefcase, 'Tuyển CTV, thu phí', 990, 690, 8, '-2.4s'],
-] as const
-
+/* ---------------- 01 · Cover: one core, four real clients ---------------- */
 export function Cover() {
   return (
     <Frame className="cv">
@@ -43,27 +38,48 @@ export function Cover() {
         </div>
       </div>
 
-      <div className="cv__stage" aria-hidden>
-        <div className="cv__phone cv__phone--back dk-in" style={delay(3)}>
-          <Phone>
-            <img src="/img/expo-scan.jpg" alt="" />
-          </Phone>
+      <div className="eco" aria-hidden>
+        <div className="eco__laptop dk-swing" style={delay(2)}>
+          <Laptop>
+            <img src="/img/web-result.jpg" alt="" />
+          </Laptop>
+          <span className="eco__tag eco__tag--web">
+            <Globe size={18} /> Web
+          </span>
         </div>
-        <div className="cv__phone cv__phone--hero dk-in" style={delay(2)}>
-          <Phone>
-            <img src="/img/expo-result.jpg" alt="" />
-          </Phone>
-        </div>
-        {BUBBLES.map(([Icon, t, x, y, d, fd]) => (
-          <div key={t} className="cv__bubble dk-pop" style={{ ...at(x, y), ...delay(d), '--fd': fd } as CSSProperties}>
-            <i>
-              <Icon size={30} strokeWidth={2.2} />
-            </i>
-            <b>{t}</b>
+        <div className="eco__ext dk-swing" style={delay(4)}>
+          <div className="eco__ext-bar">
+            <i />
+            <i />
+            <i />
+            <img src="/img/assistant.png" alt="" />
           </div>
-        ))}
-        <div className="cv__shield dk-pop" style={delay(9)}>
+          <img src="/img/ext-popup.jpg" alt="" />
+          <span className="eco__tag">
+            <Puzzle size={18} /> Chrome Extension
+          </span>
+        </div>
+        <div className="eco__app dk-swing" style={delay(3)}>
+          <Phone>
+            <img src="/img/app-chat.jpg" alt="" />
+          </Phone>
+          <span className="eco__tag">
+            <Smartphone size={18} /> App
+          </span>
+        </div>
+        <div className="eco__tg dk-swing" style={delay(5)}>
+          <Demo cues={[]}>
+            <Phone>
+              <TelegramChat cue={0} full />
+            </Phone>
+          </Demo>
+          <span className="eco__tag">
+            <Send size={18} /> Telegram Bot
+          </span>
+        </div>
+        <div className="eco__core dk-pop" style={delay(7)}>
           <img src="/img/assistant.png" alt="" />
+          <span>1 backend</span>
         </div>
       </div>
       <p className="cv__team dk-in" style={delay(6)}>

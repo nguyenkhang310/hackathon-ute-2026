@@ -7,7 +7,7 @@ type Vars = CSSProperties & Record<`--${string}`, string | number>
  * iPhone 15 Pro style frame. The Dynamic Island sits in its own status-bar
  * strip, so the recorded app (393×793 content) is never covered.
  */
-export function Phone({ children, className = '', style, dark = false }: { children: ReactNode; className?: string; style?: Vars; dark?: boolean }) {
+export function Phone({ children, className = '', style, dark = false, overlay }: { children: ReactNode; className?: string; style?: Vars; dark?: boolean; overlay?: ReactNode }) {
   return (
     <div className={`ip ${dark ? 'ip--dark' : ''} ${className}`} style={style}>
       <div className="ip__frame">
@@ -32,6 +32,7 @@ export function Phone({ children, className = '', style, dark = false }: { child
               </span>
             </div>
             <div className="ip__content">{children}</div>
+            {overlay}
           </div>
         </div>
       </div>

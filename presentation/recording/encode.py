@@ -18,6 +18,7 @@ CLIPS = {
  'jobt1':   ('c13-jobt1',  [(2.0, None)], None, 1600),
  'voice2':  ('c14-voice',  [(2.0, 22.5), (32.6, None)], None, 1600),
  'defense': ('c16-defense', [(2.7, 8.3), (18.9, None)], None, 1600),
+ 'app':     ('c18-app',    [(11.0, None)], (588, 1186), 588),
  'expo':    ('c15-expo',   [(11.9, None)], (588, 1188), 588),
  'gateway': ('c7-gateway', [(3.4, None)], None, 1600),
  'agents':  ('c8-agents',  [(2.6, None)], None, 1600),

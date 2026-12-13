@@ -3,6 +3,7 @@ import { ArrowRight, AudioLines, Volume2, VolumeX, Bot, Cpu, FileText, KeyRound,
 import { Frame, Title, at, delay } from '../engine/Frame'
 import { Device3D, Laptop, Phone } from '../engine/devices'
 import { Clip, Cues, Demo, useDemo, type Cue } from '../engine/demo'
+import { useSlide } from '../engine/context'
 import { TelegramChat } from './telegram'
 
 /** Left column shared by every demo slide: kicker, title, short dash list, cue list. */
@@ -229,9 +230,9 @@ export function VoiceDemo() {
 
 /* ---------------- 08 · Mobile app ---------------- */
 const APP_CUES: Cue[] = [
-  { label: 'Tổng quan', sub: 'Số lượt kiểm tra, AI Defense, cảnh báo', clip: 'expo', start: 0, end: 12.3 },
-  { label: 'Chọn Liên kết & QR', sub: 'Dán link nghi ngờ vào ô kiểm tra', clip: 'expo', start: 12.3, end: 23.5 },
-  { label: 'Xem kết quả', sub: 'Cùng kết quả như trên web', clip: 'expo', start: 23.5 },
+  { label: 'Tổng quan', sub: 'Lượt kiểm tra, AI Defense, cảnh báo', clip: 'app', start: 0, end: 3.9 },
+  { label: 'Nhắn tin hỏi trợ lý', sub: 'Tin trúng thưởng kèm link lạ: 2 thẻ cần kiểm tra', clip: 'app', start: 3.9, end: 24.3 },
+  { label: 'Kiểm tra link', sub: 'Lộ chữ giả mạo xn--pypal-4ve', clip: 'app', start: 24.3 },
 ]
 
 export function MobileDemo() {
@@ -239,15 +240,15 @@ export function MobileDemo() {
     <Frame className="demo app">
       <Demo cues={APP_CUES}>
         <div className="app__disc" aria-hidden />
-        <Copy kicker="Đa nền tảng" title={<>Ứng dụng <em>di động</em></>} points={['Một mã nguồn React Native (Expo)', 'Dùng chung backend với web', 'Năm tab: Tổng quan, Kiểm tra, Trợ lý, Lịch sử, Cài đặt']} w={640} />
-        <Device3D style={at(1420, 210, 300)} pose={{ ry: 16, rx: 4 }} fit={[700, 960]} d={4} className="app__back">
+        <Copy kicker="Đa nền tảng" title={<>Ứng dụng <em>di động</em></>} points={['React Native (Expo), giao diện app thật', 'Trợ lý SENTINAL nhắn tin và gọi kiểm tra', 'Dùng chung backend với web']} w={640} />
+        <Device3D style={at(1430, 220, 290)} pose={{ ry: 16, rx: 4 }} fit={[700, 960]} d={4} className="app__back">
           <Phone>
-            <img src="/img/expo-scan.jpg" alt="" />
+            <img src="/img/app-home.jpg" alt="" />
           </Phone>
         </Device3D>
         <Device3D style={at(1010, 150, 380)} pose={{ ry: -10, rx: 3 }} fit={[700, 960]} d={2}>
           <Phone>
-            <Clip name="expo" />
+            <Clip name="app" />
           </Phone>
         </Device3D>
       </Demo>
@@ -403,9 +404,9 @@ export function DefenseLayersSlide() {
 /* ---------------- SENTINAL Live: voice assistant ---------------- */
 const LIVE_CUES: Cue[] = [
   { label: 'SENTINAL chào', sub: '“Xin chào, mình là SENTINAL...”', clip: 'live', start: 0, end: 11.6 },
-  { label: 'Người dùng hỏi bằng giọng nói', sub: 'Tin nhắn đòi OTP, có phải lừa đảo không?', clip: 'live', start: 11.6, end: 21.4 },
-  { label: 'Tự gọi công cụ kiểm tra', sub: 'Kết quả từ hệ thống: Nguy cơ cao', clip: 'live', start: 21.4, end: 28.3 },
-  { label: 'Trả lời bằng giọng nói', sub: '“Tuyệt đối không gửi mã này...”', clip: 'live', start: 28.3 },
+  { label: 'Người dùng hỏi bằng giọng nói', sub: 'Tin nhắn đòi OTP, có phải lừa đảo không?', clip: 'live', start: 11.6, end: 20.9 },
+  { label: 'Tự gọi công cụ kiểm tra', sub: 'Kết quả từ hệ thống: Nguy cơ cao', clip: 'live', start: 20.9, end: 24.1 },
+  { label: 'Vừa hiện chữ vừa nói', sub: '“Tuyệt đối không đọc hoặc gửi mã này...”', clip: 'live', start: 24.1 },
 ]
 const LIVE_FLOW = [
   [Mic, 'Nghe người dùng', 'Micro trên app'],
@@ -444,6 +445,44 @@ function SoundToggle() {
   )
 }
 
+/** Speech spans in live.mp4 (seconds), measured with ffmpeg silencedetect. */
+const LIVE_SPEECH: [number, number, 'assistant' | 'user'][] = [
+  [5.97, 11.27, 'assistant'],
+  [12.66, 20.76, 'user'],
+  [24.2, 34.42, 'assistant'],
+]
+
+/** Who is talking in the live clip right now, read from the playing video. */
+function useSpeaker(): 'assistant' | 'user' | 'none' {
+  const { still } = useSlide()
+  const [who, setWho] = useState<'assistant' | 'user' | 'none'>('none')
+  useEffect(() => {
+    if (still) return
+    let raf = 0
+    const tick = () => {
+      const v = document.querySelector<HTMLVideoElement>('.dk-slide.is-active .ip video')
+      const t = v && !v.paused ? v.currentTime : -1
+      const hit = LIVE_SPEECH.find(([a, b]) => t >= a && t <= b)
+      setWho(hit ? hit[2] : 'none')
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [still])
+  return who
+}
+
+/** Apple-Intelligence style edge glow: outer halo around the phone + light along the screen edge. */
+function SiriPhone({ children }: { children: ReactNode }) {
+  const who = useSpeaker()
+  return (
+    <div className="siri-wrap" data-speaker={who}>
+      <div className="siri" aria-hidden />
+      <Phone overlay={<div className="siri-edge" aria-hidden />}>{children}</Phone>
+    </div>
+  )
+}
+
 export function LiveAssistantDemo() {
   return (
     <Frame className="demo live">
@@ -460,9 +499,9 @@ export function LiveAssistantDemo() {
           <SoundToggle />
         </div>
         <Device3D style={at(905, 140, 370)} pose={{ ry: -8, rx: 3 }} fit={[700, 960]} d={2}>
-          <Phone>
+          <SiriPhone>
             <Clip name="live" />
-          </Phone>
+          </SiriPhone>
         </Device3D>
         <div className="live__flow">
           {LIVE_FLOW.map(([Icon, t, s], i) => (

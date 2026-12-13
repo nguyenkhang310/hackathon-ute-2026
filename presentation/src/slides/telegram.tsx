@@ -16,10 +16,10 @@ const BOT_REPLY = "🟠 CÓ DẤU HIỆU ĐÁNG NGỜ\nMình khuyên bạn nên 
 const LINES = BOT_REPLY.split('\n')
 
 /** Telegram-like chat whose timeline follows the demo cue progress (0..1). */
-export function TelegramChat({ cue }: { cue: number }) {
+export function TelegramChat({ cue, full = false }: { cue: number; full?: boolean }) {
   const { still } = useSlide()
   const { index, progress } = useDemo()
-  const p = still ? 1 : index > cue ? 1 : index < cue ? 0 : progress
+  const p = still || full ? 1 : index > cue ? 1 : index < cue ? 0 : progress
   const sent = p > 0.04
   const typing = p > 0.12 && p < 0.26
   const shown = p < 0.26 ? 0 : Math.ceil(((p - 0.26) / 0.62) * LINES.length)

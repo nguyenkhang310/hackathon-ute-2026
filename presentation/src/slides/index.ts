@@ -107,8 +107,8 @@ export const SLIDES: SlideDef[] = [
     presenter: 'Nguyên Khang',
     seconds: 20,
     render: MobileDemo,
-    notes: ['Ứng dụng di động viết bằng React Native với Expo, dùng chung backend với web. Kiểm tra một link nghi ngờ ngay trên điện thoại và nhận cùng kết quả.'],
-    hints: ['Clip quay bản web của chính app Expo trong khung iPhone; chưa quay trên iPhone thật'],
+    notes: ['Ứng dụng di động viết bằng React Native với Expo, dùng chung backend với web. Người dùng nhắn hỏi trợ lý về tin trúng thưởng có link lạ: trợ lý tự kiểm tra nội dung và đường link. Sau đó kiểm tra trực tiếp một link nghi ngờ ngay trên điện thoại.'],
+    hints: ['Clip là app Expo hiện tại chạy bản web trong khung iPhone; chưa quay trên iPhone thật bằng Expo Go'],
   },
   {
     id: 'live',
