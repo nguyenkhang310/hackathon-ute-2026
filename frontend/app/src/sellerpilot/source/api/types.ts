@@ -45,7 +45,22 @@ export type ProductEditProposal = {
   shared_content: boolean; created_at: string; decided_at: string | null; idempotent: boolean;
 };
 
+/** One SENTINAL check run by the assistant. `result` is the backend analysis, never model text. */
+export type AssistantCheck = {
+  id: string;
+  tool: 'check_message' | 'check_link' | 'check_job' | 'check_media';
+  kind: 'message' | 'link' | 'job' | 'voice';
+  subject: string;
+  status: 'done' | 'error';
+  result: import('@/lib/analysis').Analysis | null;
+  error_vi: string | null;
+};
+/** In-app navigation the assistant may suggest; the user taps to open it. */
+export type AssistantAction = { type: 'open_check'; kind: 'message' | 'link' | 'job' | 'voice'; variant?: string };
+
 export type ChatData = {
+  checks?: AssistantCheck[];
+  actions?: AssistantAction[];
   run_id: number;
   conversation_id: string | null;
   answer: string;

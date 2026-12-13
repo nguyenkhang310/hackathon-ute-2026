@@ -31,7 +31,7 @@ export function Frame({ children, className = '', style, tag }: { children: Reac
           </header>
           <footer className="dk-foot">
             <span>
-              HCMUTE-ShipCODE · <em>{def.presenter}</em>
+              Astra.ShipCODE <em>{def.presenter}</em>
             </span>
             <span className="dk-page">
               {pageLabel(index)} <i>/ {String(mainCount()).padStart(2, '0')}</i>

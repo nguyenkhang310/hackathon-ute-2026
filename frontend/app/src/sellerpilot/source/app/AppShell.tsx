@@ -33,9 +33,13 @@ function Scene({ name, active, children }: { name: MainTab; active: boolean; chi
 
 export function AppShell({ darkMode, onDarkModeChange }: { darkMode: boolean; onDarkModeChange: (value: boolean) => void }) {
   const { ui } = useTheme();
-  const { addResult } = useApp();
+  const { addResult, results } = useApp();
   const [checkKind, setCheckKind] = useState<CheckKind | null>(null);
-  useEffect(() => subscribeAnalyses(analysis => addResult(analysis, 'message')), [addResult]);
+  // Checks opened from the assistant report back into the chat, not to a separate page.
+  const [checkOrigin, setCheckOrigin] = useState<'assistant' | null>(null);
+  const pendingAssistantResult = useRef<string | null>(null);
+  const latestResults = useRef(results);
+  useEffect(() => subscribeAnalyses((analysis, kind) => addResult(analysis, kind)), [addResult]);
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<MainTab>(() => initialTab() === 'assistant' ? 'assistant' : 'home');
   const [route, setRoute] = useState<ManagementRoute | null>(null);
@@ -50,6 +54,17 @@ export function AppShell({ darkMode, onDarkModeChange }: { darkMode: boolean; on
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [webViewportHeight, setWebViewportHeight] = useState<number | undefined>();
   const chat = useRef<AssistantHandle>(null);
+  // The form stores its result first; hand it to the chat once it is in session state.
+  const deliverAssistantResult = useCallback(() => {
+    const id = pendingAssistantResult.current;
+    const found = id ? latestResults.current.find(item => item.analysis.case_id === id) : undefined;
+    if (!found) return;
+    pendingAssistantResult.current = null;
+    chat.current?.addCheck(found.analysis, found.kind);
+  }, []);
+  useEffect(() => { latestResults.current = results; deliverAssistantResult(); }, [results, deliverAssistantResult]);
+  const receiveAssistantResult = useCallback((id: string) => { pendingAssistantResult.current = id; deliverAssistantResult(); }, [deliverAssistantResult]);
+  const openAssistantCheck = useCallback((kind: CheckKind) => { setRoute(null); setCheckOrigin('assistant'); setCheckKind(kind); }, []);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = useCallback((message: string) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -79,7 +94,7 @@ export function AppShell({ darkMode, onDarkModeChange }: { darkMode: boolean; on
   }, [tab]);
   const ask = useCallback((message: string) => { setRoute(null); setTab('assistant'); chat.current?.ask(message); }, []);
   const pullDashboard = useCallback(() => { void pullRefresh(); }, [pullRefresh]);
-  const openStore = useCallback((path = '') => { const check = CHECKS[Number(path.split('/').pop()) - 1]; if (check) { setRoute(null); setCheckKind(check.id); } }, []);
+  const openStore = useCallback((path = '') => { const check = CHECKS[Number(path.split('/').pop()) - 1]; if (check) { setRoute(null); setCheckOrigin(null); setCheckKind(check.id); } }, []);
   // Keep the avoiding view at screen origin. The safe area belongs INSIDE it;
   // otherwise frame.y already includes the top inset and an offset counts it twice.
   return <View style={ui.outer}><View style={[ui.app, webViewportHeight !== undefined && { maxHeight: webViewportHeight }]}><StatusBar style={darkMode ? 'light' : 'dark'} /><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0} style={{ flex: 1 }}><View style={{ flex: 1, paddingTop: insets.top }}>
@@ -87,13 +102,14 @@ export function AppShell({ darkMode, onDarkModeChange }: { darkMode: boolean; on
     {inExtension() ? <ExtensionBar /> : null}
     <View style={ui.host}>
       <Scene name="home" active={tab === 'home'}><DashboardTab data={data} loading={loading} refreshing={refreshing} onPullRefresh={pullDashboard} error={error} days={days} selectedDate={selectedDate} onDate={onDate} reduceMotion={reduceMotion} onDays={onDays} onRefresh={refreshShop} onOpen={setRoute} onAsk={ask} onStore={openStore} /></Scene>
-      <Scene name="assistant" active={tab === 'assistant'}><AssistantTab ref={chat} active={tab === 'assistant'} keyboardVisible={keyboardVisible} reduceMotion={reduceMotion} onShopChanged={refreshShop} onToast={showToast} /></Scene>
+      <Scene name="assistant" active={tab === 'assistant'}><AssistantTab ref={chat} active={tab === 'assistant'} keyboardVisible={keyboardVisible} reduceMotion={reduceMotion} onShopChanged={refreshShop} onToast={showToast} onOpenCheck={openAssistantCheck} /></Scene>
       {(['products', 'orders', 'shop'] as const).map(key => <Scene key={key} name={key} active={tab === key}><ManagementTab revision={shopRevision} embedded active={tab === key} route={PANEL_ROUTES[key]!} onClose={keepPanelOpen} onOpen={setRoute} data={key === 'shop' ? data : null} onAsk={ask} onStore={openStore} connectionError={key === 'shop' ? error : ''} refreshing={key === 'shop' && loading} darkMode={darkMode} onDarkMode={onDarkModeChange} onRefresh={refreshShop} /></Scene>)}
     </View>
   </View></KeyboardAvoidingView>
     {!keyboardVisible ? <BottomNav tab={tab} onTab={switchTab} reduceMotion={reduceMotion} /> : null}
     {route ? <ManagementSheet revision={shopRevision} route={route} onClose={() => setRoute(null)} onOpen={setRoute} data={data} onAsk={ask} onStore={openStore} connectionError={error} refreshing={loading} darkMode={darkMode} onDarkMode={onDarkModeChange} onRefresh={refreshShop} /> : null}
-    {checkKind && <CheckSheet key={checkKind} kind={checkKind} onClose={() => setCheckKind(null)} />}
+    {checkKind && <CheckSheet key={checkKind} kind={checkKind} onClose={() => setCheckKind(null)}
+      onAnalysis={checkOrigin === 'assistant' ? receiveAssistantResult : undefined} />}
     {toast ? <View pointerEvents="none" accessibilityLiveRegion="polite" style={ui.toast}><Text style={ui.toastText}>{toast}</Text></View> : null}
   </View></View>;
 }

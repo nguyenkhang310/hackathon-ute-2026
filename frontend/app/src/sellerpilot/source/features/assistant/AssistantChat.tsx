@@ -1,16 +1,18 @@
 import { ProtectedImage } from '../../components/ui/ProtectedImage';
 import { dockContentInset } from '../../components/layout/dockGeometry';
 import { SystemIcon } from '../../components/ui/SystemIcon';
-import { InterfaceIcon } from '../../components/ui/InterfaceIcon';
+import { InterfaceIcon, type InterfaceIconName } from '../../components/ui/InterfaceIcon';
 import AsyncStorage from '../../api/memoryStorage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Platform, Pressable, ScrollView, ScrollViewInstance, Share, Text, TextInput, TextInputInstance, useWindowDimensions, View } from 'react-native';
 import { cancelChatRequest, createMessageId, isTerminalChatError, recoverChatRequest } from '../../api/chatRequests';
-import { API_URL, ApiError } from '../../api/client';
+import { API_URL, ApiError, recordCheckTurn, recordLiveTurn } from '../../api/client';
+import type { Analysis, CheckKind } from '@/lib/analysis';
 import { inExtension, isShopeeExtension } from '../../integrations/extension';
 import { decidePriceProposal, decideProductDraft, decideProductEdit, deleteConversation, pinConversation, getConversation, getConversations, sendSellerMessage, uploadProductImages } from '../../api/sellerPilot';
-import { ChatData, ConversationSummary, PriceProposal, ProductDraft, ProductEditProposal } from '../../api/types';
+import { AssistantAction, AssistantCheck, ChatData, ConversationSummary, PriceProposal, ProductDraft, ProductEditProposal } from '../../api/types';
+import { ActionButton, CheckCard } from './CheckCard';
 import { ProductEditCard } from './ProductEditCard';
 import { ProductDraftCard } from './ProductDraftCard';
 import { BrandLogo } from '../../components/ui/BrandLogo';
@@ -31,7 +33,9 @@ import { LiveOrb } from './live/LiveOrb';
 import { useLivePreferences } from './live/preferences';
 import { encodeProductImage, pickProductImages, type PendingImage } from './productImages';
 
-export type AssistantHandle = { newConversation: () => void; openHistory: () => void; ask: (message: string) => void };
+export type AssistantHandle = { newConversation: () => void; openHistory: () => void; ask: (message: string) => void;
+  /** Show a check finished in the image/QR/recording form, then allow follow-up questions. */
+  addCheck: (analysis: Analysis, kind: CheckKind) => void };
 type PendingChat = { id: string; conversationId: string; text: string; phase: 'uploading' | 'sending' | 'cancelling'; uploadId?: string };
 const MAX_PRODUCT_IMAGES = 6;
 const INPUT_MIN_HEIGHT = 46;
@@ -39,23 +43,33 @@ const INPUT_MAX_HEIGHT = 128;
 const INPUT_LINE_HEIGHT = 23;
 const INPUT_VERTICAL_PADDING = 21;
 const STORAGE_BASE = 'sellerpilot:conversation:' + (inExtension() ? location.origin + ':' + new URLSearchParams(location.search).get('scope') : API_URL);
+// Short suggestions. Image and recording need a file, so they open the existing check form.
 const PROMPTS = [
-  { icon: 'message', title: 'Kiểm tra tin nhắn', message: 'Tôi nhận được tin nhắn yêu cầu cung cấp mã OTP. Tôi nên làm gì?' },
-  { icon: 'job', title: 'Nhận diện tuyển dụng', message: 'Tin tuyển dụng yêu cầu chuyển phí trước khi nhận việc có dấu hiệu gì?' },
-  { icon: 'link', title: 'Kiểm tra liên kết', message: 'Làm sao nhận biết một đường dẫn giả mạo ngân hàng?' },
+  { icon: 'link', title: 'Kiểm tra đường link', message: 'Tôi muốn kiểm tra một đường link có phải giả mạo không.' },
+  { icon: 'image', title: 'Xem ảnh đáng ngờ', open: { type: 'open_check', kind: 'message', variant: 'image' } },
+  { icon: 'voice', title: 'Kiểm tra bản ghi âm', open: { type: 'open_check', kind: 'voice', variant: 'voice' } },
   { icon: 'alert', title: 'Đã lỡ chuyển tiền?', message: 'Tôi vừa chuyển tiền cho người nghi lừa đảo. Tôi nên xử lý thế nào?' },
-] as const;
+] as const satisfies readonly ({ icon: InterfaceIconName; title: string; message: string } | { icon: InterfaceIconName; title: string; open: AssistantAction })[];
+const ATTACH: readonly { variant: string; kind: AssistantAction['kind']; title: string; icon: 'image-outline' | 'qr-code-outline' | 'recording-outline' }[] = [
+  { variant: 'image', kind: 'message', title: 'Ảnh tin nhắn, hóa đơn', icon: 'image-outline' },
+  { variant: 'qr', kind: 'link', title: 'Mã QR', icon: 'qr-code-outline' },
+  { variant: 'voice', kind: 'voice', title: 'Bản ghi âm', icon: 'recording-outline' },
+];
+const KIND_MESSAGE: Record<CheckKind, string> = {
+  message: 'Tôi đã gửi ảnh/nội dung để kiểm tra.', link: 'Tôi đã gửi đường link hoặc mã QR để kiểm tra.',
+  job: 'Tôi đã gửi tin tuyển dụng để kiểm tra.', voice: 'Tôi đã gửi bản ghi âm để kiểm tra giọng nói.',
+};
 const readableError = (e: unknown) => e instanceof ApiError
   ? e.code === 'active_product_draft' ? 'Máy chủ đang dùng luồng nhận ảnh cũ. Cần khởi động lại backend để nhận ảnh bổ sung; ảnh và lời nhắn của bạn vẫn được giữ.' : e.message
-  : 'Chưa kết nối được SellerPilot. Kiểm tra Wi-Fi và máy đang chạy backend, rồi thử lại.';
+  : 'Chưa kết nối được SENTINAL. Kiểm tra mạng và máy chủ rồi thử lại.';
 const fallbackLabel = (reason: ChatData['fallback_reason']) => reason === 'invalid_response'
   ? 'Phản hồi AI chưa hợp lệ' : reason === 'provider_timeout' ? 'AI phản hồi quá lâu'
   : reason === 'provider_rate_limited' ? 'AI đang giới hạn lượt gọi'
   : reason === 'free_tier_restricted' ? 'OpenCode từ chối quyền miễn phí'
   : reason === 'free_model_unavailable' ? 'Model miễn phí chưa sẵn sàng'
-  : reason === 'provider_rejected' ? 'Dịch vụ AI từ chối yêu cầu' : 'Chế độ cơ bản';
+  : reason === 'provider_rejected' ? 'Dịch vụ AI từ chối yêu cầu' : 'Trả lời bằng bộ kiểm tra trực tiếp';
 
-export const AssistantChat = forwardRef<AssistantHandle, { onShopChanged?: () => void; onToast?: (message: string) => void; keyboardVisible?: boolean; reduceMotion?: boolean; active?: boolean }>(function AssistantChat({ onShopChanged, onToast, keyboardVisible = false, reduceMotion = false, active = true }, ref) {
+export const AssistantChat = forwardRef<AssistantHandle, { onShopChanged?: () => void; onToast?: (message: string) => void; keyboardVisible?: boolean; reduceMotion?: boolean; active?: boolean; onOpenCheck?: (kind: CheckKind) => void }>(function AssistantChat({ onShopChanged, onToast, keyboardVisible = false, reduceMotion = false, active = true, onOpenCheck }, ref) {
   const { ui, IOS, BRAND, desktop } = useTheme();
   const extensionPanel = inExtension();
   const auth = useAuth();
@@ -118,7 +132,21 @@ export const AssistantChat = forwardRef<AssistantHandle, { onShopChanged?: () =>
   const draftHydrated = useRef(false);
   const conversationRef = useRef<string | null>(null);
   const [showLatest, setShowLatest] = useState(false);
-  useEffect(() => { if (!active) setLiveOpen(false); }, [active]);
+  const [attachOpen, setAttachOpen] = useState(false);
+  useEffect(() => { if (!active) { live.current?.stop(); setAttachOpen(false); } }, [active]);
+  const openAction = (action: AssistantAction) => {
+    setAttachOpen(false); input.current?.blur();
+    if (liveOpen) live.current?.stop();
+    onOpenCheck?.(action.kind);
+  };
+  function addCheck(analysis: Analysis, kind: CheckKind) {
+    const id = conversationRef.current || createMessageId();
+    remember(id);
+    const check: AssistantCheck = { id: analysis.case_id, tool: 'check_media', kind, subject: '', status: 'done', result: analysis, error_vi: null };
+    const response = recordCheckTurn(id, KIND_MESSAGE[kind], check);
+    reportAnchor.current = null; nearBottom.current = true; setShowLatest(false);
+    setMessages(items => [...items, { id: 'local:' + analysis.case_id, role: 'user', text: KIND_MESSAGE[kind] }, assistantMessage(response)]);
+  }
   const setMeasuredInputHeight = (measuredHeight: number) => {
     const nextHeight = Math.max(
       INPUT_MIN_HEIGHT,
@@ -368,7 +396,7 @@ export const AssistantChat = forwardRef<AssistantHandle, { onShopChanged?: () =>
       setFailedMessage(text); setError(readableError(e));
     } finally { if (version === generation.current) { lock.current = false; setBusy(false); request.current = null; } }
   }
-  useImperativeHandle(ref, () => ({ newConversation, openHistory, ask: (text) => {
+  useImperativeHandle(ref, () => ({ newConversation, openHistory, addCheck, ask: (text) => {
     if (lock.current) { setDraft(text); onToast?.('Đã điền câu hỏi. Bạn có thể gửi khi phản hồi hiện tại hoàn tất.'); }
     else void send(text);
   } }));
@@ -602,14 +630,16 @@ export const AssistantChat = forwardRef<AssistantHandle, { onShopChanged?: () =>
   const last = messages[messages.length - 1];
   const decisionPending = decision !== null || productDecision !== null || editBusy !== null;
   const actionsDisabled = busy || restoring || decisionPending || selectingImages || liveOpen || liveDraining;
-  const liveAvailable = Boolean(active && auth?.user && !inExtension() && livePreferences?.ready);
+  // SENTINAL has no seller sign-in; the backend relay owns the Gemini key and limits.
+  const liveAvailable = Boolean(active && !inExtension() && livePreferences?.ready);
   const showLiveButton = liveAvailable && !draft.trim() && !pendingImages.length && !busy;
+  const startLive = () => { setAttachOpen(false); input.current?.blur(); live.current?.start(); };
   const threadMessages = useMemo(() => chatTimeline(messages, liveCaptions, liveResults), [messages, liveCaptions, liveResults]);
   const hasThread = threadMessages.length > 0;
   const browserMode = isShopeeExtension();
   const showOrderFromChat = (id: number) => {
-    if (liveOpen) live.current?.openOrder(id);
-    else { input.current?.blur(); setOrderId(id); }
+    if (liveOpen) live.current?.stop();
+    input.current?.blur(); setOrderId(id);
   };
   const productCardMessageIds = useMemo(() => latestProductCards(messages), [messages]);
   const latestEditCards = useMemo(() => new Map(messages.flatMap(message => {
@@ -657,8 +687,19 @@ export const AssistantChat = forwardRef<AssistantHandle, { onShopChanged?: () =>
         <Text accessibilityRole="header" style={[ui.listTitle, { marginTop: 14 }]}>SENTINAL Live</Text>
       </Animated.View> : null}
       {!hasThread && !restoring && !liveOpen ? <>
-        <View style={ui.welcome}><BrandLogo size={desktop ? 40 : keyboardVisible ? 40 : 56} /><Text accessibilityRole="header" style={[ui.welcomeTitle, { marginTop: desktop ? 16 : compact ? 16 : 24 }, !desktop && compact && { fontSize: 28, lineHeight: 36 }, keyboardVisible && { fontSize: 23, lineHeight: 30, letterSpacing: -.6 }]}>Mình giúp gì{ '\n' }cho bạn hôm nay?</Text></View>
-        {!keyboardVisible ? <View style={[ui.promptGrid, compact && { marginTop: 22 }]}>{PROMPTS.map(prompt => <Pressable key={prompt.title} accessibilityRole="button" accessibilityLabel={prompt.title} onPress={() => void send(prompt.message)} style={({ pressed }) => [ui.prompt, !desktop && compact && { minHeight: 84, padding: 12, gap: 8 }, pressed && { opacity: .65 }]}><InterfaceIcon name={prompt.icon} size={desktop ? 18 : compact ? 20 : 22} color={BRAND.navy} /><Text style={ui.promptText}>{prompt.title}</Text></Pressable>)}</View> : null}
+        <View style={ui.welcome}><BrandLogo size={desktop ? 40 : keyboardVisible ? 40 : 56} /><Text accessibilityRole="header" style={[ui.welcomeTitle, { marginTop: desktop ? 16 : compact ? 16 : 24 }, !desktop && compact && { fontSize: 28, lineHeight: 36 }, keyboardVisible && { fontSize: 23, lineHeight: 30, letterSpacing: -.6 }]}>Mình giúp gì{ '\n' }cho bạn hôm nay?</Text>
+          {!keyboardVisible ? <Text style={[ui.caption, { textAlign: 'center', marginTop: 8, fontSize: 16, lineHeight: 24 }]}>Kể tình huống hoặc gửi nội dung đáng ngờ, SENTINAL sẽ kiểm tra giúp bạn.</Text> : null}</View>
+        {!keyboardVisible ? <View testID="assistant-modes" style={{ flexDirection: 'row', gap: 10, marginTop: compact ? 18 : 26 }}>
+          <Pressable testID="mode-text" accessibilityRole="button" accessibilityLabel="Nhắn tin với trợ lý" accessibilityHint="Mở bàn phím để nhập tình huống" onPress={() => { setAttachOpen(false); input.current?.focus(); }}
+            style={({ pressed }) => [ui.secondaryButton, { flex: 1, minHeight: 60, borderRadius: 18 }, pressed && { opacity: .7 }]}>
+            <SystemIcon name="chatbubble-ellipses-outline" size={23} color={BRAND.navy} /><Text style={[ui.secondaryText, { fontSize: 17, fontWeight: '600' }]}>Nhắn tin</Text>
+          </Pressable>
+          <Pressable testID="mode-live" accessibilityRole="button" accessibilityLabel="Nói chuyện với SENTINAL Live" accessibilityHint={liveAvailable ? 'Bật micro sau khi bạn bấm' : 'Chưa sẵn sàng'} disabled={!liveAvailable || actionsDisabled} onPress={startLive}
+            style={({ pressed }) => [ui.primaryButton, { flex: 1, minHeight: 60, borderRadius: 18 }, (!liveAvailable || actionsDisabled) && { opacity: .5 }, pressed && { opacity: .8 }]}>
+            <SystemIcon name="mic-outline" size={23} color="#FFF" /><Text style={[ui.primaryText, { fontSize: 17 }]}>Nói chuyện</Text>
+          </Pressable>
+        </View> : null}
+        {!keyboardVisible ? <View style={[ui.promptGrid, { marginTop: 14 }]}>{PROMPTS.map(prompt => <Pressable key={prompt.title} accessibilityRole="button" accessibilityLabel={prompt.title} onPress={() => 'open' in prompt ? openAction(prompt.open) : void send(prompt.message)} style={({ pressed }) => [ui.prompt, { minHeight: 76 }, !desktop && compact && { minHeight: 70, padding: 12, gap: 8 }, pressed && { opacity: .65 }]}><InterfaceIcon name={prompt.icon} size={desktop ? 18 : compact ? 20 : 22} color={BRAND.navy} /><Text style={[ui.promptText, { fontSize: 16 }]}>{prompt.title}</Text></Pressable>)}</View> : null}
       </> : null}
       {restoring ? <View style={ui.thinking}><ActivityIndicator color={BRAND.navy} /><Text style={ui.thinkingText}>Đang mở hội thoại…</Text></View> : <View style={ui.thread} onLayout={event => { threadTop.current = event.nativeEvent.layout.y; }}>
         {threadMessages.map(message => {
@@ -696,6 +737,8 @@ export const AssistantChat = forwardRef<AssistantHandle, { onShopChanged?: () =>
               {showReports && reports.map(({key, report, language}, index) => <ChatReportCard key={key} report={report} language={language}
                 separated={Boolean(body) || index > 0} onInteract={holdReport} />)}
             </View> : null}
+          {(message.response?.checks ?? []).map(check => <CheckCard key={check.id} check={check} />)}
+          {(message.response?.actions ?? []).map(action => <ActionButton key={action.kind + (action.variant ?? '')} action={action} disabled={actionsDisabled} onOpen={openAction} />)}
           {message.response?.product_edit_proposal && latestEditCards.get(message.response.product_edit_proposal.id) === message.id
             ? <ProductEditCard proposal={message.response.product_edit_proposal} busy={actionsDisabled} error={editErrors[message.response.product_edit_proposal.id]} onDecide={choice => void decideEdit(message.response!.product_edit_proposal!, choice)} /> : null}
           {!browserMode && (orderResults.size ? Array.from(orderResults, ([id, language]) => (
@@ -725,9 +768,17 @@ export const AssistantChat = forwardRef<AssistantHandle, { onShopChanged?: () =>
         importantForAccessibility={liveOpen ? 'no-hide-descendants' : 'auto'}
         style={liveOpen ? { position: 'absolute', bottom: 0, left: 0, right: 0, opacity: composerOpacity } : undefined}>
       {pendingImages.length ? <ScrollView testID="attachment-strip" horizontal style={ui.attachmentScroller} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={ui.attachmentRow}>{pendingImages.map((pendingImage, index) => <View key={pendingImage.uri + index} style={ui.attachmentPreview}><ProtectedImage source={{ uri: pendingImage.uri }} style={ui.attachmentImage} resizeMode="cover" /><Pressable accessibilityRole="button" accessibilityLabel={`Bỏ ảnh số ${index + 1}`} hitSlop={10} onPress={() => setPendingImages(items => items.filter((_item, itemIndex) => itemIndex !== index))} style={ui.attachmentRemove}><SystemIcon name="close" size={17} color="#FFF" /></Pressable></View>)}{pendingImages.length < MAX_PRODUCT_IMAGES ? <Pressable accessibilityRole="button" accessibilityLabel="Thêm ảnh sản phẩm" onPress={() => void pickProductImage()} style={ui.attachmentAdd}><SystemIcon name="add" size={25} color={BRAND.navy} /><Text style={ui.attachmentCount}>{pendingImages.length}/{MAX_PRODUCT_IMAGES}</Text></Pressable> : null}</ScrollView> : null}
-      <View style={ui.composer}><Pressable accessibilityRole="button" accessibilityLabel="Mở thư viện ảnh" disabled={actionsDisabled}
-        onPress={() => void pickProductImage()} style={ui.composerPlus}><SystemIcon name="add" size={27} color={BRAND.navy} /></Pressable>
-        <View style={ui.composerInputFrame}><TextInput ref={input} accessibilityLabel="Nhắn cho SENTINAL" placeholder={pendingImages.length ? 'Thêm yêu cầu…' : 'Hỏi SENTINAL…'} placeholderTextColor={IOS.secondary} value={draft} onChangeText={value => { setDraft(value); if (!value) setInputHeight(INPUT_MIN_HEIGHT); }} multiline maxLength={4000} scrollEnabled={inputHeight >= INPUT_MAX_HEIGHT - 1} returnKeyType="default" blurOnSubmit={false}
+      {attachOpen ? <View testID="attach-menu" accessibilityRole="menu" style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+        {ATTACH.map(item => <Pressable key={item.variant} accessibilityRole="menuitem" accessibilityLabel={'Gửi ' + item.title.toLowerCase() + ' để kiểm tra'}
+          onPress={() => openAction({ type: 'open_check', kind: item.kind, variant: item.variant })}
+          style={({ pressed }) => [ui.secondaryButton, { flex: 1, minHeight: 64, paddingHorizontal: 6, paddingVertical: 8, flexDirection: 'column', gap: 4 }, pressed && { opacity: .7 }]}>
+          <SystemIcon name={item.icon} size={22} color={BRAND.navy} />
+          <Text numberOfLines={2} style={[ui.secondaryText, { fontSize: 14, lineHeight: 18 }]}>{item.title}</Text>
+        </Pressable>)}
+      </View> : null}
+      <View style={ui.composer}><Pressable accessibilityRole="button" accessibilityLabel={attachOpen ? 'Đóng lựa chọn gửi tệp' : 'Gửi ảnh, mã QR hoặc bản ghi âm'} accessibilityState={{ expanded: attachOpen }} disabled={actionsDisabled}
+        onPress={() => { input.current?.blur(); setAttachOpen(value => !value); }} style={ui.composerPlus}><SystemIcon name={attachOpen ? 'close' : 'add'} size={27} color={BRAND.navy} /></Pressable>
+        <View style={ui.composerInputFrame}><TextInput ref={input} accessibilityLabel="Nhắn cho SENTINAL" placeholder={pendingImages.length ? 'Thêm yêu cầu…' : 'Nhắn cho SENTINAL…'} placeholderTextColor={IOS.secondary} value={draft} onChangeText={value => { setDraft(value); if (!value) setInputHeight(INPUT_MIN_HEIGHT); }} multiline maxLength={4000} scrollEnabled={inputHeight >= INPUT_MAX_HEIGHT - 1} returnKeyType="default" blurOnSubmit={false}
           onKeyPress={extensionPanel && Platform.OS === 'web' ? event => {
             const key = event.nativeEvent as typeof event.nativeEvent & KeyboardEvent;
             if (key.key !== 'Enter' || key.shiftKey || key.isComposing || key.keyCode === 229) return;
@@ -736,7 +787,7 @@ export const AssistantChat = forwardRef<AssistantHandle, { onShopChanged?: () =>
           } : undefined}
           onFocus={() => setTimeout(() => { if (nearBottom.current) scroll.current?.scrollToEnd({ animated: false }); }, 80)} style={[ui.composerInput, { height: inputHeight }]} editable={!restoring} />
           {Platform.OS !== 'web' ? <Text pointerEvents="none" accessible={false} aria-hidden onTextLayout={event => resizeComposerFromLines(event.nativeEvent.lines.length)} style={ui.composerMeasure}>{draft + '\u200B'}</Text> : null}</View>
-        {showLiveButton ? <Pressable accessibilityRole="button" accessibilityLabel="Trò chuyện Live" disabled={actionsDisabled || Boolean(pendingChat.current)} onPress={() => { input.current?.blur(); live.current?.start(); }} style={({pressed}) => [ui.send, pressed && { transform: [{ scale: .95 }] }]}>
+        {showLiveButton ? <Pressable accessibilityRole="button" accessibilityLabel="Nói chuyện với SENTINAL Live" disabled={actionsDisabled || Boolean(pendingChat.current)} onPress={startLive} style={({pressed}) => [ui.send, pressed && { transform: [{ scale: .95 }] }]}>
           <LiveOrb round />
           <SystemIcon name="pulse-outline" size={21} color="#FFF" />
         </Pressable> :
@@ -745,14 +796,11 @@ export const AssistantChat = forwardRef<AssistantHandle, { onShopChanged?: () =>
       </Animated.View>
       {liveAvailable && livePreferences ? <LiveConversation ref={live} visible={liveOpen} conversationId={conversationId} progress={liveProgress}
         preferences={livePreferences.value} reduceMotion={reduceMotion}
-        onCaptions={setLiveCaptions} onResult={result => setLiveResults(items => {
-          if (!result) return [];
-          const index = result.id ? items.findIndex(item => item.id === result.id) : -1;
-          return index < 0 ? [...items, result] : items.map((item, i) => i === index ? result : item);
-        })} onShopChanged={onShopChanged}
+        onCaptions={setLiveCaptions} onOpenCheck={action => onOpenCheck?.(action.kind)}
         onSaved={turn => {
           if (generation.current !== liveGeneration.current) return;
           if (turn.response.conversation_id && conversationRef.current !== turn.response.conversation_id) remember(turn.response.conversation_id);
+          if (turn.response.conversation_id) recordLiveTurn(turn.response.conversation_id, turn);
           setMessages(items => items.some(item => item.response?.run_id === turn.response.run_id) ? items : [...items, ...restoreMessages([turn])]);
           const id = turn.response.facts.live_turn_id;
           if (typeof id === 'string') setLiveCaptions(items => items.filter(item => item.turnId !== id));
@@ -760,10 +808,7 @@ export const AssistantChat = forwardRef<AssistantHandle, { onShopChanged?: () =>
           setLiveResults(items => items.filter(result => !(id && result.turn_id === id) && !ids.has(result.id)));
         }}
         onOpen={() => { liveGeneration.current = generation.current; seenLiveReports.current.clear(); setLiveOpen(true); goBottom(); }}
-        onExit={orderId => {
-          setLiveOpen(false);
-          if (orderId) setOrderId(orderId);
-        }}
+        onExit={() => setLiveOpen(false)}
         onDrain={(draining, recoverId) => {
           setLiveDraining(draining);
           if (!recoverId) return;

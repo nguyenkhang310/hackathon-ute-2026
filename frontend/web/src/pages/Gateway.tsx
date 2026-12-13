@@ -32,6 +32,7 @@ const TASK_LABEL: Record<string, string> = {
   extract_image_text: 'Đọc chữ trong ảnh',
   transcribe_audio: 'Chép lời ghi âm',
   read_job_posting: 'Đọc tin từ URL',
+  analysis_response: 'Kết quả trả về web/app',
   UNREGISTERED: 'Tác vụ chưa đăng ký',
 }
 

@@ -6,7 +6,17 @@ Giao diện chính hiện tại ở `/` lấy trực tiếp bố cục SellerPil
 
 `src/sellerpilot/source/` chứa phần giao diện chuyển từ mẫu; `screens/sellerpilot.tsx` ghép vào provider hiện có. Chất liệu dock gọi lại `components/ui.tsx` (Glass) của repo. Dashboard lấy số liệu lịch sử trong phiên, không tạo doanh thu hoặc hoạt động mẫu. Tên field của adapter dashboard giữ từ mẫu để bảo toàn cấu trúc trình bày; các giá trị hiện là số lượt kiểm tra.
 
-Trợ lý giữ bố cục chat mẫu và gửi text qua API `/api/v1/analyze` hiện có; mỗi lượt được phân tích độc lập. Hội thoại và bản nháp chat chỉ giữ trong RAM. API bán hàng, đăng nhập SellerPilot và Live không được bật trong SENTINAL. Các thao tác chưa nối trả lỗi, không thực hiện giao dịch ngoài ứng dụng. Form Tin nhắn/Link/Tuyển dụng/Giọng nói dùng lại validation, consent, client và kết quả hiện có.
+### Trợ lý SENTINAL và SENTINAL Live
+
+Tab **Trợ lý** có hai cách dùng rõ ràng: **Nhắn tin** và **Nói chuyện** (SENTINAL Live), cùng gợi ý *Kiểm tra đường link*, *Xem ảnh đáng ngờ*, *Kiểm tra bản ghi âm*, *Đã lỡ chuyển tiền?*.
+
+- **Nhắn tin** gọi `POST /api/v1/assistant/chat` kèm lịch sử ngắn. Gemini chỉ được gọi 4 tool cố định của backend (kiểm tra nội dung, link, tuyển dụng; đề xuất mở form). Mỗi lần kiểm tra hiện **thẻ kết quả SENTINAL** lấy từ `/analyze`, có *Xem chi tiết* và *Trang kết quả*. Lời trò chuyện của trợ lý tách riêng khỏi kết quả detector.
+- Nút **+** mở *Ảnh tin nhắn, hóa đơn* / *Mã QR* / *Bản ghi âm*: dùng lại form Kiểm tra có sẵn (consent, giới hạn tệp, DeepVoice). Kết quả quay lại khung chat để hỏi tiếp.
+- **Nói chuyện** mở SENTINAL Live: phát lời chào (Gemini TTS, cùng giọng Live), chỉ bật micro sau khi bấm, trạng thái *Đang nghe / Đang kiểm tra / Đã có kết quả*, nút *Dừng nghe*, *Hủy kiểm tra*, *Kết thúc*. Âm thanh đi qua WebSocket `/api/v1/assistant/live` của backend; key Gemini chỉ nằm ở server. Nếu Live chưa bật hoặc lỗi, app báo rõ và người dùng vẫn nhắn tin được.
+- Metro dev proxy chuyển cả WebSocket của Live (`metro.config.js`); `SENTINAL_API_PORT` đổi cổng backend khi cần (mặc định 8000). Cần khởi động lại Metro sau khi đổi file này.
+- Kiểm thử giao diện đầu-cuối (backend + `npm run web` đang chạy): `APP_TEST_URL=http://localhost:8081 FAKE_MIC_WAV=<giọng nói.wav> TEST_IMAGE=<ảnh.png> npm run test:assistant`. Không có `FAKE_MIC_WAV` thì bỏ qua bước Live.
+
+Hội thoại và bản nháp chat chỉ giữ trong RAM. API bán hàng và đăng nhập SellerPilot không được bật trong SENTINAL. Các thao tác chưa nối trả lỗi, không thực hiện giao dịch ngoài ứng dụng.
 
 Chạy `npm run test:template` khi static preview đang ở 8082 để kiểm giao diện chính mới. Các route cũ `/overview`, `/scan`, `/message`, `/link`, `/job`, `/voice`, `/recent`, `/library` vẫn có để tích hợp. Nội dung bên dưới mô tả các luồng có sẵn trước đợt chuyển giao diện.
 

@@ -1,9 +1,9 @@
 export const REPLY_SAMPLE_RATE = 24_000;
 export const MAX_PLAYBACK_SECONDS = 120;
-export const NATIVE_REPLY_RATE = 1.08;
-export const WEB_REPLY_RATE = 1.05;
-export const NATIVE_VI_REPLY_RATE = 1.055;
-export const WEB_VI_REPLY_RATE = 1.04;
+export const NATIVE_REPLY_RATE = 1.1;
+export const WEB_REPLY_RATE = 1.08;
+export const NATIVE_VI_REPLY_RATE = 1.1;
+export const WEB_VI_REPLY_RATE = 1.08;
 const MAX_VOICE_GAIN = 7;
 const TARGET_VOICE_RMS = .33;
 const GAIN_WINDOW = REPLY_SAMPLE_RATE / 50;

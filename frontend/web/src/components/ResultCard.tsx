@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode, type Ref } from 'react'
+import SourceLink from './SourceLink'
 import type { SelectedFile } from '../lib/files'
 import { MODULE_STATUS_LABEL, RISK, moduleLabel } from '../lib/labels'
 import type { ScreenConfig } from '../lib/screens'
@@ -286,7 +287,7 @@ export default function ResultCard({ ref, response: r, screen, file, audioConten
                   <ul className="mt-1 space-y-1">
                     {criterion.basis.map(source => (
                       <li key={source.url}>
-                        <a className="text-navy underline underline-offset-2" href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
+                        <SourceLink className="text-navy underline underline-offset-2" url={source.url}>{source.title}</SourceLink>
                       </li>
                     ))}
                   </ul>

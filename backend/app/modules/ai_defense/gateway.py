@@ -9,9 +9,10 @@ keeps the same task allowlist, AnalysisBudget, deadline and error contract:
 - output BLOCK -> ``AnalysisFailure("INVALID_PROVIDER_OUTPUT")``; REDACT returns the
   sanitized object of the same shape.
 
-Media methods (image/audio/URL reading) are forwarded unchanged under the existing
-server-controlled permission; a metadata-only event records that text policy does
-not apply to pixels or voice.
+Media methods (image/audio/URL reading) are forwarded under the existing
+server-controlled permission (pixels and sound cannot be text-inspected); the text
+they return is inspected like any untrusted data: credentials are redacted and
+instruction-override text is flagged before any module uses it.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from app.modules.ai_defense.policy import (
     InputDecision,
     OutputDecision,
     inspect_input,
+    inspect_media_text,
     inspect_output,
 )
 from app.services.context import AnalysisFailure
@@ -211,7 +213,7 @@ class GatewayProvider:
                 provider_called=True,
             )
             try:
-                return await method(*args, **kwargs)
+                result = await method(*args, **kwargs)
             except AnalysisFailure as failure:
                 self._error(call_id, name, correlation, start, str(failure.code))
                 raise
@@ -221,8 +223,46 @@ class GatewayProvider:
             except asyncio.CancelledError:
                 self._error(call_id, name, correlation, start, "CANCELLED")
                 raise
+            return self._inspect_media(result, name, call_id, correlation, start)
 
         return guarded
+
+    def _inspect_media(
+        self, result: Any, name: str, call_id: str, correlation: str | None, start: float
+    ) -> Any:
+        """The text a provider read from pixels, sound or a web page is untrusted data:
+        credentials are removed before any module, model or screen sees it."""
+        if isinstance(result, str):
+            text: Any = result
+        elif isinstance(result, dict):
+            text = result.get("text")
+        else:
+            text = getattr(result, "text", None)
+        if not isinstance(text, str) or not text:
+            return result
+        checked = inspect_media_text(text)
+        self._record(
+            event_code="GATEWAY_OUTPUT_DECISION",
+            status=decision_status(checked.decision),
+            severity=decision_severity(checked.decision),
+            decision=checked.decision,
+            stage="output",
+            reasons=list(checked.reasons),
+            task=name,
+            correlation_id=correlation,
+            gateway_call_id=call_id,
+            provider_called=True,
+            latency_ms=_elapsed(start),
+        )
+        if checked.sanitized == text:
+            return result
+        if isinstance(result, str):
+            return checked.sanitized
+        if isinstance(result, dict):
+            return {**result, "text": checked.sanitized}
+        if isinstance(result, BaseModel):
+            return type(result).model_validate({**result.model_dump(), "text": checked.sanitized})
+        return result
 
 
 def guard_provider(provider: Any, scope: GatewayScope | None) -> Any:

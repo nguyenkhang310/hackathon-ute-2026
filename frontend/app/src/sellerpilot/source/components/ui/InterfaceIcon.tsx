@@ -5,12 +5,13 @@ import { NativeSymbol } from './NativeSymbol';
 
 // One optical size and stroke weight for navigation and task shortcuts.
 // Functional controls such as close/send retain their platform glyphs.
-export type InterfaceIconName = 'overview' | 'products' | 'assistant' | 'orders' | 'shop' | 'trend' | 'inventory' | 'search' | 'plan' | 'message' | 'job' | 'link' | 'alert';
+export type InterfaceIconName = 'overview' | 'products' | 'assistant' | 'orders' | 'shop' | 'trend' | 'inventory' | 'search' | 'plan' | 'message' | 'job' | 'link' | 'alert' | 'image' | 'voice';
 const SYMBOLS = {
   overview: 'square.grid.2x2', products: 'checkmark.shield', assistant: 'bubble.left.and.bubble.right',
   orders: 'clock.arrow.circlepath', shop: 'gearshape', trend: 'chart.xyaxis.line', inventory: 'archivebox',
   search: 'magnifyingglass', plan: 'calendar',
   message: 'message', job: 'briefcase', link: 'link', alert: 'exclamationmark.triangle',
+  image: 'photo', voice: 'waveform',
 } as const satisfies Record<InterfaceIconName, SymbolViewProps['name']>;
 export function InterfaceIcon({ name, size = 24, color }: { name: InterfaceIconName; size?: number; color: string }) {
   const drawing = {
@@ -27,6 +28,8 @@ export function InterfaceIcon({ name, size = 24, color }: { name: InterfaceIconN
     job: <><Rect x={3.5} y={7} width={17} height={12.5} rx={2} /><Path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17" /></>,
     link: <Path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2" />,
     alert: <><Path d="M10.3 4.3 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z" /><Path d="M12 9.5v4.5M12 17.2v.1" /></>,
+    image: <><Rect x={3.5} y={4.5} width={17} height={15} rx={2} /><Path d="m4 17 4.5-4.5 3.5 3.5 2.5-2.5L20 19M15.5 9.2v.1" /></>,
+    voice: <Path d="M4 10v4M8 6.5v11M12 4v16M16 7.5v9M20 10.5v3" />,
   }[name];
   const accessibility = Platform.OS === 'web'
     ? { 'aria-hidden': true as const, focusable: false }

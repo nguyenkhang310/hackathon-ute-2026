@@ -514,3 +514,47 @@ Thay đổi tương thích ngược với `/analyze`: mọi lệnh gọi AI tron
 `GatewayProvider` (cùng task allowlist, `AnalysisBudget`, deadline, mã lỗi); response
 `AnalysisResponse` không đổi; `case_id` là `correlation_id` của event. Chưa có auth: chủ thể mặc
 định là `local-demo` (backend chỉ phục vụ localhost) — blocker trước khi public.
+
+Bổ sung 13/12 (policy `aidef-2026.12.13-1`), vẫn tương thích ngược:
+- Chữ đọc từ ảnh/ghi âm/trang web được Gateway soát trước khi dùng (che khóa bí mật, gắn cờ câu
+  lệnh chèn); phản hồi `/analyze` qua bộ lọc cuối trước khi trả về mọi client. Event mới
+  `RESPONSE_GUARD_DECISION` (task `analysis_response`), reason mới `MEDIA_SECRET_REDACTED`,
+  `MEDIA_INJECTION_IN_DATA`, `RESPONSE_SECRET_REDACTED`.
+- Mọi phản hồi API có thêm header bảo mật, trong đó `Cache-Control: no-store` và CSP
+  `default-src 'none'` (API chỉ trả JSON).
+
+## Trợ lý SENTINAL + SENTINAL Live (TK, bổ sung 13/12/2026)
+
+Additive, không đổi `/analyze`. Code: `backend/app/api/assistant.py`,
+`backend/app/services/assistant/`; test `backend/tests/test_assistant.py`. App dùng qua
+`frontend/app/src/sellerpilot/source/api/client.ts`. Cần Long/NK review vì có sửa `main.py`
+(include router + `app.state.assistant`).
+
+| Route | Mục đích |
+| --- | --- |
+| `GET /api/v1/assistant/status` | `{chat: "ai"\|"basic", live: "available"\|"unavailable"}` |
+| `POST /api/v1/assistant/chat` | Body `{messages: [{role: "user"\|"assistant", text}]}` (≤16 lượt, ≤4.000 ký tự/lượt, ≤64 KB, lượt cuối là `user`). Trả `{answer, checks[], actions[], suggestions[], mode: "ai"\|"fallback"}` |
+| `WS /api/v1/assistant/live` | Relay giọng nói tới Gemini Live. Client gửi `{type:"start", language:"vi"\|"en", voice:"female"\|"male"}` rồi `audio` (PCM 16-bit, 8–48 kHz, base64), `mute`, `cancel`, `finish` |
+
+- **Tool cố định** (chat và Live dùng chung): `check_message` → `/analyze` `input_type=text`,
+  `check_link` → `input_type=url`, `check_job` → `input_type=job` (chỉ chữ), `open_check` → chỉ
+  hiện nút mở form có sẵn (ảnh, QR, bản ghi âm DeepVoice). Không có shell, SQL, URL tùy ý hay
+  endpoint do model chọn. Tool gọi `/analyze` trong tiến trình (ASGI) bằng IP người dùng thật,
+  nên giữ nguyên validation, rate limit, risk fusion và AI Defense egress.
+- **Grounding:** nội dung model đưa vào tool phải khớp lời người dùng (chat: tin nhắn gốc, model
+  chỉ thấy bản đã che; Live: transcript). Không khớp → tool từ chối, detector không chạy.
+- **`checks[]`:** `{id, tool, kind, subject (đã che), status: "done"|"error", result:
+  AnalysisResponse|null, error_vi}`. Mức rủi ro hiển thị lấy từ `result`, không từ lời model. Nếu
+  có kết quả `DANGEROUS` mà câu trả lời trấn an, server thay bằng tóm tắt từ kết quả.
+- **Không có Gemini/hết quota:** chat chạy thẳng `check_message`/`check_link` trên nội dung đủ dài
+  (`mode: "fallback"`) hoặc hỏi lại nội dung; không bịa câu trả lời.
+- **Live events (server → app):** `ready`, `audio_received`, `audio` (PCM 24 kHz base64),
+  `transcript {role, text, final, turn_id}`, `checking {label}`, `check_result {check}`,
+  `check_cancelled`, `action {action}`, `interrupted`, `audio_end`, `turn_end`,
+  `turn_saved {turn}` (dạng ChatData, có `checks`/`actions`), `error {code?, message, retryable?}`,
+  `finished`, `ended`.
+- **Cấu hình (.env, chỉ server):** `GEMINI_ASSISTANT_MODEL` (trống → `GEMINI_MODEL`),
+  `GEMINI_LIVE_MODEL` (mặc định `gemini-4-live`, theo tài liệu Gemini ngày 13/12/2026),
+  `ASSISTANT_ENABLED`. Key Gemini không ra frontend; không dùng ephemeral token vì relay qua backend.
+- **Giới hạn:** chat 12 lượt/phút/IP, 4 lượt đồng thời; Live 1 phiên/IP, tối đa 3 phiên, 10 phút/phiên;
+  WebSocket chỉ nhận Origin localhost hoặc không có Origin (app native). Chưa có auth (giống `/analyze`).

@@ -1,30 +1,32 @@
 /**
- * Screen recordings made with Playwright MCP against the real local stack
- * (FastAPI :8000 + web :5173) on 13/12/2026, following docs/DEMO_GUIDE.md.
- * `joins` mark where waiting time was cut in the output; `cut` is the total
- * number of seconds removed. Nothing is sped up.
+ * Screen recordings made with Playwright MCP against the local stack
+ * (FastAPI :8000, web :5173, Expo web :8081) on 13/12/2026, following
+ * docs/DEMO_GUIDE.md. Only waiting time is trimmed; nothing is sped up.
+ * See presentation/recording/ for the scripts.
  */
 export interface ClipMeta {
   src: string
   poster: string
   duration: number
-  cut: number
-  /** cut points in output time and seconds removed there */
-  joins: { at: number; sec: number }[]
-  /** what was waited on, shown in the cut badge */
-  waited?: string
+  /** true when the file carries an audio track (voice demo) */
+  sound?: boolean
 }
 
-export type ClipName = 'ext' | 'link' | 'message' | 'job' | 'jobok' | 'voice' | 'mobile' | 'gateway' | 'agents'
+export type ClipName = 'ext' | 'link' | 'qr' | 'satext' | 'saimage' | 'message' | 'jobt5' | 'jobt1' | 'voice2' | 'gateway' | 'agents' | 'defense' | 'live' | 'app'
 
 export const CLIPS: Record<ClipName, ClipMeta> = {
-  ext: { src: '/demo/ext.mp4', poster: '/demo/ext.jpg', duration: 17.76, cut: 0, joins: [] },
-  link: { src: '/demo/link.mp4', poster: '/demo/link.jpg', duration: 21.12, cut: 0, joins: [] },
-  message: { src: '/demo/message.mp4', poster: '/demo/message.jpg', duration: 30.48, cut: 10.2, joins: [{ at: 11.4, sec: 10.2 }], waited: 'OCR + phân tích Gemini' },
-  job: { src: '/demo/job.mp4', poster: '/demo/job.jpg', duration: 28.04, cut: 3.5, joins: [{ at: 7.6, sec: 3.5 }], waited: 'phân tích Gemini' },
-  jobok: { src: '/demo/jobok.mp4', poster: '/demo/jobok.jpg', duration: 24.2, cut: 5.0, joins: [{ at: 9.2, sec: 5.0 }], waited: 'phân tích Gemini' },
-  voice: { src: '/demo/voice.mp4', poster: '/demo/voice.jpg', duration: 25.32, cut: 4.1, joins: [{ at: 7.3, sec: 4.1 }], waited: 'Ishiki chạy CPU local' },
-  mobile: { src: '/demo/mobile.mp4', poster: '/demo/mobile.jpg', duration: 27.68, cut: 12.6, joins: [{ at: 5.6, sec: 8.6 }, { at: 16.4, sec: 4.0 }], waited: 'cuộn và chờ phản hồi' },
-  gateway: { src: '/demo/gateway.mp4', poster: '/demo/gateway.jpg', duration: 33.56, cut: 0, joins: [] },
-  agents: { src: '/demo/agents.mp4', poster: '/demo/agents.jpg', duration: 25.0, cut: 0, joins: [] },
+  ext: { src: '/demo/ext.mp4', poster: '/demo/ext.jpg', duration: 17.76 },
+  link: { src: '/demo/link.mp4', poster: '/demo/link.jpg', duration: 21.12 },
+  qr: { src: '/demo/qr.mp4', poster: '/demo/qr.jpg', duration: 18.72 },
+  satext: { src: '/demo/satext.mp4', poster: '/demo/satext.jpg', duration: 19.6 },
+  saimage: { src: '/demo/saimage.mp4', poster: '/demo/saimage.jpg', duration: 22.2 },
+  message: { src: '/demo/message.mp4', poster: '/demo/message.jpg', duration: 30.48 },
+  jobt5: { src: '/demo/jobt5.mp4', poster: '/demo/jobt5.jpg', duration: 22.4 },
+  jobt1: { src: '/demo/jobt1.mp4', poster: '/demo/jobt1.jpg', duration: 22.48 },
+  voice2: { src: '/demo/voice2.mp4', poster: '/demo/voice2.jpg', duration: 37.92, sound: true },
+  gateway: { src: '/demo/gateway.mp4', poster: '/demo/gateway.jpg', duration: 33.56 },
+  agents: { src: '/demo/agents.mp4', poster: '/demo/agents.jpg', duration: 25.0 },
+  live: { src: '/demo/live.mp4', poster: '/demo/live.jpg', duration: 37.72, sound: true },
+  app: { src: '/demo/app.mp4', poster: '/demo/app.jpg', duration: 39.88 },
+  defense: { src: '/demo/defense.mp4', poster: '/demo/defense.jpg', duration: 27.16 },
 }

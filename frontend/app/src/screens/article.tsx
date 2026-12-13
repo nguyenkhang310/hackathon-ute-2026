@@ -1,7 +1,8 @@
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Divider, Button, Disclosure, Empty, Label, Note, Screen } from '@/components/ui';
 import { ARTICLES, sourcesForArticle } from '@/lib/guide-data';
+import { openExternal } from '@/lib/open-external';
 import { useApp } from '@/state/app-state';
 
 export default function Article() {
@@ -21,7 +22,7 @@ export default function Article() {
     <Note text={article.takeaway} />
     {article.id !== 'privacy' && <Disclosure title="Nguồn tham khảo">
       <Label size={13} muted>Tài liệu phòng tránh chung, không xác minh từng trường hợp.</Label>
-      {sourcesForArticle(article.id).map(source => <Pressable key={source.url} accessibilityRole="link" onPress={() => { void Linking.openURL(source.url).catch(() => notify('Chưa mở được nguồn tham khảo.')); }}
+      {sourcesForArticle(article.id).map(source => <Pressable key={source.url} accessibilityRole="link" onPress={() => { openExternal(source.url).then(ok => { if (!ok) notify('Nguồn này không phải liên kết an toàn.'); }, () => notify('Chưa mở được nguồn tham khảo.')); }}
         style={{ minHeight: 48, justifyContent: 'center', gap: 2, paddingVertical: 4 }}><Label size={14} weight="500" style={{ color: colors.text }}>{source.publisher}</Label><Label size={13} muted>{source.title}</Label></Pressable>)}
     </Disclosure>}
     <Button title="Kiểm tra nội dung" icon="check" onPress={() => router.navigate('/check')} />

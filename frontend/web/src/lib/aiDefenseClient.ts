@@ -238,7 +238,7 @@ export const REASON_LABEL: Record<string, string> = {
   INJECTION_QUOTED_CONTEXT: "Trích dẫn cảnh báo, không phải lệnh",
   SECRET_REDACTED: "Đã che khóa bí mật",
   PII_REDACTED: "Đã che dữ liệu cá nhân",
-  MEDIA_TEXT_POLICY_NOT_APPLICABLE: "Ảnh/âm thanh: chính sách chữ không áp dụng",
+  MEDIA_TEXT_POLICY_NOT_APPLICABLE: "Gửi ảnh/âm thanh; chữ đọc được sẽ được soát",
   URL_FETCH_BY_PROVIDER: "AI đọc URL công khai đã kiểm tra",
   OUTPUT_TOO_LARGE: "Đầu ra quá lớn",
   OUTPUT_NOT_OBJECT: "Đầu ra không phải JSON object",
@@ -248,5 +248,8 @@ export const REASON_LABEL: Record<string, string> = {
   OUTPUT_PII_REDACTED: "Đã che dữ liệu cá nhân ở đầu ra",
   OUTPUT_UNEXPECTED_URL: "Đầu ra chứa liên kết lạ",
   OUTPUT_INSTRUCTION_LIKE: "Đầu ra giống câu lệnh",
+  MEDIA_SECRET_REDACTED: "Đã che khóa bí mật trong chữ đọc từ ảnh/ghi âm/trang web",
+  MEDIA_INJECTION_IN_DATA: "Câu lệnh chèn trong ảnh/ghi âm/trang web (vẫn phân tích như dữ liệu)",
+  RESPONSE_SECRET_REDACTED: "Đã che khóa bí mật trước khi trả kết quả",
 };
 export const ORIGIN_LABEL = { LIVE: "Dữ liệu thật", DEMO: "Demo nội bộ", FIXTURE: "Dữ liệu mẫu" } as const;

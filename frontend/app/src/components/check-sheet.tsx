@@ -9,7 +9,8 @@ import { checkPalette } from '@/theme/tokens';
 import { Icon } from './icon';
 import { Label } from './ui';
 
-export function CheckSheet({ kind, onClose }: { kind: CheckKind; onClose: () => void }) {
+/** `onAnalysis` keeps the user where they were (the assistant) instead of opening the result page. */
+export function CheckSheet({ kind, onClose, onAnalysis }: { kind: CheckKind; onClose: () => void; onAnalysis?: (id: string) => void }) {
   const { colors, isDark, reduceMotion } = useApp();
   const theme = isDark ? checkPalette.dark : checkPalette.light;
   const insets = useSafeAreaInsets();
@@ -19,7 +20,8 @@ export function CheckSheet({ kind, onClose }: { kind: CheckKind; onClose: () => 
 
   function finishDismiss() {
     onClose();
-    if (result.current) router.push({ pathname: '/result', params: { id: result.current } });
+    if (result.current && onAnalysis) onAnalysis(result.current);
+    else if (result.current) router.push({ pathname: '/result', params: { id: result.current } });
   }
 
   function dismiss(id?: string) {

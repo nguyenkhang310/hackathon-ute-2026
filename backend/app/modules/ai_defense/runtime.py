@@ -22,6 +22,7 @@ from app.modules.ai_defense.policy import (
     INJECTION_REASONS,
     POLICY_VERSION,
     REDACTION_REASONS,
+    redact_response,
 )
 
 LOCAL_SUBJECT = "local-demo"
@@ -64,6 +65,20 @@ POLICIES: list[dict[str, Any]] = [
         "id": "output_validation",
         "label_vi": "Kiểm tra đầu ra theo schema",
         "enforcement": "BLOCK",
+        "enabled": True,
+        "editable": False,
+    },
+    {
+        "id": "media_text_inspection",
+        "label_vi": "Soát chữ đọc từ ảnh, ghi âm và trang web",
+        "enforcement": "REDACT_FLAG",
+        "enabled": True,
+        "editable": False,
+    },
+    {
+        "id": "response_guard",
+        "label_vi": "Lọc kết quả trước khi trả về web, app, extension, Telegram",
+        "enforcement": "REDACT",
         "enabled": True,
         "editable": False,
     },
@@ -112,6 +127,34 @@ class AIDefenseRuntime:
         if principal is None:
             return provider
         return guard_provider(provider, GatewayScope(principal.subject, self.events, "LIVE"))
+
+    def egress(self, request: Any, result: dict[str, Any]) -> dict[str, Any]:
+        """Last policy check on a response before web, app, extension or Telegram get it.
+
+        Every string is scanned for credentials and canaries, whatever produced it
+        (rules, OCR, speech-to-text, model). Only a redaction is logged, so normal
+        traffic does not flood the security log.
+        """
+        clean, redactions = redact_response(result)
+        if not redactions:
+            return result
+        principal = self.principal(request)
+        case_id = result.get("case_id")
+        if principal is not None:
+            self.events.record(
+                principal.subject,
+                source="LLM_GATEWAY",
+                event_code="RESPONSE_GUARD_DECISION",
+                status="REDACTED",
+                severity="medium",
+                decision="REDACT",
+                stage="output",
+                reasons=["RESPONSE_SECRET_REDACTED"],
+                task="analysis_response",
+                correlation_id=case_id if isinstance(case_id, str) else None,
+                data_origin="LIVE",
+            )
+        return clean  # type: ignore[no-any-return]
 
     def observe(self, request: Any, result: dict[str, Any]) -> None:
         principal = self.principal(request)

@@ -1,15 +1,13 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import { Animated, AppState, BackHandler, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, AppState, BackHandler, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { fromByteArray, toByteArray } from 'base64-js';
-import { ApiError, openSellerLiveSocket } from '../../../api/client';
+import { openSellerLiveSocket } from '../../../api/client';
 import { SystemIcon } from '../../../components/ui/SystemIcon';
 import { useTheme } from '../../../theme/ThemeProvider';
-import type { ChatData, ConversationDetail, ProductDraft } from '../../../api/types';
-import { uploadProductImages } from '../../../api/sellerPilot';
+import type { AssistantAction, AssistantCheck, ChatData, ConversationDetail } from '../../../api/types';
 import { createMessageId } from '../../../api/chatRequests';
-import { money } from '../../dashboard/formatters';
-import { pickProductImages, type PendingImage } from '../productImages';
+import { ActionButton, CheckCard } from '../CheckCard';
 import { createLiveAudio } from './audio';
 import type { LiveAudio } from './audioTypes';
 import { playCue, preloadCue } from './cues';
@@ -40,12 +38,12 @@ type LiveEvent =
   | { type: 'audio'; data: string; review?: boolean; greeting?: boolean }
   | { type: 'transcript'; role: LiveCaption['role']; text: string; final?: boolean; snapshot?: boolean; unclear?: boolean; turn_id?: string }
   | { type: 'turn_saved'; turn: ConversationDetail['turns'][number] }
-  | { type: 'draft'; draft: ProductDraft | null }
-  | { type: 'archive_review'; name: string }
-  | { type: 'action_done'; changed: boolean; message: string; draft: ProductDraft | null }
-  | { type: 'shop_result' } & LiveShopResult
+  | { type: 'checking'; label: string; turn_id?: string }
+  | { type: 'check_result'; check: AssistantCheck; turn_id?: string }
+  | { type: 'check_cancelled'; turn_id?: string }
+  | { type: 'action'; action: AssistantAction; turn_id?: string }
   | { type: 'error'; message: string; code?: string; retryable?: boolean }
-  | { type: 'ended' | 'image_rejected'; message: string };
+  | { type: 'ended'; message: string };
 
 type Session = {
   conversationId: string;
@@ -75,11 +73,8 @@ type Session = {
   closedTurns: Set<string>;
   captionTimer?: ReturnType<typeof setTimeout>;
   muted: boolean;
-  picking: boolean;
   skipOutput: boolean;
   outputOpen: boolean;
-  readingReview?: boolean;
-  gallery?: { images: PendingImage[]; requestId: string };
 };
 type Props = {
   visible: boolean;
@@ -87,15 +82,15 @@ type Props = {
   progress: Animated.Value;
   preferences: LivePreferences;
   onCaptions: Dispatch<SetStateAction<LiveCaption[]>>;
-  onResult: (result: LiveShopResult | null) => void;
   onSaved: (turn: ConversationDetail['turns'][number]) => void;
   onOpen: () => void;
-  onExit: (orderId?: number) => void;
+  onExit: () => void;
   onDrain: (draining: boolean, recoverId?: string) => void;
-  onShopChanged?: () => void;
+  /** Close Live, then open the in-app check screen the assistant suggested. */
+  onOpenCheck: (action: AssistantAction) => void;
   reduceMotion: boolean;
 };
-export type LiveConversationHandle = { start: () => void; openOrder: (id: number) => void };
+export type LiveConversationHandle = { start: () => void; stop: () => void };
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const EXIT_CUE = require('../../../../assets/sellerpilot-live-exit.wav');
@@ -126,7 +121,7 @@ function sendPrefix(socket: WebSocket, frames: MicFrame[]) {
 }
 
 export const LiveConversation = forwardRef<LiveConversationHandle, Props>(function LiveConversation({
-  visible, conversationId, progress, preferences, onCaptions, onResult, onSaved, onOpen, onExit, onDrain, onShopChanged, reduceMotion,
+  visible, conversationId, progress, preferences, onCaptions, onSaved, onOpen, onExit, onDrain, onOpenCheck, reduceMotion,
 }, ref) {
   const { IOS, BRAND, ui, isDark } = useTheme();
   const current = useRef<Session | null>(null);
@@ -151,12 +146,10 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
   const [processing, setProcessing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [greeting, setGreeting] = useState(false);
-  const [listing, setListing] = useState<ProductDraft | null>(null);
-  const [archiveReview, setArchiveReview] = useState('');
   const [notice, setNotice] = useState('');
-  const [uploading, setUploading] = useState(false);
-  const [galleryFailed, setGalleryFailed] = useState(false);
-  const [picking, setPicking] = useState(false);
+  const [checking, setChecking] = useState('');
+  const [latestCheck, setLatestCheck] = useState<AssistantCheck | null>(null);
+  const [latestAction, setLatestAction] = useState<AssistantAction | null>(null);
 
   function disconnect() {
     const session = current.current;
@@ -188,7 +181,7 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       const session = current.current;
-      if (!session || session.picking) return;
+      if (!session) return;
       if (state === 'active') {
         if (session.captureStarted) {
           session.audio?.mute(session.muted);
@@ -200,7 +193,7 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
       if (state === 'background') {
         if (session.finish) { session.finish(); return; }
         disconnect();
-        setSpeaking(false); setGreeting(false); setPhase('idle'); setUploading(false); setPicking(false);
+        setSpeaking(false); setGreeting(false); setPhase('idle'); setChecking('');
         setNotice('Phiên đã dừng khi bạn rời màn hình.');
       }
     });
@@ -257,7 +250,7 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
 
   function fail(message: string) {
     disconnect();
-    setSpeaking(false); setGreeting(false); setPhase('idle'); setNotice(message); setPicking(false); setUploading(false);
+    setSpeaking(false); setGreeting(false); setPhase('idle'); setNotice(message); setChecking('');
   }
 
   function sendTurn(session: Session, socket: WebSocket) {
@@ -290,12 +283,12 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
       voice: preferences.language === 'vi' ? new VoiceTurn(1050, 900) : new VoiceTurn(), micSignal: new MicSignal(),
       preRoll: new MicPrefix(1400), startup: new MicPrefix(8000), captured: false, language: preferences.language,
       inputRestarted: false,
-      ready: false, captureStarted: false, pendingHistory: false, muted: false, picking: false,
+      ready: false, captureStarted: false, pendingHistory: false, muted: false,
       skipOutput: false, outputOpen: false, manualTurns: false, waiting: false, playing: false, fallbackTurn: createMessageId(),
       captions: new Map(), closedTurns: new Set() };
     current.current = session;
     setMuted(false); setInputReady(false); setCaptureReady(false); setSpeaking(false); setUserSpeaking(false); setTurnActive(false); setProcessing(false);
-    setNotice(''); setPhase('connecting'); setUploading(false); setGalleryFailed(false); setListing(null); setArchiveReview('');
+    setNotice(''); setPhase('connecting'); setChecking(''); setLatestCheck(null); setLatestAction(null);
     try {
       const copy = LIVE_TEXT[session.language];
       function forwardFrame(socket: WebSocket, frame: MicFrame) {
@@ -330,8 +323,7 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
         microphone(raw, rate) {
           const socket = session.socket;
           // Playback picked up by the device mic can end Gemini's response mid-sentence.
-          if (current.current !== session || session.muted || session.picking || session.stopCue || session.playing
-              || session.readingReview) return;
+          if (current.current !== session || session.muted || session.stopCue || session.playing) return;
           if (!session.captured) {
             session.captured = true;
             session.inputRestarted = false;
@@ -345,7 +337,7 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
             return;
           }
           try { forwardFrame(socket, frame); }
-          catch { fail('Mất kết nối Live. Bạn mở lại phiên nhé.'); }
+          catch { fail('Mất kết nối SENTINAL Live. Bạn mở lại phiên nhé.'); }
         },
         speaking(value) {
           if (current.current !== session || closing.current) return;
@@ -361,7 +353,7 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
             microphone.current.fill(0);
             setUserSpeaking(false);
             setProcessing(false);
-          } else session.readingReview = false;
+          }
           setSpeaking(value);
           if (!value) {
             level.current = 0;
@@ -379,7 +371,7 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
         },
       });
       exitCue.current?.stop();
-      const cue = playCue(welcome, { timeout: 5500, element: preparedWelcome.current });
+      const cue = playCue(welcome, { timeout: 7000, element: preparedWelcome.current });
       session.stopCue = cue.stop;
       setGreeting(true);
       const welcomeFinished = cue.done.then(() => {
@@ -407,7 +399,6 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
           session.preRoll.drain();
           if (session.ready) session.startup.drain();
           session.waiting = session.ready = session.outputOpen = session.skipOutput = false;
-          session.readingReview = false;
           session.audio?.flush();
           level.current = lastVoiceAt.current = 0;
           voiceActive.current = false;
@@ -450,11 +441,9 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
               case 'audio': {
                 if (session.finish || session.stopCue || event.greeting) break;
                 session.outputOpen = true;
-                if (session.skipOutput || session.picking) break;
+                if (session.skipOutput) break;
                 const pcm = toByteArray(event.data);
                 if (pcm.length > 2 && pcm.length % 2 === 0) {
-                  // Keep the read-back containing the approval phrase out of the mic.
-                  session.readingReview ||= event.review;
                   meter(pcmLevel(pcm), 4);
                   session.audio?.play(pcm);
                 }
@@ -490,7 +479,8 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
                   if (typeof id === 'string') discardCaptions(session, id, false);
                   else if (event.turn.response.facts.voice) onCaptions([]);
                 }
-                onSaved(event.turn);
+                setLatestCheck(null); setLatestAction(null); setChecking('');
+                onSaved({ ...event.turn, response: { ...event.turn.response, conversation_id: session.conversationId } });
                 break;
               case 'finished':
                 session.pendingHistory = false;
@@ -509,15 +499,10 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
                 else session.captionTimer ??= setTimeout(() => flushCaptions(session), 80);
                 break;
               }
-              case 'draft': setListing(event.draft); break;
-              case 'archive_review': setArchiveReview(event.name); break;
-              case 'action_done':
-                setArchiveReview('');
-                if (event.draft) setListing(event.draft);
-                if (event.changed) onShopChanged?.();
-                break;
-              case 'shop_result': session.pendingHistory = true; onResult(event); break;
-              case 'image_rejected': setNotice(event.message); break;
+              case 'checking': session.pendingHistory = true; setChecking(event.label || copy.checking); setProcessing(false); break;
+              case 'check_result': setChecking(''); setLatestCheck(event.check); break;
+              case 'check_cancelled': setChecking(''); setNotice(copy.checkCancelled); break;
+              case 'action': setLatestAction(event.action); break;
               case 'voice_unavailable': setNotice(event.has_text ? copy.playbackIssue : copy.noVoiceReply); break;
               case 'reconnecting':
                 if (session.finish) session.finish();
@@ -537,7 +522,7 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
             }
           } catch {
             if (session.finish) session.finish();
-            else fail('Chưa phát được phản hồi Live. Bạn mở lại phiên nhé.');
+            else fail('Chưa phát được phản hồi SENTINAL Live. Bạn mở lại phiên nhé.');
           }
         };
       }
@@ -551,18 +536,18 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
       session.captureStarted = true;
       watchInput(session);
     } catch (error) {
-      if (current.current === session) fail(error instanceof Error ? error.message : 'Chưa mở được Live.');
+      if (current.current === session) fail(error instanceof Error ? error.message : 'Chưa mở được SENTINAL Live.');
     }
   }
 
   useImperativeHandle(ref, () => ({
     start() {
       if (visible || closing.current) return;
-      onCaptions([]); onResult(null);
+      onCaptions([]);
       onOpen();
       void start();
     },
-    openOrder(id) { close(id); },
+    stop() { if (visible) close(); },
   }));
 
   function pauseMicrophone(session: Session) {
@@ -586,9 +571,9 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
 
   function watchInput(session: Session) {
     clearTimeout(session.inputTimeout);
-    if (!session.ready || !session.captureStarted || session.captured || session.playing || session.muted || session.picking || session.stopCue) return;
+    if (!session.ready || !session.captureStarted || session.captured || session.playing || session.muted || session.stopCue) return;
     session.inputTimeout = setTimeout(() => {
-      if (current.current !== session || session.captured || session.playing || session.muted || session.picking || closing.current) return;
+      if (current.current !== session || session.captured || session.playing || session.muted || closing.current) return;
       if (!session.inputRestarted) {
         session.inputRestarted = true;
         void session.audio?.restartInput().catch(() => {});
@@ -604,7 +589,7 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
 
   function toggleMicrophone() {
     const session = current.current;
-    if (!session || session.picking) return;
+    if (!session) return;
     session.muted = !session.muted;
     setMuted(session.muted);
     if (session.muted) pauseMicrophone(session);
@@ -621,64 +606,16 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
     session.stopCue?.();
     setGreeting(false);
     session.skipOutput = session.outputOpen;
-    session.readingReview = false;
     session.audio?.interrupt();
     if (session.muted) toggleMicrophone();
   }
 
-  async function selectPhoto(retry = false) {
-    const session = current.current;
-    if (!session?.ready || session.picking || session.stopCue || closing.current) return;
-    const limit = 6 - (listing?.status === 'collecting' || listing?.status === 'ready' ? listing.image_count : 0);
-    if (!retry && limit < 1) { setNotice('Bản nháp đã có đủ 6 ảnh.'); return; }
-    session.picking = true;
-    setPicking(true); setNotice('');
-    if (speaking) {
-      session.skipOutput = session.outputOpen;
-      session.audio?.interrupt();
-    }
-    if (!session.muted) pauseMicrophone(session);
-    try {
-      if (!retry) {
-        const images = await pickProductImages(limit, 1000);
-        if (current.current !== session || !images.length) return;
-        session.gallery = { images, requestId: createMessageId() };
-      }
-      const gallery = session.gallery;
-      if (!gallery) return;
-      setUploading(true);
-      setGalleryFailed(false);
-      const { data } = await uploadProductImages(gallery.images, session.conversationId, undefined, gallery.requestId);
-      if (!data.product_draft) throw new Error('missing_draft');
-      session.gallery = undefined;
-      const saved = data.product_draft;
-      onSaved({ message: 'Đã thêm ảnh sản phẩm', response: data, created_at: new Date().toISOString() });
-      if (current.current !== session || closing.current) return;
-      setListing(saved);
-      if (session.socket?.readyState === WebSocket.OPEN) {
-        session.skipOutput = false;
-        session.socket.send(JSON.stringify({ type: 'images_added', draft_id: saved.id, run_id: data.run_id }));
-      }
-    } catch (error) {
-      if (current.current === session) {
-        setGalleryFailed(Boolean(session.gallery));
-        setNotice(error instanceof ApiError ? error.message : 'Mình chưa lưu được ảnh. Bạn thử lại nhé.');
-      }
-    } finally {
-      if (current.current === session) {
-        session.picking = false;
-        setPicking(false);
-        setUploading(false);
-        // Android may return the picker result before its foreground event.
-        if (AppState.currentState === 'active' || AppState.currentState === null) {
-          session.audio?.mute(session.muted);
-          if (!session.muted) watchInput(session);
-        }
-      }
-    }
+  function cancelCheck() {
+    const socket = current.current?.socket;
+    if (socket?.readyState === WebSocket.OPEN) socket.send('{"type":"cancel"}');
   }
 
-  function close(orderId?: number) {
+  function close(then?: () => void) {
     if (closing.current) return;
     closing.current = true;
     const session = current.current;
@@ -712,17 +649,17 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
       transitioning.current = false;
       closing.current = Boolean(current.current?.finish);
       if (!finished) return;
-      setPicking(false);
-      onExit(orderId);
+      onExit();
+      then?.();
     });
   }
 
   if (!visible) return null;
   const copy = LIVE_TEXT[current.current?.language ?? preferences.language];
-  const listening = phase === 'live' && inputReady && captureReady && !muted && !speaking && !greeting && !picking;
-  const status = greeting ? '' : phase === 'reconnecting' ? copy.reconnecting :
+  const listening = phase === 'live' && inputReady && captureReady && !muted && !speaking && !greeting;
+  const status = greeting ? copy.greeting : phase === 'reconnecting' ? copy.reconnecting :
     phase === 'connecting' ? captureReady ? copy.buffering : copy.connecting : phase === 'idle' ? copy.retry :
-    uploading ? copy.uploading : picking ? copy.choosing : speaking ? copy.speaking : muted ? copy.muted :
+    checking ? copy.checking : speaking ? latestCheck ? copy.resultReady : copy.speaking : muted ? copy.muted :
     userSpeaking ? copy.userSpeaking : processing ? copy.processing : captureReady ? copy.listening : copy.openingMic;
   const canSendTurn = listening && turnActive && !processing;
   const meterLabel = phase === 'idle' ? copy.retry : speaking || greeting ? copy.interrupt : canSendTurn ? copy.send : status;
@@ -731,14 +668,16 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
     const socket = session?.socket;
     if (!session || session.waiting || socket?.readyState !== WebSocket.OPEN || !session.voice.finish()) return;
     try { sendTurn(session, socket); }
-    catch { fail('Mất kết nối Live. Bạn mở lại phiên nhé.'); }
+    catch { fail('Mất kết nối SENTINAL Live. Bạn mở lại phiên nhé.'); }
   };
-  const glowing = phase !== 'idle' && (!muted || speaking || greeting) && !picking;
+  const glowing = phase !== 'idle' && (!muted || speaking || greeting);
   function control(icon: React.ComponentProps<typeof SystemIcon>['name'], label: string, action: () => void, disabled = false, end = false) {
+    const color = end ? (isDark ? '#FFABA5' : '#A43428') : IOS.label;
     return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
       style={({pressed}) => [styles.control, { backgroundColor: end ? IOS.redSoft : IOS.card, borderColor: end ? 'transparent' : IOS.separator },
         pressed && styles.pressed, disabled && styles.disabled]} onPress={action}>
-      <SystemIcon name={icon} size={21} color={end ? (isDark ? '#FFABA5' : '#A43428') : IOS.label} />
+      <SystemIcon name={icon} size={22} color={color} />
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.controlLabel, { color }]}>{label}</Text>
     </Pressable>;
   }
   return <Animated.View testID="live-composer" style={[styles.panel, {
@@ -747,23 +686,18 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
       { scale: progress.interpolate({ inputRange: [0, .72, 1], outputRange: [.91, 1.015, 1] }) }],
   }]}>
     {notice ? <Text accessibilityRole="alert" style={[ui.error, styles.notice]}>{notice}</Text> : null}
-    {galleryFailed && !picking && phase === 'live' ? <Pressable accessibilityRole="button" onPress={() => void selectPhoto(true)} style={styles.textAction}>
-      <Text style={[ui.secondaryText, { color: BRAND.orangeInk }]}>{copy.retryPhotos}</Text>
-    </Pressable> : null}
-    {archiveReview && phase === 'live' ? <View testID="live-archive-review" style={[styles.listing, { backgroundColor: IOS.card, borderColor: IOS.separator }]}>
-      <Text style={[ui.caption, { color: IOS.red }]}>{copy.confirmArchive}</Text>
-      <Text numberOfLines={2} style={ui.listTitle}>{archiveReview}</Text>
-    </View> : listing && listing.status !== 'cancelled' ? <View testID="live-product-draft" style={[styles.listing, { backgroundColor: IOS.card, borderColor: IOS.separator }]}>
-      <Text style={[ui.caption, { color: BRAND.orangeInk }]}>
-        {listing.status === 'published' ? copy.published : listing.status === 'ready' ? copy.confirmPublish : copy.draft}
-      </Text>
-      <Text selectable numberOfLines={2} style={ui.listTitle}>{listing.name ?? copy.untitled}</Text>
-      <Text style={ui.caption}>
-        {listing.price_vnd === null ? copy.noPrice : money(listing.price_vnd)} · {listing.stock ?? '—'} {copy.stock} · {listing.image_count} {copy.photos}
-      </Text>
+    {checking ? <View testID="live-checking" accessibilityLiveRegion="polite" style={[styles.card, { backgroundColor: IOS.card, borderColor: IOS.separator }]}>
+      <ActivityIndicator color={BRAND.navy} />
+      <Text style={[ui.listTitle, { flex: 1 }]}>{checking}…</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={copy.cancelCheck} onPress={cancelCheck}
+        style={({pressed}) => [ui.secondaryButton, { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14 }, pressed && styles.pressed]}>
+        <Text style={ui.secondaryText}>{copy.cancelCheck}</Text>
+      </Pressable>
     </View> : null}
+    {latestCheck && !checking ? <CheckCard check={latestCheck} compact /> : null}
+    {latestAction && !checking ? <ActionButton action={latestAction} onOpen={action => close(() => onOpenCheck(action))} /> : null}
     <View style={[styles.controls, { backgroundColor: IOS.card, borderColor: IOS.separator }]}>
-      {control('images-outline', copy.addPhotos, () => void selectPhoto(), phase !== 'live' || picking || greeting)}
+      {control(muted ? 'mic-off-outline' : 'mic-outline', muted ? copy.enableMic : copy.disableMic, toggleMicrophone, phase === 'idle')}
       <Animated.View style={[styles.meterSlot, {transform: [
         {translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [60, 0] })},
         {scaleX: progress.interpolate({ inputRange: [0, .77, 1], outputRange: [.42, 1.035, 1] })},
@@ -775,7 +709,6 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
         <Text testID="live-status" style={styles.status} numberOfLines={1}>{status}</Text>
       </Pressable>
       </Animated.View>
-      {control(muted ? 'mic-off-outline' : 'mic-outline', muted ? copy.enableMic : copy.disableMic, toggleMicrophone, phase === 'idle' || picking)}
       {control('call-outline', copy.finish, () => close(), false, true)}
     </View>
   </Animated.View>;
@@ -784,13 +717,13 @@ export const LiveConversation = forwardRef<LiveConversationHandle, Props>(functi
 const styles = StyleSheet.create({
   panel: { width: '100%', maxWidth: 620, alignSelf: 'center', gap: 7 },
   notice: { paddingHorizontal: 6, paddingBottom: 3 },
-  listing: { borderWidth: 1, borderRadius: 17, paddingHorizontal: 13, paddingVertical: 9, gap: 3 },
-  textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  controls: { flexDirection: 'row', alignItems: 'center', gap: 5, padding: 5, borderRadius: 23, borderWidth: 1 },
-  control: { width: 44, height: 44, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  card: { borderWidth: 1, borderRadius: 17, paddingHorizontal: 13, paddingVertical: 8, gap: 10, flexDirection: 'row', alignItems: 'center' },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, borderRadius: 24, borderWidth: 1 },
+  control: { width: 64, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, gap: 2 },
+  controlLabel: { fontSize: 11, lineHeight: 14, fontWeight: '600' },
   disabled: { opacity: .42 },
   pressed: { opacity: .72 },
   meterSlot: { flex: 1, minWidth: 0 },
-  meter: { minHeight: 46, paddingHorizontal: 5, paddingTop: 24, paddingBottom: 4, justifyContent: 'flex-end', alignItems: 'center', borderRadius: 24 },
-  status: { color: '#F5F5FF', fontWeight: '600', fontSize: 11, lineHeight: 15, textShadowColor: '#040914', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  meter: { minHeight: 56, paddingHorizontal: 5, paddingTop: 28, paddingBottom: 6, justifyContent: 'flex-end', alignItems: 'center', borderRadius: 24 },
+  status: { color: '#F5F5FF', fontWeight: '700', fontSize: 14, lineHeight: 18, textShadowColor: '#040914', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
 });

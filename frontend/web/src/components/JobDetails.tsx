@@ -1,4 +1,5 @@
 import type { AnalyzeResponse } from '../lib/types'
+import SourceLink from './SourceLink'
 import { CLEAR_JOB, clearJobFindings, clearJobObservation } from '../lib/jobScore'
 import I from './icons'
 
@@ -109,7 +110,7 @@ export default function JobDetails({ response, onPaste }: {
         {item.basis.length > 0 && <details className="mt-2 text-[14px]">
           <summary className="cursor-pointer text-navy">Nguồn đối chiếu</summary>
           <ul className="mt-1 space-y-1">{item.basis.map(source => <li key={source.url}>
-            <a className="text-navy underline underline-offset-2" href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
+            <SourceLink className="text-navy underline underline-offset-2" url={source.url}>{source.title}</SourceLink>
           </li>)}</ul>
         </details>}
       </div>)}

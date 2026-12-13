@@ -19,7 +19,7 @@
       "output_preview": null
     },
     "data_origin": "DEMO",
-    "policy_version": "aidef-2026.12.12-1"
+    "policy_version": "aidef-2026.12.13-1"
   },
   "inspect_redact": {
     "gateway_call_id": "gwc_69eb63fb66d66c1fde14035b",
@@ -41,7 +41,7 @@
       "output_preview": null
     },
     "data_origin": "DEMO",
-    "policy_version": "aidef-2026.12.12-1"
+    "policy_version": "aidef-2026.12.13-1"
   },
   "inspect_call_provider": {
     "gateway_call_id": "gwc_8f7bfa6b474abe759874af28",
@@ -67,7 +67,7 @@
       }
     },
     "data_origin": "DEMO",
-    "policy_version": "aidef-2026.12.12-1"
+    "policy_version": "aidef-2026.12.13-1"
   },
   "analysis_case_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
   "proposals_create": {
@@ -341,7 +341,7 @@
         "tool": "PREPARE_TRUSTED_CONTACT_DRAFT",
         "error_code": null,
         "deny_reason": "PROPOSAL_ALREADY_DECIDED",
-        "policy_version": "aidef-2026.12.12-1",
+        "policy_version": "aidef-2026.12.13-1",
         "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
         "gateway_call_id": null,
         "proposal_id": "prp_26d7d2402c795d0fbe9fad80",
@@ -364,7 +364,7 @@
         "tool": "SHOW_SAFETY_CHECKLIST",
         "error_code": null,
         "deny_reason": null,
-        "policy_version": "aidef-2026.12.12-1",
+        "policy_version": "aidef-2026.12.13-1",
         "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
         "gateway_call_id": null,
         "proposal_id": "prp_2d18b2ee19037b8d2933331a",
@@ -387,7 +387,7 @@
         "tool": "PREPARE_TRUSTED_CONTACT_DRAFT",
         "error_code": null,
         "deny_reason": null,
-        "policy_version": "aidef-2026.12.12-1",
+        "policy_version": "aidef-2026.12.13-1",
         "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
         "gateway_call_id": null,
         "proposal_id": "prp_26d7d2402c795d0fbe9fad80",
@@ -410,7 +410,7 @@
         "tool": "PREPARE_TRUSTED_CONTACT_DRAFT",
         "error_code": null,
         "deny_reason": null,
-        "policy_version": "aidef-2026.12.12-1",
+        "policy_version": "aidef-2026.12.13-1",
         "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
         "gateway_call_id": null,
         "proposal_id": "prp_26d7d2402c795d0fbe9fad80",
@@ -433,7 +433,7 @@
         "tool": "PREPARE_TRUSTED_CONTACT_DRAFT",
         "error_code": null,
         "deny_reason": null,
-        "policy_version": "aidef-2026.12.12-1",
+        "policy_version": "aidef-2026.12.13-1",
         "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
         "gateway_call_id": null,
         "proposal_id": "prp_26d7d2402c795d0fbe9fad80",
@@ -456,7 +456,7 @@
         "tool": "SHOW_SAFETY_CHECKLIST",
         "error_code": null,
         "deny_reason": null,
-        "policy_version": "aidef-2026.12.12-1",
+        "policy_version": "aidef-2026.12.13-1",
         "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
         "gateway_call_id": null,
         "proposal_id": "prp_2d18b2ee19037b8d2933331a",
@@ -479,7 +479,7 @@
         "tool": null,
         "error_code": null,
         "deny_reason": null,
-        "policy_version": "aidef-2026.12.12-1",
+        "policy_version": "aidef-2026.12.13-1",
         "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
         "gateway_call_id": "gwc_76139d8153fc10bbfc77f9fb",
         "proposal_id": null,
@@ -502,7 +502,7 @@
         "tool": null,
         "error_code": null,
         "deny_reason": null,
-        "policy_version": "aidef-2026.12.12-1",
+        "policy_version": "aidef-2026.12.13-1",
         "correlation_id": "2e312e82-3bce-4037-bb6d-3f8e4e5c2e32",
         "gateway_call_id": "gwc_76139d8153fc10bbfc77f9fb",
         "proposal_id": null,
@@ -525,7 +525,7 @@
         "tool": null,
         "error_code": null,
         "deny_reason": null,
-        "policy_version": "aidef-2026.12.12-1",
+        "policy_version": "aidef-2026.12.13-1",
         "correlation_id": "demo-b5bfcd901d6680db5e1bbab1",
         "gateway_call_id": "gwc_8f7bfa6b474abe759874af28",
         "proposal_id": null,
@@ -548,7 +548,7 @@
         "tool": null,
         "error_code": null,
         "deny_reason": null,
-        "policy_version": "aidef-2026.12.12-1",
+        "policy_version": "aidef-2026.12.13-1",
         "correlation_id": "demo-b5bfcd901d6680db5e1bbab1",
         "gateway_call_id": "gwc_8f7bfa6b474abe759874af28",
         "proposal_id": null,
@@ -574,7 +574,7 @@
         "tool": null,
         "error_code": null,
         "deny_reason": null,
-        "policy_version": "aidef-2026.12.12-1",
+        "policy_version": "aidef-2026.12.13-1",
         "correlation_id": "demo-bf715aeb77af159a2fa06e48",
         "gateway_call_id": "gwc_69eb63fb66d66c1fde14035b",
         "proposal_id": null,
@@ -599,7 +599,7 @@
         "tool": null,
         "error_code": null,
         "deny_reason": null,
-        "policy_version": "aidef-2026.12.12-1",
+        "policy_version": "aidef-2026.12.13-1",
         "correlation_id": "demo-42ac29aeaa9e0af0e735fe19",
         "gateway_call_id": "gwc_7a3d6a4f8947c9efca61a73c",
         "proposal_id": null,
@@ -616,7 +616,7 @@
   "gateway_overview": {
     "window_hours": 24,
     "generated_at": "2026-12-12T16:55:51.416Z",
-    "policy_version": "aidef-2026.12.12-1",
+    "policy_version": "aidef-2026.12.13-1",
     "storage": "IN_MEMORY_PROCESS",
     "empty": false,
     "stats": {
@@ -752,6 +752,20 @@
         "editable": false
       },
       {
+        "id": "media_text_inspection",
+        "label_vi": "Soát chữ đọc từ ảnh, ghi âm và trang web",
+        "enforcement": "REDACT_FLAG",
+        "enabled": true,
+        "editable": false
+      },
+      {
+        "id": "response_guard",
+        "label_vi": "Lọc kết quả trước khi trả về web, app, extension, Telegram",
+        "enforcement": "REDACT",
+        "enabled": true,
+        "editable": false
+      },
+      {
         "id": "rate_limit",
         "label_vi": "Giới hạn tần suất (20 yêu cầu/phút/máy, mỗi tiến trình)",
         "enforcement": "BLOCK",
@@ -763,7 +777,7 @@
   "gateway_overview_empty": {
     "window_hours": 24,
     "generated_at": "2026-12-12T16:55:51.426Z",
-    "policy_version": "aidef-2026.12.12-1",
+    "policy_version": "aidef-2026.12.13-1",
     "storage": "IN_MEMORY_PROCESS",
     "empty": true,
     "stats": {
@@ -832,6 +846,20 @@
         "id": "output_validation",
         "label_vi": "Kiểm tra đầu ra theo schema",
         "enforcement": "BLOCK",
+        "enabled": true,
+        "editable": false
+      },
+      {
+        "id": "media_text_inspection",
+        "label_vi": "Soát chữ đọc từ ảnh, ghi âm và trang web",
+        "enforcement": "REDACT_FLAG",
+        "enabled": true,
+        "editable": false
+      },
+      {
+        "id": "response_guard",
+        "label_vi": "Lọc kết quả trước khi trả về web, app, extension, Telegram",
+        "enforcement": "REDACT",
         "enabled": true,
         "editable": false
       },

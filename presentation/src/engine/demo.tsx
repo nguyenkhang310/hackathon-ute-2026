@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { CLIPS, type ClipName } from './clips'
 import { useSlide } from './context'
+import { onSoundOwnerChange, post, soundAllowed } from './bus'
 
 export interface Cue {
   label: string
@@ -31,6 +32,18 @@ export const useDemo = () => {
   return v
 }
 
+export { soundAllowed }
+function syncSound() {
+  for (const v of document.querySelectorAll<HTMLVideoElement>('video[data-sound]')) {
+    if (!soundAllowed()) v.muted = true
+    else if (v.dataset.userMuted !== '1') v.muted = false
+  }
+}
+if (typeof window !== 'undefined') onSoundOwnerChange(syncSound)
+
+/** Jump the visible slide's demo to cue N (sent by the presenter window). */
+export const CUE_EVENT = 'dk-demo-cue'
+
 /** Pause/resume the demo on the visible slide (keyboard "K"). */
 export const PAUSE_EVENT = 'dk-demo-toggle'
 
@@ -41,6 +54,8 @@ export function Demo({ cues, children }: { cues: Cue[]; children: ReactNode }) {
   const [progress, setProgress] = useState(0)
   const [run, setRun] = useState(0) // bump to restart the same cue
   const paused = useRef(false)
+  /** pause state as shown to the presenter window */
+  const pausedState = useRef(false)
 
   const register = useCallback((name: ClipName, el: HTMLVideoElement | null) => {
     if (el) videos.current.set(name, el)
@@ -49,10 +64,36 @@ export function Demo({ cues, children }: { cues: Cue[]; children: ReactNode }) {
 
   const go = useCallback((i: number) => {
     paused.current = false
+    pausedState.current = false
     setIndex(i)
     setProgress(0)
     setRun((r) => r + 1)
   }, [])
+
+  const { index: slideIndex } = useSlide()
+  // tell the presenter window which demo segment is running
+  const step = Math.round(progress * 50)
+  useEffect(() => {
+    if (!active || still) return
+    post({ type: 'demo', slide: slideIndex, cue: index, progress: step / 50, labels: cues.map((c) => c.label), paused: pausedState.current })
+  }, [active, still, slideIndex, index, step, cues])
+  useEffect(() => {
+    if (!active || still) return
+    const onCue = (e: Event) => {
+      const i = (e as CustomEvent<number>).detail
+      if (typeof i === 'number' && i >= 0 && i < cues.length) go(i)
+    }
+    const onPause = () => {
+      pausedState.current = !pausedState.current
+      post({ type: 'demo', slide: slideIndex, cue: index, progress: step / 50, labels: cues.map((c) => c.label), paused: pausedState.current })
+    }
+    window.addEventListener(CUE_EVENT, onCue)
+    window.addEventListener(PAUSE_EVENT, onPause)
+    return () => {
+      window.removeEventListener(CUE_EVENT, onCue)
+      window.removeEventListener(PAUSE_EVENT, onPause)
+    }
+  }, [active, still, cues, go, slideIndex, index, step])
 
   // reset when the slide is left / entered
   useEffect(() => {
@@ -63,6 +104,7 @@ export function Demo({ cues, children }: { cues: Cue[]; children: ReactNode }) {
       return
     }
     paused.current = false
+    pausedState.current = false
     setRun((r) => r + 1)
   }, [active])
 
@@ -102,10 +144,26 @@ export function Demo({ cues, children }: { cues: Cue[]; children: ReactNode }) {
         } catch {
           /* metadata not ready yet */
         }
-        if (!paused.current) v.play().catch(() => {})
+        if (paused.current) return
+        if (v.dataset.sound !== undefined) v.muted = !soundAllowed() || v.dataset.userMuted === '1'
+        v.play().catch(() => {
+          // autoplay with sound refused: fall back to muted playback
+          if (!v.muted) {
+            v.muted = true
+            v.play().catch(() => {})
+          }
+        })
       }
       if (v.readyState >= 1) begin()
       else v.addEventListener('loadedmetadata', begin, { once: true })
+      // watchdog: a play() that stalled (slow load, refused audio) gets one more try
+      const watchdog = window.setTimeout(() => {
+        if (done || paused.current || !v.paused) return
+        v.play().catch(() => {
+          v.muted = true
+          v.play().catch(() => {})
+        })
+      }, 1500)
       const toggle = () => {
         paused.current = !paused.current
         if (paused.current) v.pause()
@@ -114,6 +172,7 @@ export function Demo({ cues, children }: { cues: Cue[]; children: ReactNode }) {
       window.addEventListener(PAUSE_EVENT, toggle)
       return () => {
         done = true
+        clearTimeout(watchdog)
         v.removeEventListener('timeupdate', onTime)
         v.removeEventListener('ended', onEnd)
         v.removeEventListener('loadedmetadata', begin)
@@ -186,27 +245,26 @@ export function Cues({ className = '', style }: { className?: string; style?: CS
 }
 
 /**
- * A recorded clip. Rendered as a poster image in still mode. Shows a
- * "đã cắt thời gian chờ" badge around each cut point.
+ * A recorded clip, shown as a poster image in still mode. Clips with sound
+ * try to play unmuted (the presenter's key press counts as a user gesture);
+ * if the browser refuses, they play muted and offer a sound button.
  */
-export function Clip({ name, fit = 'cover', style, hud = true }: { name: ClipName; fit?: 'cover' | 'contain'; style?: CSSProperties; hud?: boolean }) {
+export function Clip({ name, fit = 'cover', style }: { name: ClipName; fit?: 'cover' | 'contain'; style?: CSSProperties }) {
   const { active, still, def } = useSlide()
   const { register, shown } = useDemo()
   const meta = CLIPS[name]
-  const [cut, setCut] = useState<number | null>(null)
   const ref = useRef<HTMLVideoElement | null>(null)
+  const [muted, setMuted] = useState(!meta.sound)
   const visible = shown === name
 
   useEffect(() => {
     const v = ref.current
-    if (!v || meta.joins.length === 0) return
-    const onTime = () => {
-      const hit = meta.joins.find((j) => v.currentTime >= j.at - 0.15 && v.currentTime < j.at + 2.6)
-      setCut(hit ? hit.sec : null)
-    }
-    v.addEventListener('timeupdate', onTime)
-    return () => v.removeEventListener('timeupdate', onTime)
-  }, [meta])
+    if (!v || !meta.sound) return
+    const sync = () => setMuted(v.muted)
+    v.addEventListener('volumechange', sync)
+    sync()
+    return () => v.removeEventListener('volumechange', sync)
+  }, [meta.sound])
 
   const layer: CSSProperties = { opacity: visible ? 1 : 0, transition: 'opacity .45s ease', objectFit: fit, ...style }
   if (still) return <img src={meta.poster} alt="" style={layer} />
@@ -219,21 +277,28 @@ export function Clip({ name, fit = 'cover', style, hud = true }: { name: ClipNam
         }}
         src={meta.src}
         poster={meta.poster}
-        muted
+        muted={!meta.sound || !soundAllowed()}
+        data-sound={meta.sound ? '' : undefined}
         playsInline
         preload={active ? 'auto' : 'metadata'}
         style={layer}
         aria-label={`Video demo: ${def.title}`}
       />
-      {visible && hud && (
-        <div className="dk-hud">
-          <span className="is-live">Quay màn hình hệ thống thật · 13/12/2026</span>
-        </div>
-      )}
-      {visible && (
-        <div className={`dk-cut ${cut ? 'is-on' : ''}`}>
-          ⏩ Đã cắt {cut?.toLocaleString('vi-VN')} giây chờ {meta.waited ?? ''}
-        </div>
+      {meta.sound && visible && (
+        <button
+          type="button"
+          className="dk-sound"
+          onClick={(e) => {
+            e.stopPropagation()
+            const v = ref.current
+            if (!v) return
+            v.muted = !v.muted
+            v.dataset.userMuted = v.muted ? '1' : ''
+            setMuted(v.muted)
+          }}
+        >
+          {muted ? 'Bật tiếng' : 'Tắt tiếng'}
+        </button>
       )}
     </>
   )

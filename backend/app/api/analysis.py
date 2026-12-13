@@ -100,6 +100,12 @@ def _context(request: Request) -> AnalysisContext:
     )
 
 
+def _egress(request: Request, result: dict[str, Any]) -> dict[str, Any]:
+    """AI Defense (TK): last check before web, app, extension and Telegram get a result."""
+    ai_defense = getattr(request.app.state, "ai_defense", None)
+    return ai_defense.egress(request, result) if ai_defense is not None else result
+
+
 @router.get("/health")
 async def health(request: Request) -> dict[str, Any]:
     """Liveness only: do not call DB, provider, model inference or threat services."""
@@ -670,7 +676,7 @@ async def analyze(request: Request) -> dict[str, Any]:
             context = _context(request)
             content_type = request.headers.get("content-type", "").split(";", 1)[0].lower()
             if content_type == "multipart/form-data":
-                return await _media(request, context)
+                return _egress(request, await _media(request, context))
             if content_type != "application/json":
                 raise _failure(415, "UNSUPPORTED_MEDIA_TYPE", "Chỉ nhận JSON hoặc multipart.")
             try:
@@ -709,8 +715,10 @@ async def analyze(request: Request) -> dict[str, Any]:
                 and text
                 and re.fullmatch(r"https?://\S+", text.strip(), re.I)
             ):
-                return await _job_posting_link(request, fields, context, text.strip())
-            return await _finish(request, prepared, context)
+                return _egress(
+                    request, await _job_posting_link(request, fields, context, text.strip())
+                )
+            return _egress(request, await _finish(request, prepared, context))
     except HTTPException:
         raise
     except TimeoutError:

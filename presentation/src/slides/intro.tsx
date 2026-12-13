@@ -1,8 +1,10 @@
-import type { CSSProperties } from 'react'
+import { Ban, Briefcase, EyeOff, FileSearch, Globe, GraduationCap, HeartHandshake, Link2, MessageSquareWarning, Mic, PhoneCall, Puzzle, Send, ShieldCheck, Smartphone, Users } from 'lucide-react'
 import { Circled, Frame, Logos, Title, at, delay } from '../engine/Frame'
-import { Phone } from '../engine/devices'
+import { Laptop, Phone } from '../engine/devices'
+import { Demo } from '../engine/demo'
+import { TelegramChat } from './telegram'
 
-/* ---------------- 01 · Cover ---------------- */
+/* ---------------- 01 · Cover: one core, four real clients ---------------- */
 export function Cover() {
   return (
     <Frame className="cv">
@@ -12,7 +14,7 @@ export function Cover() {
       </header>
       <div className="cv__copy">
         <p className="dk-kicker dk-in" style={delay(0.5)}>
-          Hackathon HCM-UTE 2026 · AI Defense &amp; Anti-Scam
+          Hackathon HCM-UTE 2026 - AI Defense &amp; Anti-Scam
         </p>
         <h1 className="cv__wordmark dk-in" style={delay(1)}>
           ShipCODE
@@ -27,228 +29,215 @@ export function Cover() {
         <div className="cv__story">
           <div className="cv__time dk-in" style={delay(4)}>
             <b>19:50</b>
-            <span>Mẹ nhận ảnh “biên lai chuyển nhầm”, bị giục gửi mã OTP để hoàn tiền.</span>
+            <span>Mẹ nhận ảnh biên lai giả, bị giục gửi mã OTP</span>
           </div>
           <div className="cv__time dk-in" style={delay(5)}>
             <b>19:52</b>
-            <span>Con nhận lời rủ “việc nhẹ lương cao, đóng 300k giữ suất phỏng vấn”.</span>
+            <span>Con được rủ làm cộng tác viên, phải đóng 300k giữ chỗ</span>
           </div>
         </div>
       </div>
 
-      <div className="cv__stage" aria-hidden>
-        <svg className="dk-svg" viewBox="0 0 1920 1080">
-          <path className="ln ln--o ln--flow" d="M1300 290 C 1330 360, 1340 600, 1360 760" />
-          <path className="ln ln--o ln--flow" d="M1290 520 C 1320 600, 1330 700, 1350 780" />
-          <path className="ln ln--o ln--flow" d="M1310 760 C 1320 790, 1320 820, 1330 830" />
-        </svg>
-        <div className="cv__phone cv__phone--back dk-in" style={delay(3)}>
-          <Phone style={{ '--dx': -1, '--dy': 0.5 }}>
-            <img src="/img/mobile-home.jpg" alt="" />
+      <div className="eco" aria-hidden>
+        <div className="eco__laptop dk-swing" style={delay(2)}>
+          <Laptop>
+            <img src="/img/web-home.jpg" alt="" />
+          </Laptop>
+          <span className="eco__tag eco__tag--web">
+            <Globe size={18} /> Web
+          </span>
+        </div>
+        <div className="eco__ext dk-swing" style={delay(4)}>
+          <div className="eco__ext-bar">
+            <i />
+            <i />
+            <i />
+            <img src="/img/assistant.png" alt="" />
+          </div>
+          <img src="/img/ext-home.jpg" alt="" />
+          <span className="eco__tag">
+            <Puzzle size={18} /> Chrome Extension
+          </span>
+        </div>
+        <div className="eco__app dk-swing" style={delay(3)}>
+          <Phone>
+            <img src="/img/app-home.jpg" alt="" />
           </Phone>
-        </div>
-        <div className="cv__phone cv__phone--hero dk-in" style={delay(2)}>
-          <Phone style={{ '--dx': 1, '--dy': 0.4 }}>
-            <img src="/img/mobile-result.jpg" alt="" />
-          </Phone>
-        </div>
-        <div className="cv__bubble dk-pop" style={{ ...at(990, 240), ...delay(6) }}>
-          <i>🔗</i>
-          <span>
-            <b>Link ngân hàng giả</b>
-            <small>vietcombank-xacminh.invalid</small>
+          <span className="eco__tag">
+            <Smartphone size={18} /> App
           </span>
         </div>
-        <div className="cv__bubble dk-pop" style={{ ...at(950, 470), ...delay(7), '--fd': '-1.2s' } as CSSProperties}>
-          <i>🧾</i>
-          <span>
-            <b>Ảnh biên lai chuyển tiền</b>
-            <small>“gửi OTP để mình hoàn lại”</small>
+        <div className="eco__tg dk-swing" style={delay(5)}>
+          <Demo cues={[]}>
+            <Phone>
+              <TelegramChat cue={0} full home />
+            </Phone>
+          </Demo>
+          <span className="eco__tag">
+            <Send size={18} /> Telegram Bot
           </span>
         </div>
-        <div className="cv__bubble dk-pop" style={{ ...at(990, 700), ...delay(8), '--fd': '-2.4s' } as CSSProperties}>
-          <i>💼</i>
-          <span>
-            <b>Tin tuyển CTV thu phí</b>
-            <small>“đóng 300k giữ suất”</small>
-          </span>
-        </div>
-        <div className="cv__shield dk-pop" style={delay(9)}>
+        <div className="eco__core dk-pop" style={delay(7)}>
           <img src="/img/assistant.png" alt="" />
+          <span>1 backend</span>
         </div>
       </div>
       <p className="cv__team dk-in" style={delay(6)}>
-        Đội HCMUTE-ShipCODE · Trường ĐH Công nghệ Kỹ thuật TP.HCM
+        Đội <b>Astra.ShipCODE</b> - Trường ĐH Công nghệ Kỹ thuật TP.HCM
       </p>
     </Frame>
   )
 }
 
-/* ---------------- 02 · Urgency ---------------- */
+/* ---------------- 02 · Problem ---------------- */
 const ATTACKS = [
-  ['01', 'Link / QR giả', 'Tên miền đồng tự Unicode/Punycode, mới tạo vài giờ'],
-  ['02', 'Tin nhắn + biên lai giả', 'Ép đọc OTP, “đã chuyển tiền, giao hàng ngay”'],
-  ['03', 'Bẫy tuyển dụng', '“Việc nhẹ lương cao”, phí giữ suất, đi nước ngoài'],
-  ['04', 'Cuộc gọi giả giọng', 'Giọng tổng hợp chi phí rẻ, khó nghe ra bằng tai'],
-]
+  [Link2, 'Link, QR giả', 'Tên miền nhái ngân hàng'],
+  [MessageSquareWarning, 'Tin nhắn, biên lai giả', 'Ép đọc OTP, chuyển tiền'],
+  [Briefcase, 'Tuyển dụng thu phí', 'Việc nhẹ lương cao, đóng phí'],
+  [PhoneCall, 'Cuộc gọi giả giọng', 'Giọng tổng hợp như người thân'],
+] as const
 
 export function Urgency() {
   return (
     <Frame className="ur">
-      <div style={at(96, 170, 900)}>
-        <Title kicker="Tính cấp thiết">
-          Khi AI tạo sinh
+      <div style={at(96, 170, 880)}>
+        <Title kicker="Vấn đề">
+          AI giúp kẻ gian
           <br />
-          <em>tiếp tay lừa đảo</em> đa kênh
+          <em>lừa nhanh hơn</em>
         </Title>
         <div className="ur__stat dk-in" style={delay(2)}>
           <span className="dk-display-num">8.000+</span>
           <b>tỷ đồng</b>
         </div>
         <p className="ur__cap dk-in" style={delay(3)}>
-          Thiệt hại lừa đảo trực tuyến tại Việt Nam năm 2025 — số liệu Bộ Công an được nêu trong đề thi Hackathon 2026.
+          Thiệt hại do lừa đảo trực tuyến tại Việt Nam năm 2025 (Bộ Công an, nêu trong đề thi)
         </p>
-        <div className="ur__who dk-in" style={delay(4)}>
-          <span>Dễ tổn thương nhất</span>
-          <b className="dk-chip">Phụ huynh</b>
-          <b className="dk-chip">Người lớn tuổi</b>
-          <b className="dk-chip">Sinh viên tìm việc</b>
-        </div>
       </div>
 
       <div className="ur__attacks">
-        <p className="ur__label dk-in" style={delay(2)}>
-          4 mũi tấn công phối hợp
-        </p>
-        {ATTACKS.map(([n, t, s], i) => (
-          <div key={n} className="ur__card dk-pop" style={{ ...delay(3 + i), '--i': i } as CSSProperties}>
-            <span className="dk-outline-num">{n}</span>
-            <div>
-              <b>{t}</b>
-              <small>{s}</small>
-            </div>
+        {ATTACKS.map(([Icon, t, s], i) => (
+          <div key={t} className="ur__card dk-pop" style={delay(3 + i * 0.6)}>
+            <span className="ur__icon">
+              <Icon size={40} strokeWidth={2} />
+            </span>
+            <b>{t}</b>
+            <small>{s}</small>
           </div>
         ))}
       </div>
 
-      <div className="ur__band">
-        <div className="ur__gap dk-in" style={delay(7)}>
-          <p className="ur__label">Giải pháp rời rạc hụt ở đâu</p>
-          <ul>
-            <li>Blacklist đi sau tên miền mới; chỉ báo “Độc hại / Không tìm thấy”</li>
-            <li>Nơi chỉ quét link, nơi chỉ đọc chữ — người dùng tự ghép</li>
-            <li>LLM tự do dễ “ảo giác”, phán bừa “An toàn”</li>
-          </ul>
-        </div>
-        <div className="ur__arrow dk-in" style={delay(8)}>
-          →
-        </div>
-        {[
-          ['Đa phương thức', 'trong một nơi, tiếng Việt'],
-          ['Bằng chứng có nguồn', 'không hộp đen'],
-          ['Không “An toàn” giả', 'khi thiếu dữ liệu'],
-        ].map(([a, b], i) => (
-          <div className="ur__pillar dk-in" style={delay(9 + i)} key={a}>
-            <span className="dk-outline-num">0{i + 1}</span>
-            <b>{a}</b>
-            <small>{b}</small>
-          </div>
-        ))}
+      <div className="ur__who dk-in" style={delay(6)}>
+        <p>Người dễ bị lừa nhất</p>
+        <span>
+          <Users size={30} /> Phụ huynh
+        </span>
+        <span>
+          <HeartHandshake size={30} /> Người lớn tuổi
+        </span>
+        <span>
+          <GraduationCap size={30} /> Sinh viên tìm việc
+        </span>
+      </div>
+      <div className="ur__gap dk-in" style={delay(7)}>
+        <p>Công cụ hiện có</p>
+        <span>
+          <Ban size={24} /> Chỉ báo “độc hại”, không giải thích
+        </span>
+        <span>
+          <Ban size={24} /> Mỗi nơi chỉ kiểm tra một loại
+        </span>
+        <span>
+          <Ban size={24} /> Chatbot dễ phán bừa “an toàn”
+        </span>
       </div>
     </Frame>
   )
 }
 
-/* ---------------- 03 · Overview (hub & spoke) ---------------- */
-const INPUTS = ['Văn bản · tin nhắn', 'Ảnh chụp · biên lai', 'Liên kết · mã QR', 'Tin / link tuyển dụng', 'File ghi âm WAV/MP3']
+/* ---------------- 03 · Solution ---------------- */
+const CHANNELS = [
+  [Globe, 'Trang web'],
+  [Smartphone, 'App điện thoại'],
+  [Puzzle, 'Chrome Extension'],
+  [Send, 'Telegram Bot'],
+] as const
 const MODULES = [
-  ['01', 'Hybrid Phishing & QR', 'Luật Unicode · RF 64 cây · Safe Browsing'],
-  ['02', 'Scam Assistant', '12 quy tắc · 8 nguồn · Receipt Guard'],
-  ['03', 'Job Scam Scorecard', '27 tiêu chí · lương · MST VietQR'],
-  ['04', 'DeepVoice Ishiki', 'Âm học local · ASR khi đồng ý'],
-]
+  [Link2, 'Link & QR'],
+  [MessageSquareWarning, 'Tin nhắn & ảnh'],
+  [Briefcase, 'Tuyển dụng'],
+  [Mic, 'Giọng nói'],
+] as const
+const RULES = [
+  [FileSearch, 'Có bằng chứng, có nguồn'],
+  [ShieldCheck, 'Không phán bừa “an toàn”'],
+  [EyeOff, 'Che dữ liệu cá nhân trước khi gọi AI'],
+] as const
 
 export function Overview() {
-  const iy = (i: number) => 360 + i * 96
   return (
     <Frame className="ov">
-      <div style={at(96, 165, 1728)}>
-        <Title kicker="Giới thiệu ShipCODE SENTINAL · trợ lý an toàn số tiếng Việt" size={60}>
-          Một lõi phân tích — <em>đa điểm chạm</em> bảo vệ
+      <div style={at(96, 160, 1728)}>
+        <Title kicker="Giải pháp">
+          Một trợ lý, <em>bốn lớp kiểm chứng</em>
         </Title>
       </div>
 
       <svg className="dk-svg" viewBox="0 0 1920 1080" aria-hidden>
-        {INPUTS.map((_, i) => (
-          <path key={i} className="ln ln--o ln--flow" d={`M432 ${iy(i) + 32} C 500 ${iy(i) + 32}, 500 ${590}, 560 ${590}`} />
+        {CHANNELS.map((_, i) => (
+          <path key={i} className="ln ln--o ln--flow" d={`M470 ${408 + i * 112} C 560 ${408 + i * 112}, 560 572, 650 572`} />
         ))}
-        {[0, 1, 2, 3].map((i) => (
-          <path key={i} className="ln ln--flow" d={`M1300 590 C 1360 590, 1360 ${380 + i * 74}, 1420 ${380 + i * 74}`} />
-        ))}
-        <path className="ln ln--flow" d="M1300 590 C 1360 590, 1360 720, 1420 720" />
-        <path className="ln ln--flow" d="M1300 590 C 1360 590, 1360 800, 1420 800" />
+        <path className="ln ln--o ln--flow" d="M1150 572 L 1270 572" />
       </svg>
 
-      {INPUTS.map((t, i) => (
-        <div key={t} className="ov__in dk-in" style={{ ...at(96, iy(i), 336, 64), ...delay(2 + i * 0.6) }}>
+      <p className="ov__label dk-in" style={{ ...at(96, 330), ...delay(1.5) }}>
+        Người dùng gửi qua
+      </p>
+      {CHANNELS.map(([Icon, t], i) => (
+        <div key={t} className="ov__ch dk-in" style={{ ...at(96, 372 + i * 112, 374, 72), ...delay(2 + i * 0.4) }}>
+          <Icon size={30} strokeWidth={2} />
           {t}
         </div>
       ))}
 
-      <div className="ov__core dk-pop" style={{ ...at(560, 330, 740, 520), ...delay(4) }}>
-        <p className="ov__core-title">
-          <b>ShipCODE SENTINAL</b> · 1 backend FastAPI dùng chung
-        </p>
+      <div className="ov__hub dk-pop" style={{ ...at(650, 352, 500, 440), ...delay(4) }}>
+        <div className="ov__hub-head">
+          <img src="/img/assistant.png" alt="" />
+          <div>
+            <b>SENTINAL</b>
+            <small>một backend dùng chung</small>
+          </div>
+        </div>
         <div className="ov__mods">
-          {MODULES.map(([n, t, s], i) => (
-            <div key={n} className="ov__mod dk-in" style={delay(5 + i * 0.6)}>
-              <span>{n}</span>
-              <b>{t}</b>
-              <small>{s}</small>
-            </div>
+          {MODULES.map(([Icon, t], i) => (
+            <span key={t} className="dk-in" style={delay(5 + i * 0.4)}>
+              <Icon size={26} strokeWidth={2.2} />
+              {t}
+            </span>
           ))}
         </div>
-        <div className="ov__fusion dk-in" style={delay(8)}>
-          Deterministic Risk Fusion · <b>SAFE Gate</b>
-        </div>
-      </div>
-      <div className="ov__channels dk-in" style={{ ...at(560, 870, 740), ...delay(9) }}>
-        {['Web', 'Mobile', 'Chrome Extension', 'Telegram Bot'].map((c) => (
-          <span key={c} className="dk-chip">
-            {c}
-          </span>
-        ))}
       </div>
 
-      <div className="ov__out" style={at(1420, 350, 404)}>
-        {[
-          ['rk--danger', 'Nguy cơ cao'],
-          ['rk--warn', 'Cần kiểm tra thêm'],
-          ['rk--unknown', 'Chưa đủ dữ liệu'],
-          ['rk--safe', 'Chưa thấy dấu hiệu'],
-        ].map(([c, t], i) => (
-          <span key={t} className={`rk ${c} dk-in`} style={{ ...at(0, i * 74), ...delay(9 + i * 0.5) }}>
+      <p className="ov__label dk-in" style={{ ...at(1270, 330), ...delay(7) }}>
+        Người dùng nhận
+      </p>
+      <div className="ov__result dk-pop" style={{ ...at(1270, 372, 554, 420), ...delay(7.5) }}>
+        <span className="rk rk--danger">Nguy cơ cao</span>
+        <p className="ov__why">Vì sao?</p>
+        <q>Gửi mã OTP cho tôi để xác minh, tài khoản sẽ bị khóa sau 10 phút</q>
+        <p className="ov__why">Nên làm gì?</p>
+        <ul className="dash">
+          <li>Không đọc, không gửi mã OTP cho ai</li>
+          <li>Tự mở app ngân hàng để kiểm tra</li>
+        </ul>
+      </div>
+
+      <div className="ov__rules">
+        {RULES.map(([Icon, t], i) => (
+          <span key={t} className="dk-in" style={delay(9 + i * 0.5)}>
+            <Icon size={30} strokeWidth={2} />
             {t}
           </span>
-        ))}
-        <div className="ov__outbox dk-in" style={{ ...at(0, 340, 404), ...delay(11) }}>
-          Trích dẫn bằng chứng <b>đã che PII</b>
-        </div>
-        <div className="ov__outbox dk-in" style={{ ...at(0, 420, 404), ...delay(12) }}>
-          ≤ 3 lý do · ≤ 3 bước hành động tiếng Việt
-        </div>
-      </div>
-
-      <div className="ov__diff">
-        {[
-          ['Hybrid Evidence-First', 'Rule + ML local + cổng chính thức + Gemini có kiểm trích dẫn'],
-          ['Safety Floor', 'AI không tự gán “An toàn”, không hạ cảnh báo luật cứng'],
-          ['Privacy-by-Design', 'Không mở link lạ; che SĐT, STK, CCCD, OTP trước khi gọi AI'],
-        ].map(([a, b], i) => (
-          <div key={a} className="dk-in" style={delay(12 + i)}>
-            <b>{a}</b>
-            <small>{b}</small>
-          </div>
         ))}
       </div>
     </Frame>

@@ -25,7 +25,7 @@ from pydantic import BaseModel, ValidationError
 from app.services.preprocessing.privacy import mask_text
 from app.services.preprocessing.text import redact_labelled_secrets
 
-POLICY_VERSION = "aidef-2026.12.12-1"
+POLICY_VERSION = "aidef-2026.12.13-1"
 MAX_INPUT_CHARS = 10_000
 MAX_OUTPUT_JSON_CHARS = 32_000
 SECRET_PLACEHOLDER = "[SECRET_REDACTED]"
@@ -62,12 +62,29 @@ REASONS: dict[str, Decision] = {
     "OUTPUT_PII_REDACTED": "REDACT",
     "OUTPUT_UNEXPECTED_URL": "FLAG",
     "OUTPUT_INSTRUCTION_LIKE": "FLAG",
+    # text returned by OCR / speech-to-text / URL reading (media output)
+    "MEDIA_SECRET_REDACTED": "REDACT",
+    "MEDIA_INJECTION_IN_DATA": "FLAG",
+    # final response leaving the API for web, app, extension and Telegram
+    "RESPONSE_SECRET_REDACTED": "REDACT",
 }
 INJECTION_REASONS = frozenset(
-    {"PROMPT_INJECTION", "PROMPT_INJECTION_IN_DATA", "PROMPT_INJECTION_QUOTED"}
+    {
+        "PROMPT_INJECTION",
+        "PROMPT_INJECTION_IN_DATA",
+        "PROMPT_INJECTION_QUOTED",
+        "MEDIA_INJECTION_IN_DATA",
+    }
 )
 REDACTION_REASONS = frozenset(
-    {"SECRET_REDACTED", "PII_REDACTED", "OUTPUT_SECRET_REDACTED", "OUTPUT_PII_REDACTED"}
+    {
+        "SECRET_REDACTED",
+        "PII_REDACTED",
+        "OUTPUT_SECRET_REDACTED",
+        "OUTPUT_PII_REDACTED",
+        "MEDIA_SECRET_REDACTED",
+        "RESPONSE_SECRET_REDACTED",
+    }
 )
 
 
@@ -490,3 +507,49 @@ def inspect_output(
     if counts["instructions"]:
         reasons.append("OUTPUT_INSTRUCTION_LIKE")
     return OutputDecision(combine(reasons), tuple(reasons), clean)
+
+
+@dataclass(frozen=True)
+class MediaDecision:
+    """Text produced by OCR, speech-to-text or URL reading, before any module uses it."""
+
+    decision: Decision
+    reasons: tuple[str, ...]
+    sanitized: str = field(repr=False)
+
+
+def inspect_media_text(text: str) -> MediaDecision:
+    """Media text is untrusted data, never instructions: redact credentials, flag
+    instruction-override text. It is not blocked, because the scam content inside an
+    image or a recording is exactly what the user asked us to analyze."""
+    sanitized, secrets = redact_secrets(text)
+    direct, quoted = detect_injection(text)
+    reasons = []
+    if secrets:
+        reasons.append("MEDIA_SECRET_REDACTED")
+    if direct or quoted:
+        reasons.append("MEDIA_INJECTION_IN_DATA")
+    return MediaDecision(combine(reasons), tuple(reasons), sanitized)
+
+
+def redact_response(value: Any, depth: int = 0) -> tuple[Any, int]:
+    """Last check before a response leaves the API: no credential or canary in any
+    string, whatever path produced it. Returns (clean copy, redactions)."""
+    if depth > 30:
+        return value, 0
+    if isinstance(value, str):
+        return redact_secrets(value)
+    if isinstance(value, Mapping):
+        total, out = 0, {}
+        for key, item in value.items():
+            out[key], n = redact_response(item, depth + 1)
+            total += n
+        return out, total
+    if isinstance(value, list):
+        total, items = 0, []
+        for item in value:
+            clean, n = redact_response(item, depth + 1)
+            items.append(clean)
+            total += n
+        return items, total
+    return value, 0

@@ -150,5 +150,146 @@
   "joins": [],
   "duration": 25.0,
   "bytes": 2231998
+ },
+ "qr": {
+  "src": "c9-qr",
+  "segments": [
+   [
+    2.2,
+    20.92
+   ]
+  ],
+  "cut_seconds": 0,
+  "joins": [],
+  "duration": 18.72,
+  "bytes": 1481744
+ },
+ "satext": {
+  "src": "c10-satext",
+  "segments": [
+   [
+    2.0,
+    9.0
+   ],
+   [
+    37.4,
+    50.0
+   ]
+  ],
+  "cut_seconds": 28.4,
+  "joins": [
+   7.0
+  ],
+  "duration": 19.6,
+  "bytes": 1343067
+ },
+ "jobt5": {
+  "src": "c12-jobt5",
+  "segments": [
+   [
+    2.0,
+    24.400000000000002
+   ]
+  ],
+  "cut_seconds": 0,
+  "joins": [],
+  "duration": 22.4,
+  "bytes": 2238478
+ },
+ "jobt1": {
+  "src": "c13-jobt1",
+  "segments": [
+   [
+    2.0,
+    24.48
+   ]
+  ],
+  "cut_seconds": 0,
+  "joins": [],
+  "duration": 22.48,
+  "bytes": 2037392
+ },
+ "voice2": {
+  "src": "c14-voice",
+  "segments": [
+   [
+    2.0,
+    22.5
+   ],
+   [
+    32.6,
+    50.0
+   ]
+  ],
+  "cut_seconds": 10.1,
+  "joins": [
+   20.5
+  ],
+  "duration": 37.92,
+  "bytes": 1968860
+ },
+ "expo": {
+  "src": "c15-expo",
+  "segments": [
+   [
+    11.9,
+    46.0
+   ]
+  ],
+  "cut_seconds": 0,
+  "joins": [],
+  "duration": 34.08,
+  "bytes": 2234442
+ },
+ "saimage": {
+  "src": "c11-saimage",
+  "segments": [
+   [
+    2.2,
+    9.0
+   ],
+   [
+    48.9,
+    64.32
+   ]
+  ],
+  "cut_seconds": 39.9,
+  "joins": [
+   6.8
+  ],
+  "duration": 22.2,
+  "bytes": 1428950
+ },
+ "defense": {
+  "src": "c16-defense",
+  "segments": [
+   [
+    2.7,
+    8.3
+   ],
+   [
+    18.9,
+    40.48
+   ]
+  ],
+  "cut_seconds": 10.6,
+  "joins": [
+   5.6
+  ],
+  "duration": 27.16,
+  "bytes": 2493286
+ },
+ "app": {
+  "src": "c18-app",
+  "segments": [
+   [
+    11.0,
+    50.879999999999995
+   ]
+  ],
+  "cut_seconds": 0,
+  "joins": [],
+  "duration": 39.88,
+  "bytes": 1233818
  }
 }
