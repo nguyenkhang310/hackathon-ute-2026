@@ -1,6 +1,50 @@
 # Hiểu và thuyết trình module Job Scam Detection
 
-**Sản phẩm:** ShipCODE SENTINAL · **Ngày rà:** 13/12/2026 · **Phạm vi:** code đã commit trên `Long_fix` tại `9e4d1fe` và kết quả thử được ghi riêng. Checkout có thay đổi Job/UI chưa commit từ đợt phát triển đã dừng; tài liệu này không coi các thay đổi đó là tính năng đã bàn giao. Tài liệu giải thích chức năng hiện có, không thay [API contract](../../../docs/api.md), [quy tắc nhóm](../../../AGENTS.md) hay [kết quả kiểm thử](job-scam-manual-test-cases.md).
+**Vị trí file hướng dẫn này, tính từ thư mục gốc repo:** `backend/architecture-integration/long/job-scam-module-explained.md`. File ca thử và kịch bản nhập liệu nằm cạnh nó: [`backend/architecture-integration/long/job-scam-manual-test-cases.md`](job-scam-manual-test-cases.md).
+
+**Sản phẩm:** ShipCODE SENTINAL · **Ngày rà:** 13/12/2026 · **Phạm vi:** giải thích source đang thấy trong checkout `Long_fix`; kết quả T1–T5 là lần thử đã ghi riêng, không phải kết quả chạy lại sau khi sửa tài liệu. Checkout có thay đổi Job/UI chưa commit từ đợt phát triển đã dừng; tài liệu này không coi các thay đổi đó là tính năng đã bàn giao. Tài liệu không thay [API contract](../../../docs/api.md), [quy tắc nhóm](../../../AGENTS.md) hay [kết quả kiểm thử](job-scam-manual-test-cases.md).
+
+## Bản đồ file: tìm ở đâu, dùng để làm gì?
+
+Mọi đường dẫn dưới đây tính từ **thư mục gốc `D:\hackathon-ute-2026`**. `backend/architecture-integration/long/` chỉ chứa tài liệu bàn giao; code chạy thật ở `backend/app/`, giao diện ở `frontend/web/src/`. **Module** là một phần mềm xử lý riêng trong backend, không phải mô hình AI tự huấn luyện. Gemini là mô hình bên ngoài được gọi khi người vận hành bật và cấu hình dịch vụ.
+
+| Đường dẫn file | Vai trò trong đường chạy Web → API |
+| --- | --- |
+| [`frontend/web/src/components/AnalysisScreen.tsx`](../../../frontend/web/src/components/AnalysisScreen.tsx) | Nhận chữ, ảnh hoặc link ở tab Tuyển dụng; gắn `module_hint=job_scam`. |
+| [`frontend/web/src/lib/analysisClient.ts`](../../../frontend/web/src/lib/analysisClient.ts) | Gửi yêu cầu HTTP tới `/api/v1/analyze`; HTTP là cách Web trao đổi dữ liệu với backend. |
+| [`backend/app/main.py`](../../app/main.py) | Tạo ứng dụng FastAPI, đăng ký API và cấu hình provider AI/quyền xử lý ảnh. |
+| [`backend/app/api/analysis.py`](../../app/api/analysis.py) | Kiểm yêu cầu, chọn nhánh chữ/ảnh/link, gọi Job và Phishing khi cần, rồi ghép mức cảnh báo chung. |
+| [`backend/app/services/preprocessing/files.py`](../../app/services/preprocessing/files.py) và [`backend/app/services/preprocessing/image.py`](../../app/services/preprocessing/image.py) | Kiểm file ảnh PNG/JPEG có thể xử lý; nếu được bật, nhờ provider chép chữ nhìn thấy trong ảnh. OCR là bước **ảnh → chữ**, chưa phải kết luận lừa đảo. |
+| [`backend/app/services/preprocessing/text.py`](../../app/services/preprocessing/text.py) và [`backend/app/services/preprocessing/privacy.py`](../../app/services/preprocessing/privacy.py) | Tách URL/thực thể và che dữ liệu nhạy cảm ở đường chạy HTTP chung. |
+| [`backend/app/services/ai_provider/provider.py`](../../app/services/ai_provider/provider.py) | Adapter Gemini chung được HTTP dùng khi đã cấu hình; module Job không tự huấn luyện model. |
+| [`backend/app/services/context.py`](../../app/services/context.py) | Giữ cấu hình lần phân tích, hàm che dữ liệu, thời hạn và ngân sách gọi AI. |
+| [`backend/app/services/analysis.py`](../../app/services/analysis.py) | Gọi `JobScamModule.assess()`, tra MST có điều kiện, chấm scorecard và chuyển báo cáo Job thành JSON API. |
+| [`backend/app/schemas/analysis.py`](../../app/schemas/analysis.py) và [`backend/app/schemas/http.py`](../../app/schemas/http.py) | Định nghĩa dữ liệu đầu vào/kết quả nội bộ và các trường JSON trả cho Web. |
+| [`frontend/web/src/lib/types.ts`](../../../frontend/web/src/lib/types.ts), [`frontend/web/src/lib/apiResponse.ts`](../../../frontend/web/src/lib/apiResponse.ts), [`frontend/web/src/lib/jobScore.ts`](../../../frontend/web/src/lib/jobScore.ts) | Định nghĩa kiểu dữ liệu, kiểm JSON nhận được và chuẩn bị cách diễn giải chỉ số Job trên Web. |
+| [`frontend/web/src/components/ResultCard.tsx`](../../../frontend/web/src/components/ResultCard.tsx), [`frontend/web/src/components/JobDetails.tsx`](../../../frontend/web/src/components/JobDetails.tsx) | Hiện mức cảnh báo chung, điểm Job, bằng chứng, mục thông tin còn thiếu và bước tự kiểm tra. |
+
+Các file nghiệp vụ dưới đây **đều nằm trong `backend/app/modules/job_scam/`**; tên đầy đủ của mỗi file là thư mục đó cộng với tên ở cột đầu:
+
+| File trong `backend/app/modules/job_scam/` | Tác dụng cụ thể |
+| --- | --- |
+| [`service.py`](../../app/modules/job_scam/service.py) | Điều phối phân tích nội dung, trích dữ kiện và đối chiếu, rồi tạo `JobReport`. |
+| [`domain.py`](../../app/modules/job_scam/domain.py) | Định nghĩa `JobSubmission`, thông tin trích được (`JobFacts`) và báo cáo Job. |
+| [`rules.py`](../../app/modules/job_scam/rules.py) | Dò yêu cầu tiền, OTP, đổi kênh... bằng mẫu câu có xét ngữ cảnh; file tên `rules.py` **có chữ s**, không có `rule.py`. |
+| [`textnorm.py`](../../app/modules/job_scam/textnorm.py) | Hỗ trợ chuẩn hóa chữ tiếng Việt cho bước dò mẫu, hạn chế bắt nhầm. |
+| [`semantic.py`](../../app/modules/job_scam/semantic.py) | Quy định AI phải trả mã dấu hiệu, đoạn trích nguyên văn và nhận xét về rule có thể bắt nhầm. |
+| [`detector.py`](../../app/modules/job_scam/detector.py) | Ghép rule với kết quả AI, kiểm đoạn trích, che dữ liệu nhạy cảm và trả `Signal`/`ModuleResult`. |
+| [`local.py`](../../app/modules/job_scam/local.py) | Trích tên công ty, vị trí, email/domain, URL, lương, MST; che một số dữ liệu nhạy cảm trong chữ. |
+| [`posting_page.py`](../../app/modules/job_scam/posting_page.py) | Thử đọc chữ từ **link bài tuyển dụng công khai người dùng dán**. Đọc được bài không đồng nghĩa đã xác minh bài. |
+| [`references.json`](../../app/modules/job_scam/references.json) và [`verification.py`](../../app/modules/job_scam/verification.py) | Lưu và dùng danh mục kênh doanh nghiệp để so domain/email/URL trong tin; kết quả chỉ có giá trị trong phạm vi kênh đã lưu. |
+| [`sources.py`](../../app/modules/job_scam/sources.py) | Client đọc **cổng tuyển dụng đã đăng ký** khi CLI bật `--verify-live`; HTTP hiện không bật bước đọc cổng này. Khác với `posting_page.py`. |
+| [`taxcode.py`](../../app/modules/job_scam/taxcode.py) | Tra MST qua VietQR khi tin ghi MST và dịch vụ khả dụng; lỗi tra cứu nghĩa là chưa kiểm được. |
+| [`criteria_vi.json`](../../app/modules/job_scam/criteria_vi.json) | Lưu 27 tiêu chí, điểm, ngưỡng và link căn cứ tham khảo; không tải lại luật mỗi request. |
+| [`wage_market.json`](../../app/modules/job_scam/wage_market.json) và [`wage.py`](../../app/modules/job_scam/wage.py) | Mốc lương theo nhóm nghề lưu sẵn và code đọc/quy đổi/so mức lương trong tin. |
+| [`scorecard.py`](../../app/modules/job_scam/scorecard.py) | Ánh xạ dấu hiệu sang tiêu chí, cộng trọng số thành chỉ số 0–100 và tính 5 mục thông tin có nêu/chưa thấy. |
+| [`__main__.py`](../../app/modules/job_scam/__main__.py), [`config.py`](../../app/modules/job_scam/config.py), [`ai.py`](../../app/modules/job_scam/ai.py), [`image.py`](../../app/modules/job_scam/image.py) | Đường chạy Job độc lập bằng CLI: nhận lệnh/cấu hình, adapter Gemini riêng và kiểm ảnh riêng. HTTP dùng provider và xử lý ảnh chung ở `backend/app/`. |
+| [`demo.py`](../../app/modules/job_scam/demo.py), [`fixtures/`](../../app/modules/job_scam/fixtures/), [`tests/`](../../app/modules/job_scam/tests/) | Dữ liệu giả lập và kiểm thử; không phải nguồn tin thật được tra cho mỗi người dùng. |
+
+Hai file đang mở trong `docs/` là `docs/dataset_info.json` và `docs/dataset_manifest.jsonl`; chúng **không nằm trên đường chạy chấm một tin của module Job** được mô tả ở đây.
 
 ## 1. Nói ngắn gọn trong 30 giây
 
@@ -15,11 +59,11 @@ flowchart TD
   A[Web hoặc Telegram: chữ, ảnh, link] --> B[HTTP /api/v1/analyze]
   B --> C{Đầu vào}
   C -->|Chữ| D[Nội dung tuyển dụng]
-  C -->|Ảnh| E[Kiểm file; đọc chữ bằng Gemini khi được bật]
+  C -->|Ảnh| E[Kiểm JPG/PNG; Gemini chép chữ nếu bật xử lý ảnh]
   C -->|Link bài tuyển dụng| F[Thử đọc JSON-LD/HTML; có thể dùng Gemini URL Context]
   E --> D
   F --> D
-  D --> G[Rule theo ngữ cảnh + AI đọc/nghiệm lại nếu khả dụng]
+  D --> G[Rule theo ngữ cảnh; AI xem lại nếu được bật]
   D --> H[Trích tên, vị trí, lương, MST và kênh liên hệ]
   G --> I[Signal và đoạn chữ làm bằng chứng]
   H --> J[Scorecard; mốc lương; tra MST có điều kiện]
@@ -31,6 +75,14 @@ flowchart TD
   M --> L
   L --> N[Web: điểm, lý do, giới hạn, bước tự xác minh]
 ```
+
+**Đọc sơ đồ theo thứ tự file:**
+
+1. `AnalysisScreen.tsx` lấy nội dung người dùng nhập; `analysisClient.ts` gửi qua HTTP. HTTP là giao thức trao đổi dữ liệu giữa Web và backend, không phải thuật toán nhận diện lừa đảo.
+2. `api/analysis.py` kiểm kiểu đầu vào. Với ảnh, `preprocessing/files.py` kiểm file JPG/PNG, dung lượng và kích thước; `preprocessing/image.py` nhờ Gemini chép chữ khi server cho phép xử lý ảnh ngoài. Đây là OCR (*nhận chữ từ ảnh*), chưa đánh giá tin. Với link, `posting_page.py` thử lấy chữ trên trang công khai. Cả ba nhánh cố đưa về **văn bản cần kiểm**.
+3. `service.py` đưa văn bản cho `detector.py`. File này chạy `rules.py`; nếu provider được bật và còn ngân sách, nó nhờ AI đọc thêm theo mẫu trong `semantic.py`. Riêng đường **Dán link** hiện tắt lượt AI phân tích nội dung sau khi đã đọc trang/URL Context, nên chấm bằng rule cục bộ.
+4. `local.py` lấy dữ kiện được **tin tự khai**; `verification.py` so kênh liên hệ với `references.json`. Khi có MST và tra cứu được, `taxcode.py` cung cấp kết quả VietQR. `wage.py` so mức lương nêu trong tin với mốc lưu sẵn. Không có dữ kiện hoặc dịch vụ không phản hồi thì ghi chưa kiểm được.
+5. `scorecard.py` lấy dấu hiệu và dữ kiện, đọc trọng số/nguồn tham khảo ở `criteria_vi.json`, tính điểm Job. `services/analysis.py` tạo lời giải thích và JSON. `api/analysis.py` ghép thêm Phishing nếu có URL; `ResultCard.tsx` và `JobDetails.tsx` mới hiển thị cảnh báo cho người dùng.
 
 **Phân biệt hai việc dễ nhầm:** *đọc bài từ link* chỉ lấy nội dung bài được gửi để chấm; *xác minh bài đăng* đòi hỏi đối chiếu bài đó với nguồn tuyển dụng độc lập. HTTP hiện dùng danh mục tham chiếu cho kênh liên hệ nhưng không bật client đọc cổng tuyển dụng doanh nghiệp trực tiếp trong `job_result()`; CLI có lựa chọn `--verify-live` với host được duyệt. Vì vậy đọc được link chưa đồng nghĩa xác minh bài đăng. Xem [HTTP Job adapter](../../app/services/analysis.py), [module service](../../app/modules/job_scam/service.py) và [CLI](../../app/modules/job_scam/README.md).
 
@@ -47,12 +99,14 @@ Web/API dùng cùng `AnalysisResponse`; Job là một module bên trong. Nội d
 
 ## 4. Chữ được phân tích như thế nào?
 
-1. **Rule cục bộ** trong [`rules.py`](../../app/modules/job_scam/rules.py) tìm hành vi cụ thể, có xét bối cảnh tuyển dụng, phủ định, câu cảnh báo và quan hệ giữa các câu. Ví dụ “không thu phí” không nên bị hiểu thành đòi phí; “nạp tiền để mở nhiệm vụ” là yêu cầu ứng viên trả tiền. Lương cao hoặc dùng Telegram riêng lẻ chưa đủ kết luận lừa đảo.
+1. **Rule cục bộ** trong [`rules.py`](../../app/modules/job_scam/rules.py) chia tin thành câu/đoạn, chuẩn hóa chữ tiếng Việt rồi tìm **quan hệ giữa hành động và điều kiện tuyển dụng**: ai phải trả, phải đưa gì, để được nhận việc/làm nhiệm vụ hay rút hoa hồng. Nó xét phủ định, lời khuyên phòng tránh, trích dẫn để hỏi và câu liền nhau. Vì vậy “công ty không thu phí” không bị hiểu thành đòi phí; riêng chữ “Zalo” hoặc một mức lương cao chưa đủ kết luận lừa đảo.
 2. **AI đọc/nghiệm lại** khi server cho phép gọi Gemini. Nó trích hành vi hướng vào ứng viên, sao chép đoạn chữ làm bằng chứng, và nhận xét lại các rule có thể bắt nhầm. Schema không cho AI tự đặt `risk`, `score`, `hard` hay `source`. Backend kiểm đoạn trích có nằm trong nội dung đã xử lý; đầu ra sai schema/bằng chứng bị loại. AI không tự được cấp quyền tìm web trong bước đọc nội dung Job. Xem [`semantic.py`](../../app/modules/job_scam/semantic.py), [`detector.py`](../../app/modules/job_scam/detector.py), [`ai.py`](../../app/modules/job_scam/ai.py).
 3. **Che dữ liệu và trích facts.** Hệ thống che số điện thoại, tài khoản, URL nhạy cảm và một số PII trước khi trả bằng chứng hoặc gửi chữ sang AI. Nó trích tên công ty, vị trí, email domain, link ứng tuyển, lương, MST nếu thấy. Regex không che được mọi PII; ảnh gốc là trường hợp riêng như mục 3. Xem [`local.py`](../../app/modules/job_scam/local.py).
 4. **Lỗi AI không xóa cảnh báo rule.** HTTP thử phân tích đầy đủ; nếu lỗi/timeout/quota, thử lại chế độ chỉ rule để vẫn trả scorecard và ghi giới hạn. Nếu cả hai lần không xử lý được, trả `UNKNOWN` với hướng dẫn thử lại. Budget chung tối đa ba lượt gọi dịch vụ/case và deadline HTTP 60 giây. Xem [`job_result()`](../../app/services/analysis.py) và [`AnalysisContext`](../../app/services/context.py).
 
 Các tín hiệu có mã, mức độ, nguồn phát hiện (`rule`, `model`, `reputation` hoặc `scorecard`) và đoạn bằng chứng đã che nếu có. **Đoạn bằng chứng** là phần của tin đã phân tích hoặc dữ liệu tra cứu; **link căn cứ** ở scorecard là tham khảo biên soạn sẵn. Hai loại này không giống nhau.
+
+**Ví dụ một cảnh báo hình thành:** câu “Ứng viên phải nạp 500.000 đồng để mở nhiệm vụ đầu tiên” có người bị yêu cầu là ứng viên, hành động là nạp tiền và mục đích là được làm nhiệm vụ. `rules.py` có thể phát `JOB_TASK_TOPUP` kèm chính câu đó; `detector.py` che thông tin nhạy cảm trong bằng chứng và để AI xem lại nếu có. `scorecard.py` ánh xạ mã này sang tiêu chí `TOPUP`, lấy trọng số trong `criteria_vi.json`, rồi `services/analysis.py` viết lý do/khuyến nghị cho API. Câu “Không nạp tiền để nhận việc” là lời phủ định, không được xử lý như cùng một yêu cầu. **Dấu hiệu** là căn cứ để cảnh báo và tự kiểm tra, chưa chứng minh danh tính hoặc ý đồ của người đăng.
 
 ## 5. Điểm số và nhãn được tạo ra như thế nào?
 
