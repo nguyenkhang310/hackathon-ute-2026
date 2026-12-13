@@ -18,18 +18,31 @@ Không cần backend khi trình chiếu: mọi video/ảnh nằm trong `public/`
 
 | Phím / nút | Tác dụng |
 | --- | --- |
-| → ← Space PageUp/PageDown, vuốt trên điện thoại | Sang / lùi slide |
-| Bấm vào laptop/điện thoại | Phóng to phẳng video để đọc rõ; bấm lại hoặc Esc để thu |
-| Bấm một mục 01/02/03 | Nhảy tới đoạn demo đó |
+| → ← PageDown PageUp Space, bấm máy (clicker), vuốt trên điện thoại | Sang / lùi slide |
+| B hoặc . | Màn đen (bấm lại hoặc bấm sang slide để tắt) |
+| F5 (nút "play" của bấm máy) hoặc F | Toàn màn hình |
 | K | Dừng / phát demo của slide hiện tại |
-| Thanh điều khiển | Tự ẩn sau 1,8 giây không rê chuột hoặc khi chuột rời cửa sổ |
-| G | Lưới tất cả slide |
-| N | Ghi chú người nói (lời thuyết trình lấy từ outline) |
-| P | Mở cửa sổ chế độ người nói (slide hiện tại, slide kế, ghi chú, đồng hồ theo kế hoạch 10 phút); hai cửa sổ đồng bộ |
-| F | Toàn màn hình |
-| PDF | Mở `#print`, in/lưu PDF khổ 1920×1080 (bản tĩnh, video thay bằng ảnh) |
+| Bấm vào laptop/điện thoại | Phóng to video; bấm lại hoặc Esc để thu |
+| Bấm mục 01/02/03 | Nhảy tới đoạn demo đó |
+| G | Lưới tất cả slide · N (chữ hoa) ghi chú nhanh |
+| Thanh điều khiển | Tự ẩn sau 1,8 giây không rê chuột |
+| Tải PDF | Tải `ShipCODE-SENTINAL.pdf` dựng sẵn (21 trang, 1920×1080, video thay bằng ảnh) |
 
-Đường dẫn trực tiếp: `#slides/5`, `#presenter/5`, `#print`.
+## Trình chiếu 2 màn hình (máy chiếu + laptop)
+
+1. Mở link trên laptop đã cắm máy chiếu, bấm **Trình chiếu 2 màn hình**.
+   - Chrome/Edge có Window Management API: xin quyền một lần, slide tự toàn màn hình trên máy chiếu,
+     cửa sổ **Người nói** mở trên laptop.
+   - Không có API: kéo cửa sổ slide sang máy chiếu rồi bấm F.
+2. Cầm bấm máy, bấm trong cửa sổ Người nói (hoặc cửa sổ slide): hai cửa sổ luôn cùng slide.
+3. Cửa sổ Người nói có: slide đang chiếu và slide kế tiếp, lời thuyết trình (A+/A- đổi cỡ chữ),
+   đồng hồ đã nói, còn lại /10:00, thời gian của slide này, báo nhanh/chậm so với kế hoạch, giờ hiện tại,
+   các đoạn demo đang chạy trên máy chiếu (bấm hoặc phím 1-4 để nhảy đoạn), nút Màn đen, Dừng demo,
+   dải số slide để nhảy nhanh. Giờ bắt đầu tính từ lần bấm sang slide đầu tiên (T để dừng/chạy).
+4. Tiếng demo chỉ phát ở **một** cửa sổ slide (cửa sổ dùng gần nhất), nên không bị vang khi mở nhiều tab.
+   Chrome chỉ cho phát tiếng sau khi đã bấm vào cửa sổ slide ít nhất một lần; cửa sổ Người nói nhắc nếu chưa.
+
+Đường dẫn trực tiếp: `#slides/5`, `#presenter/5`, `#print` (xem/in tất cả slide, tự co theo cửa sổ).
 
 ## Deploy lên Vercel
 

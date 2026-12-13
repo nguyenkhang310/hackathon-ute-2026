@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { CLIPS, type ClipName } from './clips'
 import { useSlide } from './context'
+import { onSoundOwnerChange, post, soundAllowed } from './bus'
 
 export interface Cue {
   label: string
@@ -31,23 +32,17 @@ export const useDemo = () => {
   return v
 }
 
-/**
- * Only the window the presenter is using may play sound. Slides sync across
- * tabs (BroadcastChannel), so a second deck tab would otherwise play the same
- * voice a fraction later and sound like an echo.
- */
-export const soundAllowed = () => !document.hidden && document.hasFocus()
+export { soundAllowed }
 function syncSound() {
   for (const v of document.querySelectorAll<HTMLVideoElement>('video[data-sound]')) {
     if (!soundAllowed()) v.muted = true
     else if (v.dataset.userMuted !== '1') v.muted = false
   }
 }
-if (typeof window !== 'undefined') {
-  window.addEventListener('focus', syncSound)
-  window.addEventListener('blur', syncSound)
-  document.addEventListener('visibilitychange', syncSound)
-}
+if (typeof window !== 'undefined') onSoundOwnerChange(syncSound)
+
+/** Jump the visible slide's demo to cue N (sent by the presenter window). */
+export const CUE_EVENT = 'dk-demo-cue'
 
 /** Pause/resume the demo on the visible slide (keyboard "K"). */
 export const PAUSE_EVENT = 'dk-demo-toggle'
@@ -59,6 +54,8 @@ export function Demo({ cues, children }: { cues: Cue[]; children: ReactNode }) {
   const [progress, setProgress] = useState(0)
   const [run, setRun] = useState(0) // bump to restart the same cue
   const paused = useRef(false)
+  /** pause state as shown to the presenter window */
+  const pausedState = useRef(false)
 
   const register = useCallback((name: ClipName, el: HTMLVideoElement | null) => {
     if (el) videos.current.set(name, el)
@@ -67,10 +64,36 @@ export function Demo({ cues, children }: { cues: Cue[]; children: ReactNode }) {
 
   const go = useCallback((i: number) => {
     paused.current = false
+    pausedState.current = false
     setIndex(i)
     setProgress(0)
     setRun((r) => r + 1)
   }, [])
+
+  const { index: slideIndex } = useSlide()
+  // tell the presenter window which demo segment is running
+  const step = Math.round(progress * 50)
+  useEffect(() => {
+    if (!active || still) return
+    post({ type: 'demo', slide: slideIndex, cue: index, progress: step / 50, labels: cues.map((c) => c.label), paused: pausedState.current })
+  }, [active, still, slideIndex, index, step, cues])
+  useEffect(() => {
+    if (!active || still) return
+    const onCue = (e: Event) => {
+      const i = (e as CustomEvent<number>).detail
+      if (typeof i === 'number' && i >= 0 && i < cues.length) go(i)
+    }
+    const onPause = () => {
+      pausedState.current = !pausedState.current
+      post({ type: 'demo', slide: slideIndex, cue: index, progress: step / 50, labels: cues.map((c) => c.label), paused: pausedState.current })
+    }
+    window.addEventListener(CUE_EVENT, onCue)
+    window.addEventListener(PAUSE_EVENT, onPause)
+    return () => {
+      window.removeEventListener(CUE_EVENT, onCue)
+      window.removeEventListener(PAUSE_EVENT, onPause)
+    }
+  }, [active, still, cues, go, slideIndex, index, step])
 
   // reset when the slide is left / entered
   useEffect(() => {
@@ -81,6 +104,7 @@ export function Demo({ cues, children }: { cues: Cue[]; children: ReactNode }) {
       return
     }
     paused.current = false
+    pausedState.current = false
     setRun((r) => r + 1)
   }, [active])
 

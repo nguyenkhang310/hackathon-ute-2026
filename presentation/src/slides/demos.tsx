@@ -417,6 +417,7 @@ const LIVE_FLOW = [
 
 /** Slide-level sound switch for the clip inside the phone (keeps the app UI uncovered). */
 function SoundToggle() {
+  const { still } = useSlide()
   const [muted, setMuted] = useState(false)
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -425,6 +426,7 @@ function SoundToggle() {
     }, 400)
     return () => clearInterval(id)
   }, [])
+  if (still) return null
   return (
     <button
       type="button"
