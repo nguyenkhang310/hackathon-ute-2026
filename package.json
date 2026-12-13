@@ -1,0 +1,10 @@
+{
+  "name": "shipcode-sentinal",
+  "private": true,
+  "scripts": {
+    "demo": "node demo.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

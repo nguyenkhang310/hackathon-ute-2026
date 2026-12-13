@@ -13,7 +13,19 @@ if (!host || !privateIp(host) || !Number.isInteger(port) || port < 1024 || port 
   console.error('Cần Wi-Fi/LAN với IPv4 nội bộ. Có thể đặt SENTINAL_DEV_HOST và SENTINAL_DEV_PORT.'); process.exit(1);
 }
 const url = `http://${host}:${port}`;
-console.log(`Expo Go: exp://${host}:${port}\nAPI qua Metro: ${url}/api/v1\nĐiện thoại và máy tính cần cùng mạng.`);
+const expoUrl = `exp://${host}:${port}`;
+const require = createRequire(import.meta.url);
+console.log(`Expo Go: ${expoUrl}\nAPI qua Metro: ${url}/api/v1\nĐiện thoại và máy tính cần cùng mạng.`);
+
+function printQr() {
+  try {
+    const expoRequire = createRequire(require.resolve('expo/package.json'));
+    const cliRequire = createRequire(expoRequire.resolve('@expo/cli/package.json'));
+    cliRequire('./build/src/utils/qr.js').printQRCode(expoUrl).print();
+  } catch {
+    console.log(`Chưa in được QR. Mở liên kết trong Expo Go: ${expoUrl}`);
+  }
+}
 // Probe the port by binding it: on Windows a refused connect takes ~2 s, so a short fetch timeout misreads a free port as busy.
 const portFree = await new Promise(resolve => {
   const probe = createServer().once('error', () => resolve(false)).once('listening', () => probe.close(() => resolve(true)));
@@ -29,15 +41,7 @@ if (existing) {
   const manifest = await existing.json().catch(() => null);
   if (manifest?.extra?.expoClient?.slug === 'shipcode-sentinal' && manifest.extra?.expoClient?.hostUri === `${host}:${port}`) {
     console.log('Expo của app đang chạy. Quét mã QR bên dưới bằng Camera để mở Expo Go:');
-    try {
-      // Reuse the QR renderer shipped with our locked Expo CLI version.
-      const require = createRequire(import.meta.url);
-      const expoRequire = createRequire(require.resolve('expo/package.json'));
-      const cliRequire = createRequire(expoRequire.resolve('@expo/cli/package.json'));
-      cliRequire('./build/src/utils/qr.js').printQRCode(`exp://${host}:${port}`).print();
-    } catch {
-      console.log(`Chưa in được QR. Mở liên kết trong Expo Go: exp://${host}:${port}`);
-    }
+    printQr();
     console.log('Giữ tiến trình Expo đang chạy; không cần khởi động thêm server.');
     process.exit(0);
   }
@@ -47,7 +51,7 @@ try {
   const health = await fetch('http://127.0.0.1:8000/api/v1/health', { signal: AbortSignal.timeout(2000) });
   if (!health.ok) console.log('Backend chưa sẵn sàng; xem hướng dẫn chạy backend trong README.');
 } catch { console.log('Chưa kết nối backend ở cổng 8000. Vẫn mở được giao diện và các trang xem trước.'); }
-const require = createRequire(import.meta.url);
+if (!process.stdin.isTTY || process.env.CI === '1') printQr();
 const child = spawn(process.execPath, [require.resolve('expo/bin/cli'), 'start', '--go', '--lan', '--port', String(port)], {
   stdio: 'inherit', env: { ...process.env, REACT_NATIVE_PACKAGER_HOSTNAME: host, EXPO_PUBLIC_API_URL: `${url}/api/v1` },
 });

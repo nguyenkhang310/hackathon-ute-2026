@@ -10,6 +10,23 @@ ShipCODE SENTINAL hỗ trợ người dùng kiểm tra tin nhắn và ảnh, li�
 
 Cần Python 3.12, uv và Node.js 22.13 trở lên. Nếu chưa có `.env` ở root, sao chép từ [.env.example](.env.example). Có thể thử luật phân tích ngay với thiết lập mẫu. Tính năng Gemini cần key ở backend. Đọc [hướng dẫn Voice](backend/app/modules/voice_scam/README.md) để cấu hình model giọng nói.
 
+Từ thư mục gốc, mở cả bộ bằng một lệnh:
+
+```sh
+npm run demo
+```
+
+| Dịch vụ | Địa chỉ mặc định |
+| --- | --- |
+| API | `http://127.0.0.1:8000/api/v1/health` |
+| Web | `http://127.0.0.1:5173/` |
+| App Expo trên trình duyệt | `http://127.0.0.1:8081/` |
+| Slide thuyết trình | `http://127.0.0.1:5180/` |
+
+Lần đầu lệnh sẽ cài dependency còn thiếu. Khi có cấu hình tương ứng, lệnh khởi động PostgreSQL local theo Compose và bot Telegram theo quyền chat đã đặt. Với bot dùng chung, dừng poller cũ trước. Chạy `npm run demo -- --phone` để chọn Expo Go qua Wi-Fi/LAN. Thêm `--no-telegram` hoặc `--no-db` để bỏ qua dịch vụ tương ứng trong lần chạy này. Nhấn **Ctrl+C** để đóng các tiến trình demo. PostgreSQL tiếp tục chạy để giữ kết nối và dữ liệu.
+
+### Chạy từng phần
+
 **Terminal 1 · API FastAPI**
 
 ```sh
